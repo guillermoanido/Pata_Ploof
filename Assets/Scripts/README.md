@@ -595,7 +595,7 @@ removed after `handSeconds` (0.35 s):
 
 ```
 Star Slap Hand      root = where the hand lands
-├── Look            the hand: Art/Placeholders/Star Slap Hand.png until you draw your own
+├── Look            the hand: StarSlap.png frames 0-3, played once by Animations/Player/Star Slap Hand.controller
 └── Sparkles        a small copy of Star Sparkles, the burst on impact
 ```
 
@@ -833,7 +833,10 @@ nothing is shown.
 Spell effects work the same way, as children of the wizard found by name: **Glide Canopy** (under
 `Visual`, so it faces the right way), **Falling Star Trail** (anywhere under the wizard), and an
 object with a **Fling Arrow** component (a direct child of the wizard, art pointing right, Danger
-Look optional). Missing one just means that effect does not show.
+Look optional). The Fling Arrow's **Hand Look** is the `Fling Hand` under `Visual`: it switches on
+while you aim, its Animator (`Animations/Player/Fling Hand.controller`) plays **Summon** (frames 0-3)
+once and then loops **Hold** (frames 3-7) until you let go. Missing one just means that effect does
+not show.
 
 **Placeholder art ships in the prefabs**, so every effect shows something until the real art
 arrives.
@@ -1000,10 +1003,13 @@ number:
 | 2, the middle | `levels.mid` | `2-1`, `2-2`, `2-3` |
 | 3, the bottom | `levels.bottom` | `3-1`, `3-2`, `3-3` |
 
-`Assets/Scenes/Level Select.unity` is set up by hand. It is a black screen and a `Tower Map` image
-for the map art. The map is one column reading down the tower, with twelve stops 90 px apart. Each
-world's name is a plain label, and each level is a button named after its scene, whose label
-carries a `LocalizedText` (`levels.level1` to `levels.level3`).
+**Edit the map in `Assets/Prefabs/Level Select.prefab`.** The `Level Select.unity` scene only holds
+the camera, the event system and one copy of that prefab. The prefab is a paper-coloured backdrop
+(`Black Screen`) and a `Tower Map` image showing `Art/Sprites/LevelSelect.png` at 1440x1080. Each
+world's name is a plain label to the left of its part of the tower, and each level is a small button
+named after its scene, placed on a feature of the tower (spires, windows, turret, balcony, door).
+Its label carries a `LocalizedText` (`levels.level1` to `levels.level3`, which read just 1, 2, 3).
+Change the words in `Resources/Language/Game Text.asset`; move anything and the dotted line follows.
 
 `LevelSelectMenu` sits on the canvas with a list of **Worlds**, top of the tower first. A world holds
 its name label and its levels, and a level holds the scene it loads and its button. `1-1` is always
