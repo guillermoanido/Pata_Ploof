@@ -1682,6 +1682,16 @@ its art spills over the cells to its right. Pick it, paint it and erase it by th
 - **Which roof is in front** where two overlap is the Tilemap Renderer's **Sort Order**. Change it,
   for example from Bottom Left to Bottom Right, to swap them.
 
+**Tile sheets and the palette grid.** The `Mundo 1 final` palette's **Cell Sizing** (on its
+Palette Settings) is **Manual**, at 1×1 cells, which is 32×32 px. On Automatic, Unity re-measures
+the cells from the palette's smallest sprite every time it opens, so one 32×16 piece squashes the
+whole palette.
+
+- Keep every tile sheet a multiple of 32 px wide and tall, padding it with empty space if needed,
+  and slice it with **Grid By Cell Size** 32×32.
+- `World1Extra2.png` (96×64) is laid out that way. Its tall roof is four 32×32 pieces that you
+  paint like any other tiles, so the Roof Brush doesn't use it.
+
 ## Importing sprites
 
 Any picture in `Assets/Art/Sprites` (or a folder inside it) is imported as pixel art by
