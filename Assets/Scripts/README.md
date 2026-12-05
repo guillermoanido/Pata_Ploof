@@ -1667,6 +1667,16 @@ its art spills over the cells to its right. Pick it, paint it and erase it by th
 - **Joining roofs.** Every roof ends in the same 32 px slope, so two roofs join by sharing a cell.
   Start the next roof on the last cell of the one before, and the two slopes cross into a valley.
   This works because each roof sits in a different cell, and a tilemap cell can hold only one tile.
+- **Roof Brush** does the joining for you. Pick **Roof Brush** in the Tile Palette's brush list,
+  take the **Box Fill** tool, and drag across the row the roof should cover. It lays a joined roof
+  exactly that wide, replacing whatever was in the box, and previews it while you drag.
+  - **Which roofs it uses** is set on `Tilemaps/Roof Brush.asset`, or in the palette's brush panel.
+    `Roof Pattern` is laid left to right, repeating; `Filler Roof` goes in the middle when the
+    pattern cannot fill the width exactly. Each roof's width comes from its own sprite.
+  - **Any width from two cells up** comes out exact with Round, Pointy and Small. A box one cell
+    wide fits no roof, so it changes nothing.
+  - **Clicks** with the Paint tool stamp the roof you picked, like the Default brush.
+  - **The code** is `RoofBrush`, with `RoofBrushEditor` for the preview, in `Scripts/Editor`.
 - **Solid or scenery.** Paint them on `Tilemap` to stand on them (the collider follows the drawn
   slope), or on `Background` for scenery.
 - **Which roof is in front** where two overlap is the Tilemap Renderer's **Sort Order**. Change it,
