@@ -1659,6 +1659,19 @@ Keep background art on `Default`. The other two sorting layers both go wrong: th
 target `Background`, so anything on it renders pure black, and `BG` is lit but sits after `Default`,
 so anything on it draws in front of the whole game.
 
+**Roofs.** The red roofs in `Tilemaps/World1.png` are cut as whole roofs, not 32×32 pieces:
+`Roof Round` and `Roof Pointy` are three tiles wide, `Roof Small` two. Each is one tile in the
+`Mundo 1 final` palette, with its pivot in its left-hand tile. A roof lives in that left cell and
+its art spills over the cells to its right. Pick it, paint it and erase it by that left cell.
+
+- **Joining roofs.** Every roof ends in the same 32 px slope, so two roofs join by sharing a cell.
+  Start the next roof on the last cell of the one before, and the two slopes cross into a valley.
+  This works because each roof sits in a different cell, and a tilemap cell can hold only one tile.
+- **Solid or scenery.** Paint them on `Tilemap` to stand on them (the collider follows the drawn
+  slope), or on `Background` for scenery.
+- **Which roof is in front** where two overlap is the Tilemap Renderer's **Sort Order**. Change it,
+  for example from Bottom Left to Bottom Right, to swap them.
+
 ## Importing sprites
 
 Any picture in `Assets/Art/Sprites` (or a folder inside it) is imported as pixel art by
