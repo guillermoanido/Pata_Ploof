@@ -31,6 +31,9 @@ MonoBehaviour:
   - key: pause.resume
     english: Resume
     spanish: Continuar
+  - key: pause.restart
+    english: Restart
+    spanish: Reiniciar
   - key: pause.mainMenu
     english: Main Menu
     spanish: "Men\xFA principal"
@@ -331,6 +334,24 @@ MonoBehaviour:
   - key: levels.level3
     english: 3
     spanish: 3
+  - key: levels.level4
+    english: 4
+    spanish: 4
+  - key: levels.level5
+    english: 5
+    spanish: 5
+  - key: levels.level6
+    english: 6
+    spanish: 6
+  - key: levels.level7
+    english: 7
+    spanish: 7
+  - key: levels.level8
+    english: 8
+    spanish: 8
+  - key: levels.level9
+    english: 9
+    spanish: 9
   - key: end.title
     english: You managed to descend the tower!
     spanish: "\xA1Lograste descender la torre!"

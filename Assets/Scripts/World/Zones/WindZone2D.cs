@@ -18,10 +18,13 @@ namespace FallingWizard.World
         const float StreaksPerSquareBox = 0.15f;
         const float StreakHeadroom = 2f;
 
+        const float AirCheckStep = 0.5f;
+
         static readonly Color ZoneColour = new Color(0.55f, 0.85f, 1f, 0.35f);
         static readonly Color ArrowColour = new Color(0.55f, 0.85f, 1f, 0.9f);
 
         static readonly List<RaycastHit2D> Hits = new List<RaycastHit2D>();
+        static readonly List<Collider2D> Overlaps = new List<Collider2D>();
 
         [Header("Wind")]
         [Tooltip("Which way this blows, and how hard, as the SPEED in boxes per second it wants " +
@@ -46,13 +49,15 @@ namespace FallingWizard.World
         [Header("Shelter")]
         [Tooltip("Walls and floors stop this wind: a wizard with solid ground between them and " +
                  "the side it blows from is sheltered and not pushed, and the streaks stop at " +
-                 "that ground too. Off blows straight through walls.")]
+                 "that ground too. Only ground with open air behind it, inside the box, counts - " +
+                 "a pillar or a ledge the wind blows past. A wall that runs right to the box's " +
+                 "edge is where the wind comes out of, so the box may overlap the tower walls " +
+                 "as far as you like. Off blows straight through walls.")]
         public bool blockedByWalls = true;
 
         [Tooltip("Ground this close to the side the wind blows from, in boxes, does not count " +
-                 "as a wall. A gust that starts inside the wall or floor it comes out of - a " +
-                 "trap's mouth, an updraft rising out of the floor - still blows. Raise it if " +
-                 "a wind stops working near its own source.")]
+                 "as a wall, even with air behind it. Raise it if a small gap or ledge right " +
+                 "at the wind's source should not shelter anyone.")]
         [Min(0f)] public float sourceDepth = 1f;
 
         [Header("Streaks")]
@@ -165,9 +170,35 @@ namespace FallingWizard.World
 
             Vector2 from = wizard.Logic.movement.Position;
             Vector2 toSource = FindTheSourceEdge(area, from) - from;
+            Vector2 upwind = toSource.normalized;
             float reach = toSource.magnitude - sourceDepth;
 
-            return reach > 0f && Physics2D.Raycast(from, toSource.normalized, SolidGround, Hits, reach) > 0;
+            if (reach <= 0f || Physics2D.Raycast(from, upwind, SolidGround, Hits, reach) == 0)
+                return false;
+
+            float wallDistance = FindNearestHitDistance();
+            return HasAirBehindWall(from + upwind * wallDistance, upwind, reach - wallDistance);
+        }
+
+        static float FindNearestHitDistance()
+        {
+            float nearest = float.MaxValue;
+
+            foreach (RaycastHit2D hit in Hits)
+                nearest = Mathf.Min(nearest, hit.distance);
+
+            return nearest;
+        }
+
+        bool HasAirBehindWall(Vector2 wallFace, Vector2 upwind, float depth)
+        {
+            for (float step = AirCheckStep; step < depth; step += AirCheckStep)
+            {
+                if (Physics2D.OverlapPoint(wallFace + upwind * step, SolidGround, Overlaps) == 0)
+                    return true;
+            }
+
+            return false;
         }
 
         Vector2 FindTheSourceEdge(BoxCollider2D area, Vector2 worldPoint)

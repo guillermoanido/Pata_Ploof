@@ -26,6 +26,10 @@ pause.resume
   EN: Resume
   ES: Continuar
 
+pause.restart
+  EN: Restart
+  ES: Reiniciar
+
 pause.mainMenu
   EN: Main Menu
   ES: Menú principal
@@ -399,16 +403,40 @@ levels.bottom
   ES: El fondo
 
 levels.level1
-  EN: Level 1
-  ES: Nivel 1
+  EN: 1
+  ES: 1
 
 levels.level2
-  EN: Level 2
-  ES: Nivel 2
+  EN: 2
+  ES: 2
 
 levels.level3
-  EN: Level 3
-  ES: Nivel 3
+  EN: 3
+  ES: 3
+
+levels.level4
+  EN: 4
+  ES: 4
+
+levels.level5
+  EN: 5
+  ES: 5
+
+levels.level6
+  EN: 6
+  ES: 6
+
+levels.level7
+  EN: 7
+  ES: 7
+
+levels.level8
+  EN: 8
+  ES: 8
+
+levels.level9
+  EN: 9
+  ES: 9
 
 end.title
   EN: You managed to descend the tower!

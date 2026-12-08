@@ -45,7 +45,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallingWizard.Core.MusicPlayer
   song: {fileID: 8300000, guid: 1d31396ff1863d4408f826dcb4675c34, type: 3}
-  loudness: 0.6
+  loudness: 0.3
   silentScenes:
   - Main Menu
   - Cutscene
