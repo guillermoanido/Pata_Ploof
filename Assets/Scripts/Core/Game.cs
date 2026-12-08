@@ -31,6 +31,8 @@ namespace FallingWizard.Core
 
         public static void LoadLevel(string sceneName) => Load(sceneName);
 
+        public static void RestartLevel() => Load(SceneManager.GetActiveScene().name);
+
         public static void Quit()
         {
             GameSettings.Save();

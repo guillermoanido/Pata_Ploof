@@ -7,7 +7,9 @@ namespace FallingWizard.World
     {
         [Header("Cushion")]
         [Tooltip("Only a wizard dropping in faster than this, in boxes per second, puffs the dust. " +
-                 "Walking onto it or standing on it stays quiet; a tumble it stops always puffs.")]
+                 "Walking onto it or standing on it stays quiet; a tumble it stops always puffs. " +
+                 "The cushion only catches a wizard who is in the air and not rising, so standing " +
+                 "on it does nothing and a trap can still throw you off it.")]
         [Min(0f)] public float puffSpeed = 2f;
 
         [Header("Look")]
@@ -35,10 +37,11 @@ namespace FallingWizard.World
 
         void Catch(PlayerCharacter wizard, bool isArriving)
         {
-            if (!CanAffect(wizard))
+            PlayerLogic logic = wizard.Logic;
+
+            if (!CanAffect(wizard) || !IsFallingIn(logic))
                 return;
 
-            PlayerLogic logic = wizard.Logic;
             bool isDroppingIn = isArriving && -logic.movement.Velocity.y > puffSpeed;
 
             logic.RestartFall();
@@ -46,6 +49,9 @@ namespace FallingWizard.World
             if (logic.TryEndTumble() || isDroppingIn)
                 PuffDust();
         }
+
+        static bool IsFallingIn(PlayerLogic logic) =>
+            !logic.movement.IsGrounded && logic.movement.Velocity.y <= 0f;
 
         void PuffDust()
         {
