@@ -1,4 +1,3 @@
-using FallingWizard.Core;
 using FallingWizard.UI;
 using UnityEngine;
 
@@ -27,21 +26,6 @@ namespace FallingWizard.Player
         [Tooltip("How fast holding up or down turns the arrow, in degrees per second.")]
         [Min(0f)] public float aimSpeed = 90f;
 
-        [Header("The Look Ahead")]
-        [Tooltip("What the predicted throw notices. Ground so it knows where you land, Hazard " +
-                 "so the arrow can warn you that the throw would carry you through one.")]
-        public LayerMask seen = Layers.GroundMask | Layers.HazardMask;
-
-        [Tooltip("Seconds per simulated step. Smaller is smoother and more accurate.")]
-        [Min(PlayerLogic.Movement.MinArcStep)] public float step = 0.02f;
-
-        [Tooltip("Most steps to simulate, whatever else happens.")]
-        [Range(8, 400)] public int steps = 200;
-
-        [Tooltip("How far ahead to look, in boxes. The warning only covers this much of the " +
-                 "throw.")]
-        [Min(1f)] public float lookAhead = 16f;
-
         [Header("Ranks")]
         [Tooltip("One block per rank. Element 0 is what learning it gives you.")]
         public Tier[] tiers = { new Tier() };
@@ -56,15 +40,21 @@ namespace FallingWizard.Player
             if (wizard.IsDiving)
                 return "you are diving";
 
-            return wizard.State == PlayerState.Ragdoll
-                ? "you are tumbling, and flinging while tumbling only comes at a higher rank"
+            if (wizard.State == PlayerState.Ragdoll)
+                return "you are tumbling, and flinging in mid-air only comes at the last rank";
+
+            return wizard.State == PlayerState.Normal
+                ? "you are in the air, and flinging in mid-air only comes at the last rank"
                 : $"you are {wizard.State}";
         }
 
         public override void ModifyStats(PlayerLogic wizard, PlayerLogic.Modifiers stats)
         {
-            if (wizard.spellbook.StateOf<Aiming>(this).isAiming)
-                stats.IsRooted = true;
+            if (!wizard.spellbook.StateOf<Aiming>(this).isAiming)
+                return;
+
+            stats.IsRooted = true;
+            stats.IsHeldStill = !wizard.movement.IsGrounded;
         }
 
         public override void OnHeld(PlayerLogic wizard, float heldSeconds, float fixedDeltaTime)
@@ -119,8 +109,10 @@ namespace FallingWizard.Player
             if (!wizard.CanBeFlung)
                 return false;
 
-            return wizard.State == PlayerState.Normal ||
-                   PickTier(tiers, wizard).canFlingWhileTumbling;
+            if (PickTier(tiers, wizard).canFlingWhileTumbling)
+                return true;
+
+            return wizard.State == PlayerState.Normal && wizard.movement.IsGrounded;
         }
 
         void StartAiming(Aiming aiming)
@@ -149,26 +141,12 @@ namespace FallingWizard.Player
             return direction * PickTier(tiers, wizard).speed;
         }
 
-        PlayerLogic.Movement.ArcSettings DescribeLookAhead() =>
-            new PlayerLogic.Movement.ArcSettings
-            {
-                Layers = seen,
-                Step = step,
-                Steps = steps,
-                Distance = lookAhead,
-            };
-
         void ShowArrow(PlayerLogic wizard, Aiming aiming)
         {
             FlingArrow arrow = FindArrow(wizard, aiming);
 
-            if (arrow == null)
-                return;
-
-            Vector2 launch = CalculateLaunch(wizard, aiming);
-            bool isDangerous = wizard.WouldFlingThroughHazard(launch, DescribeLookAhead());
-
-            arrow.Show(wizard.movement.Position, launch, isDangerous);
+            if (arrow != null)
+                arrow.Show(wizard.movement.Position, CalculateLaunch(wizard, aiming));
         }
 
         void HideArrow(PlayerLogic wizard, Aiming aiming)
@@ -210,9 +188,11 @@ namespace FallingWizard.Player
                      "run is about 4, for scale.")]
             [Min(0f)] public float speed = 9f;
 
-            [Tooltip("Lets the wizard aim and throw while already tumbling, even in mid-air. The " +
-                     "throw changes where the tumble goes but never saves them: the fall is still " +
-                     "counted from the highest point before it, so a long drop still hurts.")]
+            [Tooltip("Off: the wizard can only fling standing on the ground. On: they can also " +
+                     "fling in mid-air or mid-tumble, and while they aim there they hang still in " +
+                     "a ragdoll pose. The throw changes where they go but never saves them: the " +
+                     "fall is still counted from the highest point before it, so a long drop " +
+                     "still hurts.")]
             public bool canFlingWhileTumbling = false;
 
             public void Validate() => speed = Mathf.Max(0f, speed);

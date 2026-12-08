@@ -174,6 +174,7 @@ namespace FallingWizard.Localization
 
             public const string EndTitle = "end.title";
             public const string EndBlurb = "end.blurb";
+            public const string EndLevelSelect = "end.levelSelect";
             public const string EndMainMenu = "end.mainMenu";
         }
     }

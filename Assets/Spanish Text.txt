@@ -10,6 +10,10 @@ menu.play
   EN: Play
   ES: Jugar
 
+menu.levelSelect
+  EN: Level Select
+  ES: Elegir nivel
+
 menu.settings
   EN: Settings
   ES: Opciones
@@ -445,6 +449,10 @@ end.title
 end.blurb
   EN: More to come...
   ES: Pronto habrá más...
+
+end.levelSelect
+  EN: Level Select
+  ES: Elegir nivel
 
 end.mainMenu
   EN: Main menu

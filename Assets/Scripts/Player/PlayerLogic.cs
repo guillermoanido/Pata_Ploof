@@ -87,6 +87,7 @@ namespace FallingWizard.Player
         public bool IsPeeking { get; private set; }
         public bool IsInWind { get; private set; }
         public bool IsDiving => State == PlayerState.Ragdoll && ragdoll.IsDiving;
+        public bool IsHeldStill { get; private set; }
         public bool IsStaffLookingDown { get; private set; }
         public bool IsOnStaffPlatform => movement.TryFindPlatformUnderFeet(out _, out _);
 
@@ -150,6 +151,7 @@ namespace FallingWizard.Player
             GoDownWhileLookingDown();
 
             UpdateCurrentState(fixedDeltaTime);
+            HoldStillWhileAsked();
 
             spellbook.TickTimers(fixedDeltaTime);
         }
@@ -270,20 +272,17 @@ namespace FallingWizard.Player
             return true;
         }
 
-        public bool WouldFlingThroughHazard(Vector2 launch, Movement.ArcSettings look) =>
-            CanBeFlung && movement.WouldTumbleThroughHazard(launch, look);
-
         public bool TryFling(Vector2 velocity)
         {
             if (!CanBeFlung)
                 return false;
 
-            bool wasTumbling = State == PlayerState.Ragdoll;
+            bool isOnTheGround = State == PlayerState.Normal && movement.IsGrounded;
 
             movement.Stop();
             movement.UseBaseGravity();
 
-            if (!wasTumbling)
+            if (isOnTheGround)
                 movement.BeginFallFrom(movement.Position.y);
 
             ragdoll.Throw(Movement.GetDirectionOf(velocity.x), velocity);
@@ -548,7 +547,7 @@ namespace FallingWizard.Player
 
             CheckLanding();
 
-            if (State != PlayerState.Ragdoll)
+            if (State != PlayerState.Ragdoll || Stats.IsHeldStill)
                 return;
 
             if (!ragdoll.IsDiving)
@@ -624,6 +623,18 @@ namespace FallingWizard.Player
             CheckLanding();
         }
 
+        void HoldStillWhileAsked()
+        {
+            bool wasHeldStill = IsHeldStill;
+
+            IsHeldStill = Stats.IsHeldStill && CanBeFlung;
+
+            if (IsHeldStill)
+                movement.HoldStill();
+            else if (wasHeldStill && !IsOnVine)
+                movement.UseBaseGravity();
+        }
+
         void ReportHit(int hearts, string cause)
         {
 #if UNITY_EDITOR
@@ -690,9 +701,6 @@ namespace FallingWizard.Player
 
             const float ClimbInset = 0.05f;
             const float HeadroomCheckWidthFactor = 0.6f;
-
-            const float ArcClearance = 0.15f;
-            public const float MinArcStep = 0.005f;
 
             const float GroundlessWarning = 3f;
             const float NearbyGround = 1f;
@@ -895,12 +903,6 @@ namespace FallingWizard.Player
             [NonSerialized] float climbFaceY;
             [NonSerialized] bool hasFoundClimbFace;
 
-            [NonSerialized] ContactFilter2D arcFilter = new ContactFilter2D
-            {
-                useTriggers = true,
-                useLayerMask = true,
-            };
-
             public ClimbRefusal WhyNoClimb { get; private set; }
 
             public float ClimbRise { get; private set; }
@@ -936,8 +938,6 @@ namespace FallingWizard.Player
                 body == null || body.linearVelocityY >= 0f ? 0f : Mathf.Max(0f, highestPoint - body.position.y);
 
             float FeetY => Position.y + groundCheckOffset.y;
-
-            Vector2 ArcStart => new Vector2(Position.x, FeetY + ArcClearance);
 
             Vector2 ProbeOrigin => body.position + groundCheckOffset;
 
@@ -1025,6 +1025,12 @@ namespace FallingWizard.Player
             public void CapFallAt(float height) => fallCeiling = height;
 
             public void UseBaseGravity() => body.gravityScale = baseGravityScale;
+
+            public void HoldStill()
+            {
+                Stop();
+                body.gravityScale = 0f;
+            }
 
             public bool TryFindPlatformUnderFeet(out float descentX, out float plankBottomY)
             {
@@ -1269,15 +1275,6 @@ namespace FallingWizard.Player
                 landing = hullOnTop + (body.position - (Vector2)box.center);
                 WhyNoClimb = ClimbRefusal.None;
                 return true;
-            }
-
-            public bool WouldTumbleThroughHazard(Vector2 launch, ArcSettings look)
-            {
-                if (body == null)
-                    return false;
-
-                arcFilter.layerMask = look.Layers;
-                return FlyAndWatchForHazards(launch, look);
             }
 
             public static int GetDirectionOf(float value) => value < 0f ? -1 : 1;
@@ -1792,49 +1789,6 @@ namespace FallingWizard.Player
                 return true;
             }
 
-            bool FlyAndWatchForHazards(Vector2 launch, ArcSettings look)
-            {
-                float step = Mathf.Max(MinArcStep, look.Step);
-                Vector2 point = ArcStart;
-                Vector2 velocity = launch;
-                float travelled = 0f;
-                bool crossesHazard = false;
-
-                for (int i = 0; i < look.Steps && travelled < look.Distance; i++)
-                {
-                    velocity.y -= BaseGravity * step;
-                    Vector2 leg = velocity * step;
-
-                    if (TryLandAlong(point, leg, ref crossesHazard))
-                        return crossesHazard;
-
-                    travelled += leg.magnitude;
-                    point += leg;
-                }
-
-                return crossesHazard;
-            }
-
-            bool TryLandAlong(Vector2 from, Vector2 leg, ref bool crossesHazard)
-            {
-                float length = leg.magnitude;
-
-                if (length <= Mathf.Epsilon)
-                    return false;
-
-                int found = Physics2D.Raycast(from, leg / length, arcFilter, Rays, length);
-
-                for (int hit = 0; hit < found; hit++)
-                {
-                    if (IsLayerInMask(Rays[hit].collider.gameObject.layer, groundLayers))
-                        return true;
-
-                    crossesHazard = true;
-                }
-
-                return false;
-            }
-
             public void DrawGizmos(Vector2 origin)
             {
                 DrawGroundProbe(origin);
@@ -1921,14 +1875,6 @@ namespace FallingWizard.Player
                 TooTall,
                 NoRoomOnTop,
                 NoHeadroom,
-            }
-
-            public struct ArcSettings
-            {
-                public LayerMask Layers;
-                public float Step;
-                public int Steps;
-                public float Distance;
             }
         }
 
@@ -3126,6 +3072,7 @@ namespace FallingWizard.Player
             public float LeastSafeFall;
 
             public bool IsRooted;
+            public bool IsHeldStill;
 
             public Modifiers() => Reset();
 
@@ -3138,6 +3085,7 @@ namespace FallingWizard.Player
                 AirDragMultiplier = 1f;
                 LeastSafeFall = 0f;
                 IsRooted = false;
+                IsHeldStill = false;
             }
         }
 

@@ -216,7 +216,7 @@ The Staff is yours from the start and welded to E; everything else fights over t
 | **Glide** | A canopy for steering your fall. A wind catching it starts the fall over from there. | falls slower / a slow, steady sink |
 | **Telekinesis** | A push of magic all round you: Magic Doors open, and the moving things around you stop for a few seconds. | longer sleep |
 | **Falling Star** | While tumbling, dive into the ground and bounce back up on your feet. Once per level. | a second dive / a third dive |
-| **Fling** | Hold to aim up or down (never more than 45° up), let go to be thrown into a tumble. | harder throw / fling while tumbling |
+| **Fling** | Standing on the ground, hold to aim up or down (never more than 45° up), let go to be thrown into a tumble. | harder throw / fling in mid-air, hanging still while you aim |
 
 Each spell's picture is its asset's **Icon**, a slice of `Assets/Art/Sprites/Skills.png`: seven
 32 x 32 icons (Falling Star, Glide, Star Slap, Telekinesis, Fling, Mage Hand, Staff, left to right).
@@ -635,11 +635,21 @@ Nothing about furniture is saved: a level reload puts every piece back where you
 **Holding the button aims; letting go throws.** There is no wind-up: how hard you are thrown is
 set per rank (`Tier.speed`, 9 and then 11 boxes a second), and holding only turns the arrow.
 
-**At rank 3 it works while tumbling** (`Tier.canFlingWhileTumbling`), even in mid-air: aim while
-you tumble, let go, and the tumble starts over along the new throw. That redirects a tumble but
-never saves it. `TryFling` only restarts the fall count when the wizard was standing; from a
-tumble the fall is still counted from the highest point before it, so a long drop still hurts.
-Below rank 3 the HUD slot greys out while tumbling.
+**Below rank 3 it only works standing on the ground.** In the air or in a tumble the HUD slot
+greys out, so it can never stop a fall.
+
+**At rank 3 it works in mid-air and mid-tumble too** (`Tier.canFlingWhileTumbling`). Aiming in the
+air holds the wizard still:
+
+- `FlingAbility.ModifyStats` sets `IsHeldStill` while you aim off the ground.
+- `PlayerLogic.HoldStillWhileAsked` then stops the wizard and turns their gravity off every step,
+  and gives gravity back when the aim ends. A tumble's spin and timers pause too.
+- `PlayerAnimator` shows Mode 2, the ragdoll pose (each Ragdoll clip is one frame).
+- Letting go throws them along the arrow. There is no limit on how long they can hang.
+
+That redirects a fall but never saves it. `TryFling` only restarts the fall count when the wizard
+was standing on the ground; in the air the fall is still counted from the highest point before it,
+so a long drop still hurts.
 
 - **Aiming.** The arrow starts at `startAngle` (20°), and holding up or down turns it at
   `aimSpeed` (90° a second) between `lowestAngle` (−45°) and `highestAngle` (45°). The sliders stop
@@ -647,14 +657,10 @@ Below rank 3 the HUD slot greys out while tumbling.
   never want to be thrown downward. Left and right follow the way the wizard faces, so pushing the
   stick sideways while aiming turns them round.
 - **The throw is a ragdoll.** `PlayerLogic.TryFling` stops the wizard, puts gravity back to normal,
-  starts the fall-damage count at the launch height and hands the speed to `Ragdoll.Throw`. They
+  starts the fall-damage count at the launch height (from the ground only) and hands the speed to
+  `Ragdoll.Throw`. They
   tumble until they land and slow down, exactly like a trip, then get back up. A throw that ends
   more than `safeFallDistance` below its highest point still costs hearts.
-- **The arrow warns before you commit.** `Movement.WouldTumbleThroughHazard` flies the same throw
-  ahead of time, with the plain gravity a tumbling wizard falls with, and the arrow's Danger Look
-  switches on when the throw would cross a hazard before it lands. Hazards do not stop the
-  prediction: every hazard here is a trigger you pass straight through, so stopping at the first
-  one would hide the rest of the flight.
 
 **`IsRooted` is set from `ModifyStats`, never from `OnHeld`.** `TryCast` runs before `Rebuild`, and
 `Rebuild` opens with `stats.Reset()` — anything written during the hold is wiped on the next line,
@@ -832,8 +838,7 @@ nothing is shown.
 
 Spell effects work the same way, as children of the wizard found by name: **Glide Canopy** (under
 `Visual`, so it faces the right way), **Falling Star Trail** (anywhere under the wizard), and an
-object with a **Fling Arrow** component (a direct child of the wizard, art pointing right, Danger
-Look optional). The Fling Arrow's **Hand Look** is the `Fling Hand` under `Visual`: it switches on
+object with a **Fling Arrow** component (a direct child of the wizard, art pointing right). The Fling Arrow's **Hand Look** is the `Fling Hand` under `Visual`: it switches on
 while you aim, its Animator (`Animations/Player/Fling Hand.controller`) plays **Summon** (frames 0-3)
 once and then loops **Hold** (frames 3-7) until you let go. Missing one just means that effect does
 not show.
@@ -855,8 +860,7 @@ numbers (the slap and the trail do). It is used for:
 
 The other placeholders are plain shapes in `Assets/Art/Placeholders`:
 
-- **PLAYER:** a `Glide Canopy` under `Visual`, and a `Fling Arrow` with an `Arrow Art` child and a red
-  `Danger Look`.
+- **PLAYER:** a `Glide Canopy` under `Visual`, and a `Fling Arrow` with an `Arrow Art` child.
 - **Stone Wall:** a stone block on its `Body`.
 
 To replace one, open the prefab and put your own object in its place under the same name (or drag
@@ -955,7 +959,7 @@ flat colour, so each one is visible the moment it lands and is waiting for a spr
 | `Ice` | Ground that does not hold you. Nothing else changes. | Hazard |
 | `Stairs` | `TripHazard`: lay it over a staircase. Take them fast and you tumble down them. | Hazard |
 | `Bouncy Hat` | `BouncyHat`: bounces you three boxes and sends you tumbling. | Hazard |
-| `Cushion` | A soft landing: drop onto it from any height and take no fall damage, and a tumble ends the moment it lands - the wizard stands up still. A drop or a stopped tumble puffs its **Dust Look**, a `Dust Puff` (a one-shot burst of the `Dust` sprite; restyle it in `Prefabs/Dust Puff`). Pass-through, one box wide and half a box tall on the floor; resize its collider for a bigger one. | Hazard |
+| `Cushion` | A soft landing: drop onto it from any height and take no fall damage, and a tumble ends the moment it lands - the wizard stands up still. It only catches a wizard falling into it: standing on it, a trap's launch still carries them off. A drop or a stopped tumble puffs its **Dust Look**, a `Dust Puff` (a one-shot burst of the `Dust` sprite; restyle it in `Prefabs/Dust Puff`). Pass-through, one box wide and half a box tall on the floor; resize its collider for a bigger one. | Hazard |
 | `Wind` | Pushes you the way its arrows point. Rotate it to aim it; scale it or resize its collider to make it bigger, and the streaks fill the whole area. | Hazard |
 | `Wind Trap` | The same push, on a timer: a wall mouth that opens and blows left. Shut, Warning and Blowing Looks. It shoves, it never hurts. | Hazard |
 | `Magic Hand` | The knot Mage Hand catches. It only glows once Mage Hand is bought. | Default |
@@ -988,8 +992,8 @@ ice are triggers in their prefabs.
 
 `Level Exit` marks the level completed (`Progress.CompleteLevel`) and loads the `Level Select`
 scene. With **Is Final Exit** ticked it opens the ending instead: a `ChoiceScreen` saying the wizard
-made it down the tower (`end.title`, `end.blurb`) with one button back to the main menu
-(`end.mainMenu`). Only `2-3`'s exit has it ticked. When world 3 is built, untick it there and tick
+made it down the tower (`end.title`, `end.blurb`) with a button to the Level Select
+(`end.levelSelect`) and one back to the main menu (`end.mainMenu`). Only `2-3`'s exit has it ticked. When world 3 is built, untick it there and tick
 it on `3-3`'s.
 
 ## Level Select
@@ -1008,7 +1012,8 @@ the camera, the event system and one copy of that prefab. The prefab is a paper-
 (`Black Screen`) and a `Tower Map` image showing `Art/Sprites/LevelSelect.png` at 1440x1080. Each
 world's name is a plain label to the left of its part of the tower, and each level is a small button
 named after its scene, placed on a feature of the tower (spires, windows, turret, balcony, door).
-Its label carries a `LocalizedText` (`levels.level1` to `levels.level3`, which read just 1, 2, 3).
+Its label carries a `LocalizedText` (`levels.level1` to `levels.level9`, which read just 1 to 9
+down the tower).
 Change the words in `Resources/Language/Game Text.asset`; move anything and the dotted line follows.
 
 `LevelSelectMenu` sits on the canvas with a list of **Worlds**, top of the tower first. A world holds
@@ -1421,16 +1426,17 @@ Streaks renderer has **Flip X = 1**. If you redraw it facing right, set Flip X b
 
 **Walls shelter the wizard from the wind.** With **Blocked By Walls** on, the wind looks back from
 the wizard to the edge of its box the wind comes from (the upwind edge). Solid ground in between
-shelters them, and they are not pushed. Ground within **Source Depth** boxes of that edge does not
-count, so a wind can come out of a wall.
+shelters them only when there is open air behind it, still inside the box: a platform the wind has
+to blow round. Ground that stays solid all the way to the edge is the wall the box was drawn into,
+and does not shelter. Ground within **Source Depth** boxes of that edge never counts, so a wind can
+come out of a wall.
 
-- **If that edge sits deeper in the wall than Source Depth,** every spot in the box is sheltered.
-  The wind never pushes, but its streaks still show in the open part, so it looks like it works.
+- **A wind with streaks but no push** means a platform between the wizard and the upwind edge
+  shelters them. Move or shrink the box, or raise Source Depth past that platform.
 - **Flipping Push moves the upwind edge to the other side of the box.** Check the new side when you
-  do. `1-1`'s Wind blows right and its left edge is 2 boxes into the tower wall, so its Source Depth
-  is 2.5.
-- **The fix is either:** move or shrink the box so that edge sits at the wall's face, or raise
-  Source Depth past how deep the edge is buried.
+  do.
+- **Source Depths set in the levels:** `1-1` Wind 2.5, `1-3` Wind (3) 10, `2-2` Wind (5) 2, `2-3`
+  Wind (5) 3 and Wind (6) 2.
 
 **Hazards push you onward, never back.** Rocks, Bouncy Hat and tumbles all send you the way you were
 already travelling — `Movement.TravelDirection`, which is the direction you *arrived* in, not the

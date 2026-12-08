@@ -19,6 +19,9 @@ MonoBehaviour:
   - key: menu.play
     english: Play
     spanish: Jugar
+  - key: menu.levelSelect
+    english: Level Select
+    spanish: Elegir nivel
   - key: menu.settings
     english: Settings
     spanish: Opciones
@@ -358,6 +361,9 @@ MonoBehaviour:
   - key: end.blurb
     english: More to come...
     spanish: "Pronto habr\xE1 m\xE1s..."
+  - key: end.levelSelect
+    english: Level Select
+    spanish: Elegir nivel
   - key: end.mainMenu
     english: Main menu
     spanish: "Men\xFA principal"

@@ -39,7 +39,8 @@ namespace FallingWizard.World
                 return;
             }
 
-            screen.Choice(Loc.Get(Loc.Keys.EndMainMenu), () => screen.CloseThen(Game.LoadMainMenu));
+            screen.Choice(Loc.Get(Loc.Keys.EndLevelSelect), () => screen.CloseThen(Game.LoadLevelSelect))
+                  .Choice(Loc.Get(Loc.Keys.EndMainMenu), () => screen.CloseThen(Game.LoadMainMenu));
         }
     }
 }

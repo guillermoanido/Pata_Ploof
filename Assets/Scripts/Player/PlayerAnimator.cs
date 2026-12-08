@@ -125,7 +125,7 @@ namespace FallingWizard.Player
             if (!wizard.health.IsAlive)
                 return ModeDead;
 
-            if (wizard.State == PlayerState.Ragdoll)
+            if (wizard.State == PlayerState.Ragdoll || wizard.IsHeldStill)
                 return ModeRagdoll;
 
             if (wizard.State == PlayerState.OnStaff)

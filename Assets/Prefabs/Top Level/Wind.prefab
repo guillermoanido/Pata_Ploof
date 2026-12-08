@@ -1681,13 +1681,13 @@ ParticleSystem:
     uvChannelMask: -1
     rowMode: 1
     sprites:
-    - sprite: {fileID: 8897957590027117042, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
-    - sprite: {fileID: -7171416932324874479, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
-    - sprite: {fileID: -7096316516104173093, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
-    - sprite: {fileID: 1645062993695281298, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
-    - sprite: {fileID: -824526041256993222, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
-    - sprite: {fileID: -241066011682190296, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
     - sprite: {fileID: -4288068636267752722, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: -241066011682190296, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: -824526041256993222, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: 1645062993695281298, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: -7096316516104173093, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: -7171416932324874479, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: 8897957590027117042, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
     flipU: 0
     flipV: 0
   VelocityModule:

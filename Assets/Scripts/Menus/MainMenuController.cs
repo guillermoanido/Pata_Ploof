@@ -8,6 +8,7 @@ namespace FallingWizard.Menus
     {
         [Header("Buttons")]
         [SerializeField] Button playButton;
+        [SerializeField] Button levelSelectButton;
         [SerializeField] Button settingsButton;
         [SerializeField] Button exitButton;
 
@@ -18,6 +19,7 @@ namespace FallingWizard.Menus
         protected override void WireButtons()
         {
             playButton.onClick.AddListener(OpenSkillScreen);
+            levelSelectButton.onClick.AddListener(Game.LoadLevelSelect);
             settingsButton.onClick.AddListener(OpenSettings);
             exitButton.onClick.AddListener(Game.Quit);
         }

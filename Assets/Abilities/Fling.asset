@@ -38,12 +38,6 @@ MonoBehaviour:
   lowestAngle: -45
   highestAngle: 45
   aimSpeed: 90
-  seen:
-    serializedVersion: 2
-    m_Bits: 320
-  step: 0.02
-  steps: 200
-  lookAhead: 16
   tiers:
   - speed: 9
     canFlingWhileTumbling: 0
