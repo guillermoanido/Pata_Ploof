@@ -75,17 +75,18 @@ namespace FallingWizard.UI
 
             icon.sprite = filled ? slot.Ability.IconFor(wizard) : emptyIcon;
 
-            Color tint = PickIconTint(slot, hud, filled);
+            Color tint = PickIconTint(slot, hud, wizard, filled);
 
             icon.color = filled ? tint * slot.Ability.IconTintFor(wizard) : tint;
         }
 
-        Color PickIconTint(PlayerLogic.Spellbook.Slot slot, PlayerHud hud, bool filled)
+        Color PickIconTint(PlayerLogic.Spellbook.Slot slot, PlayerHud hud, PlayerLogic wizard,
+            bool filled)
         {
             if (!filled)
                 return hud.emptyTint;
 
-            if (slot.IsReady)
+            if (wizard.spellbook.IsReadyToCast(slot))
                 return hud.readyTint;
 
             return hud.notReadyTint;
@@ -93,7 +94,7 @@ namespace FallingWizard.UI
 
         void ShowCharges(PlayerLogic.Spellbook.Slot slot, bool filled)
         {
-            bool counted = filled && slot.Ability.usesPerLevel > 0;
+            bool counted = filled && slot.MaxUses > 0;
 
             charges.Show(counted ? slot.MaxUses : 0, slot.UsesLeft);
         }

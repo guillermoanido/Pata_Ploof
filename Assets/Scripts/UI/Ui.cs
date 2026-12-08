@@ -54,15 +54,6 @@ namespace FallingWizard.UI
             return match != null ? match.GetComponent<T>() : null;
         }
 
-        public static void Focus(GameObject target)
-        {
-            if (EventSystem.current == null || target == null)
-                return;
-
-            EventSystem.current.SetSelectedGameObject(null);
-            EventSystem.current.SetSelectedGameObject(target);
-        }
-
         public static void Retext(Button button, string text)
         {
             if (button == null)

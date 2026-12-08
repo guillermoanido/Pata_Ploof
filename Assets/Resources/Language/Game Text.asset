@@ -161,8 +161,8 @@ MonoBehaviour:
     english: Helping hand
     spanish: Mano amiga
   - key: ability.fling.upgrade.1.desc
-    english: Your hand catches you mid-tumble, fling yourself even in the air.
-    spanish: "Tu mano te atrapa mientras caes, l\xE1nzate incluso en el aire."
+    english: Your hand catches you mid-tumble, fling in the air once per level.
+    spanish: "Tu mano te atrapa al caer, l\xE1nzate en el aire una vez por nivel."
   - key: ability.glide.name
     english: Glide
     spanish: Planeo
@@ -321,13 +321,13 @@ MonoBehaviour:
     spanish: Volver
   - key: levels.top
     english: Top level
-    spanish: Nivel superior
+    spanish: Cima
   - key: levels.mid
     english: Mid section
     spanish: "Secci\xF3n media"
   - key: levels.bottom
     english: Bottom
-    spanish: El fondo
+    spanish: Fondo
   - key: levels.level1
     english: 1
     spanish: 1
@@ -370,3 +370,9 @@ MonoBehaviour:
   - key: hint.walk.safe
     english: Walk over hazards without tripping.
     spanish: Camina sobre los peligros sin tropezar.
+  - key: hint.toggle
+    english: (toggle)
+    spanish: (alterna)
+  - key: hint.staff.hold
+    english: Hold to climb
+    spanish: "Mant\xE9n para trepar"

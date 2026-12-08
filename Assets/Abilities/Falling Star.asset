@@ -36,6 +36,6 @@ MonoBehaviour:
     description: Dive three times per level.
   diveAngle: 45
   diveSpeed: 12
-  diveDepth: 1.25
+  diveDepth: 5.5
   bounceHeight: 2
   bounceOnward: 2

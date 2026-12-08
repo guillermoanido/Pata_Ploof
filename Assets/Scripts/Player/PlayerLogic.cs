@@ -2759,11 +2759,20 @@ namespace FallingWizard.Player
             {
                 Slot slot = SlotOf(spell);
 
-                if (slot == null || !slot.IsReady)
+                if (slot == null || !IsReadyToCast(slot))
                     return false;
 
-                slot.BeginCast();
+                slot.BeginCast(spell.IsCountedCast(owner));
                 return true;
+            }
+
+            public bool IsReadyToCast(Slot slot) =>
+                slot.IsCooledDown && (slot.HasUsesLeft || !slot.Ability.IsCountedCast(owner));
+
+            public bool HasUsesLeft(Ability spell)
+            {
+                Slot slot = SlotOf(spell);
+                return slot == null || slot.HasUsesLeft;
             }
 
             public void Rebuild()
@@ -2925,7 +2934,7 @@ namespace FallingWizard.Player
                 if (slot.CooldownLeft > 0f)
                     return $"it is still cooling down, {slot.CooldownLeft:0.0}s to go";
 
-                if (!slot.HasUsesLeft)
+                if (!slot.HasUsesLeft && slot.Ability.IsCountedCast(owner))
                     return "it has no casts left in this level";
 
                 return slot.Ability.WhyNot(owner);
@@ -2939,7 +2948,13 @@ namespace FallingWizard.Player
                     return;
                 }
 
-                if (!slot.IsHeld || !slot.IsReady)
+                if (!IsReadyToCast(slot))
+                {
+                    ForgetInput(slot);
+                    return;
+                }
+
+                if (!slot.IsHeld)
                 {
                     slot.HeldFor = 0f;
                     return;
@@ -2972,17 +2987,19 @@ namespace FallingWizard.Player
 
             void TryCastBufferedPress(Slot slot)
             {
-                if (slot.BufferLeft <= 0f || !slot.IsReady)
+                if (slot.BufferLeft <= 0f || !IsReadyToCast(slot))
                     return;
 
                 if (!slot.Ability.CanCast(owner))
                     return;
 
+                bool isCounted = slot.Ability.IsCountedCast(owner);
+
                 if (!slot.Ability.OnCast(owner))
                     return;
 
                 slot.BufferLeft = 0f;
-                slot.BeginCast();
+                slot.BeginCast(isCounted);
             }
 
             public class Slot
@@ -3013,10 +3030,9 @@ namespace FallingWizard.Player
 
                 public bool IsLit => LitLeft > 0f;
 
-                public bool HasUsesLeft =>
-                    Ability == null || Ability.usesPerLevel <= 0 || UsesLeft > 0;
+                public bool HasUsesLeft => MaxUses <= 0 || UsesLeft > 0;
 
-                public bool IsReady => Ability != null && !IsLit && CooldownLeft <= 0f && HasUsesLeft;
+                public bool IsCooledDown => Ability != null && !IsLit && CooldownLeft <= 0f;
 
                 public float CooldownProgress =>
                     Ability == null || Ability.cooldown <= 0f ? 0f : CooldownLeft / Ability.cooldown;
@@ -3046,12 +3062,12 @@ namespace FallingWizard.Player
                     WasExplained = false;
                 }
 
-                public void BeginCast()
+                public void BeginCast(bool isCounted)
                 {
                     HasFired = true;
                     LitLeft = Ability.activeDuration;
 
-                    if (Ability.usesPerLevel > 0 && !Cheats.IsActive)
+                    if (isCounted && MaxUses > 0 && !Cheats.IsActive)
                         usesLeft = Mathf.Max(0, usesLeft - 1);
 
                     if (LitLeft <= 0f)

@@ -2,7 +2,6 @@ using System;
 using FallingWizard.Core;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace FallingWizard.UI
@@ -23,6 +22,8 @@ namespace FallingWizard.UI
         [Tooltip("One answer button, copied once per answer and placed where this one sits. It " +
                  "stays switched off itself, so restyle it and every answer follows.")]
         public Button choiceTemplate;
+
+        [NonSerialized] bool hasFocusedAChoice;
 
         void Awake()
         {
@@ -61,9 +62,11 @@ namespace FallingWizard.UI
             if (isEnabled && onChosen != null)
                 button.onClick.AddListener(() => onChosen());
 
-            if (isEnabled && EventSystem.current != null &&
-                EventSystem.current.currentSelectedGameObject == null)
-                EventSystem.current.SetSelectedGameObject(button.gameObject);
+            if (isEnabled && !hasFocusedAChoice)
+            {
+                hasFocusedAChoice = true;
+                Controls.Focus(button.gameObject);
+            }
 
             return this;
         }

@@ -1,6 +1,5 @@
 using FallingWizard.Core;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace FallingWizard.Menus
@@ -69,10 +68,8 @@ namespace FallingWizard.Menus
 
         void FocusDefaultSelection()
         {
-            if (DefaultSelection == null || EventSystem.current == null)
-                return;
-
-            EventSystem.current.SetSelectedGameObject(DefaultSelection.gameObject);
+            if (DefaultSelection != null)
+                Controls.Focus(DefaultSelection.gameObject);
         }
     }
 }

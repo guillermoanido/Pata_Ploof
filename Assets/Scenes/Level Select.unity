@@ -302,6 +302,190 @@ PrefabInstance:
       propertyPath: m_Name
       value: Level Select
       objectReference: {fileID: 0}
+    - target: {fileID: 1100000001, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000001, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 437.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000013, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000013, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000101, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 17
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000101, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 350
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000113, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000113, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000201, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -78
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000213, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000213, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000301, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 124
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000313, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000313, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000401, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 22
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000413, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000413, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000501, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -37
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000501, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -94
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000513, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000513, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000601, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000601, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -224
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000613, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000613, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000701, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -72
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000701, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -306
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000713, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000713, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000801, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -41
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000801, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -415
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000813, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1100000813, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000001, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -261
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000001, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 362
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000003, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000003, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000101, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -268
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000101, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 40
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000103, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_margin.z
+      value: -6.4714966
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000103, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000103, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000201, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -265
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000201, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -291
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000203, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280556060
+      objectReference: {fileID: 0}
+    - target: {fileID: 1200000203, guid: 66bdf52e98c44ac187a5a642eb5d408e, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

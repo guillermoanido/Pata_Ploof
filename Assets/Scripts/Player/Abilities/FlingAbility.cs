@@ -10,6 +10,8 @@ namespace FallingWizard.Player
 
         const float SteepestAim = 45f;
 
+        const float HalfTurn = 180f;
+
         [Header("Aim")]
         [Tooltip("Where the arrow points when you start holding, in degrees above level. " +
                  "Holding up or down turns it from here.")]
@@ -26,11 +28,21 @@ namespace FallingWizard.Player
         [Tooltip("How fast holding up or down turns the arrow, in degrees per second.")]
         [Min(0f)] public float aimSpeed = 90f;
 
+        [Tooltip("How fast the arrow swings toward the direction you hold while you aim in " +
+                 "mid-air, in degrees per second. In the air it goes all the way round, so the " +
+                 "wizard can be thrown any way, even straight down.")]
+        [Min(0f)] public float airAimSpeed = 360f;
+
         [Header("Ranks")]
         [Tooltip("One block per rank. Element 0 is what learning it gives you.")]
         public Tier[] tiers = { new Tier() };
 
         public override bool CanCast(PlayerLogic wizard) => IsFreeToFling(wizard);
+
+        public override bool IsCountedCast(PlayerLogic wizard) => !IsStanding(wizard);
+
+        public override int UsesPerLevelAt(int rank) =>
+            TierAt(tiers, rank).canFlingWhileTumbling ? base.UsesPerLevelAt(rank) : 0;
 
         public override string WhyNot(PlayerLogic wizard)
         {
@@ -39,6 +51,9 @@ namespace FallingWizard.Player
 
             if (wizard.IsDiving)
                 return "you are diving";
+
+            if (wizard.CanBeFlung && PickTier(tiers, wizard).canFlingWhileTumbling)
+                return "you have no mid-air flings left in this level";
 
             if (wizard.State == PlayerState.Ragdoll)
                 return "you are tumbling, and flinging in mid-air only comes at the last rank";
@@ -68,7 +83,7 @@ namespace FallingWizard.Player
             Aiming aiming = wizard.spellbook.StateOf<Aiming>(this);
 
             if (!aiming.isAiming)
-                StartAiming(aiming);
+                StartAiming(wizard, aiming);
 
             TurnTheAim(wizard, aiming, fixedDeltaTime);
             ShowArrow(wizard, aiming);
@@ -109,35 +124,62 @@ namespace FallingWizard.Player
             if (!wizard.CanBeFlung)
                 return false;
 
-            if (PickTier(tiers, wizard).canFlingWhileTumbling)
+            if (IsStanding(wizard))
                 return true;
 
-            return wizard.State == PlayerState.Normal && wizard.movement.IsGrounded;
+            return PickTier(tiers, wizard).canFlingWhileTumbling && wizard.spellbook.HasUsesLeft(this);
         }
 
-        void StartAiming(Aiming aiming)
+        static bool IsStanding(PlayerLogic wizard) =>
+            wizard.State == PlayerState.Normal && wizard.movement.IsGrounded;
+
+        static float FaceTheWay(float angle, int facing) => facing < 0 ? HalfTurn - angle : angle;
+
+        void StartAiming(PlayerLogic wizard, Aiming aiming)
         {
             aiming.isAiming = true;
             aiming.angle = startAngle;
+            aiming.worldAngle = FaceTheWay(startAngle, wizard.movement.Facing);
         }
 
         void TurnTheAim(PlayerLogic wizard, Aiming aiming, float fixedDeltaTime)
         {
+            if (IsStanding(wizard))
+                TurnUpOrDown(wizard, aiming, fixedDeltaTime);
+            else
+                TurnAllTheWayRound(wizard, aiming, fixedDeltaTime);
+        }
+
+        void TurnUpOrDown(PlayerLogic wizard, Aiming aiming, float fixedDeltaTime)
+        {
             float upOrDown = wizard.Steering.Move.y;
 
-            if (Mathf.Abs(upOrDown) < StickDeadzone)
+            if (Mathf.Abs(upOrDown) >= StickDeadzone)
+            {
+                float turned = aiming.angle + upOrDown * aimSpeed * fixedDeltaTime;
+                aiming.angle = Mathf.Clamp(turned, lowestAngle, highestAngle);
+            }
+
+            aiming.worldAngle = FaceTheWay(aiming.angle, wizard.movement.Facing);
+        }
+
+        void TurnAllTheWayRound(PlayerLogic wizard, Aiming aiming, float fixedDeltaTime)
+        {
+            Vector2 held = wizard.Steering.Move;
+
+            if (held.magnitude < StickDeadzone)
                 return;
 
-            float turned = aiming.angle + upOrDown * aimSpeed * fixedDeltaTime;
-            aiming.angle = Mathf.Clamp(turned, lowestAngle, highestAngle);
+            float wanted = Mathf.Atan2(held.y, held.x) * Mathf.Rad2Deg;
+            aiming.worldAngle = Mathf.MoveTowardsAngle(aiming.worldAngle, wanted,
+                                                       airAimSpeed * fixedDeltaTime);
         }
 
         Vector2 CalculateLaunch(PlayerLogic wizard, Aiming aiming)
         {
-            float radians = aiming.angle * Mathf.Deg2Rad;
-            int facing = wizard.movement.Facing;
+            float radians = aiming.worldAngle * Mathf.Deg2Rad;
 
-            var direction = new Vector2(facing * Mathf.Cos(radians), Mathf.Sin(radians));
+            var direction = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
             return direction * PickTier(tiers, wizard).speed;
         }
 
@@ -189,10 +231,12 @@ namespace FallingWizard.Player
             [Min(0f)] public float speed = 9f;
 
             [Tooltip("Off: the wizard can only fling standing on the ground. On: they can also " +
-                     "fling in mid-air or mid-tumble, and while they aim there they hang still in " +
-                     "a ragdoll pose. The throw changes where they go but never saves them: the " +
-                     "fall is still counted from the highest point before it, so a long drop " +
-                     "still hurts.")]
+                     "fling in mid-air or mid-tumble, aiming all the way round, and while they aim " +
+                     "there they hang still in a ragdoll pose. Uses Per Level limits how many of " +
+                     "those mid-air flings a level allows, shown as pips on the HUD; flings from " +
+                     "the ground are never counted. The throw changes where they go but never " +
+                     "saves them: the fall is still counted from the highest point before it, so " +
+                     "a long drop still hurts.")]
             public bool canFlingWhileTumbling = false;
 
             public void Validate() => speed = Mathf.Max(0f, speed);
@@ -204,6 +248,7 @@ namespace FallingWizard.Player
             public bool hasSearched;
             public bool isAiming;
             public float angle;
+            public float worldAngle;
         }
     }
 }

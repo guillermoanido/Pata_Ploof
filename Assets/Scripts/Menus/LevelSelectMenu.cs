@@ -13,8 +13,8 @@ namespace FallingWizard.Menus
         [Tooltip("The worlds on the tower map, from the top of the tower to the bottom. The first " +
                  "level of the first world is always open, and each level after it opens once " +
                  "the level before it has been completed, so finishing a world's last level " +
-                 "opens the next world. With cheats on, every level is open. The dotted line runs " +
-                 "in this same order: a world's name, its levels, then the next world's name.")]
+                 "opens the next world. With cheats on, every level is open. The dotted line joins " +
+                 "the levels' numbers in this same order, from the first level to the last.")]
         public World[] worlds = new World[0];
 
         [Header("Dotted Line")]
@@ -71,8 +71,6 @@ namespace FallingWizard.Menus
 
             foreach (World world in worlds)
             {
-                stops.Add(world.heading);
-
                 foreach (Level level in world.levels)
                     stops.Add((RectTransform)level.pip.transform);
             }
@@ -172,7 +170,7 @@ namespace FallingWizard.Menus
                 }
             }
 
-            Ui.Focus(deepestOpenPip);
+            Controls.Focus(deepestOpenPip);
         }
 
         static bool TryOpen(Level level, string sceneBefore)
@@ -204,10 +202,6 @@ namespace FallingWizard.Menus
         [Serializable]
         public class World
         {
-            [Tooltip("The world's name on the map. The dotted line arrives here from the world " +
-                     "above and carries on through this world's levels.")]
-            public RectTransform heading;
-
             [Tooltip("This world's levels, in the order they are played.")]
             public Level[] levels = new Level[0];
         }

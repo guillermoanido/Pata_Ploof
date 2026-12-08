@@ -54,7 +54,7 @@ namespace FallingWizard.UI
 
             Ui.ClaimScreen();
             openScreen.ShowWhatIsLost();
-            Ui.Focus(openScreen.cancelButton.gameObject);
+            Core.Controls.Focus(openScreen.cancelButton.gameObject);
 
             return openScreen;
         }

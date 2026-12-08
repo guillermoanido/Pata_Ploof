@@ -111,7 +111,7 @@ namespace FallingWizard.Player
             Validate();
         }
 
-        public int UsesPerLevelAt(int rank) =>
+        public virtual int UsesPerLevelAt(int rank) =>
             usesPerLevel <= 0 ? 0 : usesPerLevel + usesAddedPerRank * Mathf.Max(0, rank - 1);
 
         public Upgrade NextUpgrade(int rank) =>
@@ -159,6 +159,8 @@ namespace FallingWizard.Player
 
         public virtual bool CanCast(PlayerLogic wizard) => true;
 
+        public virtual bool IsCountedCast(PlayerLogic wizard) => true;
+
         public virtual string WhyNot(PlayerLogic wizard) => null;
 
         public virtual bool OnCast(PlayerLogic wizard) => false;
@@ -180,10 +182,11 @@ namespace FallingWizard.Player
             WarnIfTooFewTiers(tiers != null ? tiers.Length : 0);
         }
 
-        protected T PickTier<T>(T[] tiers, PlayerLogic wizard) where T : class, new()
-        {
-            int rank = wizard.spellbook.RankOf(this);
+        protected T PickTier<T>(T[] tiers, PlayerLogic wizard) where T : class, new() =>
+            TierAt(tiers, wizard.spellbook.RankOf(this));
 
+        protected static T TierAt<T>(T[] tiers, int rank) where T : class, new()
+        {
             if (tiers == null || tiers.Length == 0)
                 return new T();
 
@@ -262,6 +265,32 @@ namespace FallingWizard.Player
 
                 if (effect != null)
                     effect.SetActive(isShown);
+            }
+
+            public void Play(PlayerLogic wizard, Ability spell)
+            {
+                GameObject effect = Find(wizard, spell);
+
+                if (effect == null)
+                    return;
+
+                effect.SetActive(true);
+
+                if (effect.TryGetComponent(out ParticleSystem particles))
+                    particles.Play(true);
+            }
+
+            public void LetFade(PlayerLogic wizard, Ability spell)
+            {
+                GameObject effect = Find(wizard, spell);
+
+                if (effect == null)
+                    return;
+
+                if (effect.activeInHierarchy && effect.TryGetComponent(out ParticleSystem particles))
+                    particles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                else
+                    effect.SetActive(false);
             }
         }
     }

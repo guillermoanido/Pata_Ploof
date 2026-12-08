@@ -407,7 +407,7 @@ namespace FallingWizard.UI
             }
 
             if (toFocus != null)
-                Ui.Focus(toFocus.button.gameObject);
+                Core.Controls.Focus(toFocus.button.gameObject);
         }
 
         Ability FindSpell(string key) => book != null ? book.Find(key) : null;

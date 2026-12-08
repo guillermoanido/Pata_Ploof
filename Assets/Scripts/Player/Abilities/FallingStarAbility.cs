@@ -25,8 +25,10 @@ namespace FallingWizard.Player
         [Tooltip("How far down the dive reaches, in boxes. This IS the window: the ground has to " +
                  "be within this many tiles below you when you cast, or the dive gives up there " +
                  "and you go on tumbling, and the landing hurts as normal. Smaller is a tighter, " +
-                 "harder save. It is the same at every rank: upgrades add charges instead, set " +
-                 "with Uses Per Level and Uses Added Per Rank.")]
+                 "harder save. With the angle and speed it also sets how long the dive lasts: " +
+                 "at 45 degrees and 12, 5.5 is about two thirds of a second. It is the same at " +
+                 "every rank: upgrades add charges instead, set with Uses Per Level and Uses " +
+                 "Added Per Rank.")]
         [Min(ShallowestDepth)] public float diveDepth = 1.25f;
 
         [Header("Bounce")]
@@ -61,7 +63,7 @@ namespace FallingWizard.Player
             if (!wizard.TryDive(FindDiveVelocity(way), diveDepth, bounce))
                 return false;
 
-            ShowTrail(wizard, true);
+            wizard.spellbook.StateOf<Trail>(this).effect.Play(wizard, this);
             return true;
         }
 
@@ -71,13 +73,13 @@ namespace FallingWizard.Player
                 wizard.spellbook.Extinguish(this);
         }
 
-        public override void OnEnded(PlayerLogic wizard) => ShowTrail(wizard, false);
+        public override void OnEnded(PlayerLogic wizard) => LetTheTrailFade(wizard);
 
-        public override void OnEquipped(PlayerLogic wizard) => ShowTrail(wizard, false);
+        public override void OnEquipped(PlayerLogic wizard) => LetTheTrailFade(wizard);
 
         protected override void Validate() => diveDepth = Mathf.Max(ShallowestDepth, diveDepth);
 
-        protected override void CleanUp(PlayerLogic wizard) => ShowTrail(wizard, false);
+        protected override void CleanUp(PlayerLogic wizard) => LetTheTrailFade(wizard);
 
         static int PickTheWay(PlayerLogic wizard)
         {
@@ -99,8 +101,8 @@ namespace FallingWizard.Player
             return new Vector2(way * Mathf.Cos(radians), -Mathf.Sin(radians)) * diveSpeed;
         }
 
-        void ShowTrail(PlayerLogic wizard, bool isShown) =>
-            wizard.spellbook.StateOf<Trail>(this).effect.Show(wizard, this, isShown);
+        void LetTheTrailFade(PlayerLogic wizard) =>
+            wizard.spellbook.StateOf<Trail>(this).effect.LetFade(wizard, this);
 
         class Trail
         {

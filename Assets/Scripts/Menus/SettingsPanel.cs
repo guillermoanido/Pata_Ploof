@@ -4,7 +4,6 @@ using FallingWizard.Core;
 using FallingWizard.Localization;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace FallingWizard.Menus
@@ -76,9 +75,7 @@ namespace FallingWizard.Menus
         void OnEnable()
         {
             ShowCurrentSettings();
-
-            if (EventSystem.current != null)
-                EventSystem.current.SetSelectedGameObject(backButton.gameObject);
+            Controls.Focus(backButton.gameObject);
         }
 
         void OnDisable()

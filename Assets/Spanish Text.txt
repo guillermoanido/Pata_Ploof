@@ -191,8 +191,8 @@ ability.fling.upgrade.1.title
   ES: Mano amiga
 
 ability.fling.upgrade.1.desc
-  EN: Your hand catches you mid-tumble, fling yourself even in the air.
-  ES: Tu mano te atrapa mientras caes dando vueltas, lánzate incluso en el aire.
+  EN: Your hand catches you mid-tumble, fling in the air once per level.
+  ES: Tu mano te atrapa al caer, lánzate en el aire una vez por nivel.
 
 ability.glide.name
   EN: Glide
@@ -461,4 +461,12 @@ end.mainMenu
 hint.walk.safe
   EN: Walk over hazards without tripping.
   ES: Camina sobre los peligros sin tropezar.
+
+hint.toggle
+  EN: (toggle)
+  ES: (alterna)
+
+hint.staff.hold
+  EN: Hold to climb
+  ES: Mantén para trepar
 

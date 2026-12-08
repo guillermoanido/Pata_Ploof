@@ -20,6 +20,9 @@ namespace FallingWizard.Core
         const string NavigatePath = "UI/Navigate";
         const string SubmitPath = "UI/Submit";
 
+        const float SmallestMouseMove = 2f;
+        const int NoReveal = -1;
+
         static readonly HashSet<InputAction> WatchedActions = new HashSet<InputAction>();
 
         static InputAction pause;
@@ -29,9 +32,14 @@ namespace FallingWizard.Core
         static InputAction navigate;
         static InputAction submit;
 
+        static GameObject menuFocus;
+        static int revealOnFrame = NoReveal;
+
         public static event Action SchemeChanged;
 
         public static string Scheme { get; private set; } = KeyboardScheme;
+
+        public static bool IsUsingKeys { get; private set; }
 
         public static bool WasPausePressed => pause != null && pause.WasPressedThisFrame();
 
@@ -46,6 +54,9 @@ namespace FallingWizard.Core
         {
             WatchedActions.Clear();
             Scheme = Gamepad.current != null && Keyboard.current == null ? GamepadScheme : KeyboardScheme;
+            IsUsingKeys = false;
+            menuFocus = null;
+            revealOnFrame = NoReveal;
 
             pause = FindAndWatch(PausePath);
             skip = FindAndWatch(SkipPath);
@@ -58,11 +69,26 @@ namespace FallingWizard.Core
             InputSystem.onActionChange += OnActionChange;
             InputSystem.onDeviceChange -= OnDeviceChange;
             InputSystem.onDeviceChange += OnDeviceChange;
-            InputSystem.onAfterUpdate -= KeepAMenuButtonSelected;
-            InputSystem.onAfterUpdate += KeepAMenuButtonSelected;
+            InputSystem.onAfterUpdate -= WatchTheMenus;
+            InputSystem.onAfterUpdate += WatchTheMenus;
         }
 
         public static InputAction Player(string action) => FindAndWatch($"Player/{action}");
+
+        public static void Focus(GameObject target)
+        {
+            menuFocus = target;
+
+            EventSystem events = EventSystem.current;
+
+            if (events == null)
+                return;
+
+            events.SetSelectedGameObject(null);
+
+            if (IsUsingKeys && target != null)
+                events.SetSelectedGameObject(target);
+        }
 
         public static string Glyph(InputAction action) => GlyphFor(action, Scheme);
 
@@ -131,18 +157,70 @@ namespace FallingWizard.Core
             return Scheme;
         }
 
-        static void KeepAMenuButtonSelected()
+        static void WatchTheMenus()
         {
             EventSystem events = EventSystem.current;
 
-            if (!Application.isPlaying || events == null || IsUsable(events.currentSelectedGameObject))
+            if (!Application.isPlaying || events == null)
                 return;
 
-            bool wantsAMenu = (navigate != null && navigate.WasPressedThisFrame()) ||
-                              (submit != null && submit.WasPressedThisFrame());
-
-            if (!wantsAMenu)
+            if (HasMouseMoved())
+            {
+                LetGoOfTheKeys(events);
                 return;
+            }
+
+            if (WasMenuKeyPressed() && (!IsUsingKeys || !IsUsable(events.currentSelectedGameObject)))
+            {
+                IsUsingKeys = true;
+                revealOnFrame = Time.frameCount + 1;
+            }
+
+            if (revealOnFrame != NoReveal && Time.frameCount >= revealOnFrame)
+                RevealTheSelection(events);
+        }
+
+        static bool HasMouseMoved()
+        {
+            Mouse mouse = Mouse.current;
+
+            if (mouse == null)
+                return false;
+
+            return mouse.delta.ReadValue().sqrMagnitude > SmallestMouseMove * SmallestMouseMove ||
+                   mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame;
+        }
+
+        static void LetGoOfTheKeys(EventSystem events)
+        {
+            if (!IsUsingKeys)
+                return;
+
+            IsUsingKeys = false;
+            revealOnFrame = NoReveal;
+
+            if (IsUsable(events.currentSelectedGameObject))
+                menuFocus = events.currentSelectedGameObject;
+
+            events.SetSelectedGameObject(null);
+        }
+
+        static bool WasMenuKeyPressed() =>
+            (navigate != null && navigate.WasPressedThisFrame()) ||
+            (submit != null && submit.WasPressedThisFrame());
+
+        static void RevealTheSelection(EventSystem events)
+        {
+            revealOnFrame = NoReveal;
+
+            if (IsUsable(events.currentSelectedGameObject))
+                return;
+
+            if (IsUsable(menuFocus))
+            {
+                events.SetSelectedGameObject(menuFocus);
+                return;
+            }
 
             Selectable top = FindTopButtonOfTheFrontMenu();
 

@@ -60,7 +60,7 @@ namespace FallingWizard.UI
             Ui.ClaimScreen();
 
             if (openScreen.closeButton != null)
-                Ui.Focus(openScreen.closeButton.gameObject);
+                Core.Controls.Focus(openScreen.closeButton.gameObject);
 
             return openScreen;
         }

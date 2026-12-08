@@ -168,8 +168,10 @@ active — otherwise a passive is free and there is no choice in it.
 | `CleanUp` | Called by both `OnUnequipped` and `OnRunReset`. Undo anything the spell left in the level or on the wizard here, once, instead of in both hooks. |
 
 **Shared pieces live in `Ability`.** `PickTier` and `ValidateTiers` handle the per-rank numbers.
-`WizardEffect` finds an effect object under the wizard by name, once, and switches it on and off:
-Glide's `Glide Canopy` and Falling Star's `Falling Star Trail` both use it.
+`WizardEffect` finds an effect object under the wizard by name, once, and switches it on and off
+(`Show`): Glide's `Glide Canopy` uses it. For a particle effect, `Play` switches it on and restarts
+it, and `LetFade` stops it emitting but leaves it on, so the particles already out fade where they
+are instead of vanishing. Falling Star's `Falling Star Trail` uses those two.
 
 **Every spell keeps its own script, on purpose.** Unity only loads a spell asset whose script file
 has the same name as its class. The seven spells also really do behave differently, so one shared
@@ -181,6 +183,11 @@ something a cooldown alone cannot hold back. `Slot.UsesLeft` counts them and the
 `usesAddedPerRank` lets an upgrade buy more of them: 2 and 1 would be two casts at rank 1 and
 three at rank 2 (`Ability.UsesPerLevelAt`). The charges refill on the scene load that rebuilds the
 spellbook, which is what a level transition is.
+
+A spell can count only some of its casts: `Ability.IsCountedCast` says whether this cast, right
+now, spends a charge (Fling counts only its mid-air throws). `Spellbook.IsReadyToCast` lets an
+uncounted cast through with no charges left, and the HUD dims the icon from the same answer. A
+spell can also override `UsesPerLevelAt` to give charges only at some ranks.
 
 A spell that needs to remember something between frames — a trail it switched on, a rope it is holding —
 keeps it in `spellbook.StateOf<T>(this)`, never in a field on itself. The asset is shared; a field
@@ -534,7 +541,9 @@ by itself after playing in Spanish; commit those changes like any other.
 more cast per rank (`usesPerLevel` 1 and `usesAddedPerRank` 1: one, two, then three). The press
 throws them head first along a diagonal: `diveAngle` (45°) below level, at `diveSpeed` (12 boxes a
 second), towards the stick if it is held, otherwise the way they were already going. The dive
-lasts until they have dropped `diveDepth` boxes (1.25 at every rank). That depth **is** the window: the ground has to be within it when they cast. Tighten or loosen it on the Falling Star asset.
+lasts until they have dropped `diveDepth` boxes (5.5 at every rank, about two thirds of a second at
+45° and 12). That depth **is** the window: the ground has to be within it when they cast. Tighten
+or loosen it on the Falling Star asset; a shorter depth is also a shorter dive.
 
 - **Ground inside the dive: saved.** `UpdateRagdoll` checks for ground *before* `CheckLanding`, so
   the landing is thrown away (`Movement.ForgetLanding`) instead of billed. The tumble ends on the
@@ -550,8 +559,14 @@ your feet: the safe way to use it to stop a tumble.
 The dive lives in `Ragdoll` (`BeginDive`, `Dive`, `IsDiving`) because it has to beat the landing
 check, which runs inside the ragdoll update, by a step. `Ragdoll.Tick` holds the dive velocity every
 step, so neither gravity, wind nor the stick bends the line. It gives up early if the wizard stops
-going down at all, so wedging into a corner cannot leave them hanging in a dive forever. The trail
-is the `Falling Star Trail` child of PLAYER, a copy of Star Sparkles that streams behind.
+going down at all, so wedging into a corner cannot leave them hanging in a dive forever.
+
+**The trail** is the `Falling Star Trail` child of PLAYER, an instance of
+`Prefabs/Falling Star Trail.prefab` (built from Star Sparkles, with the same star sprite). It throws
+a burst of 16 stars as the dive starts, then streams them along the line in World space, about 12
+per box travelled. When the dive ends it stops emitting (`WizardEffect.LetFade`), and the stars
+already out shrink and fade over half a second where they are. Tune it in the prefab: Emission for
+how thick, Start Lifetime for how long the streak hangs.
 
 ## Star Slap: push off walls
 
@@ -638,8 +653,12 @@ set per rank (`Tier.speed`, 9 and then 11 boxes a second), and holding only turn
 **Below rank 3 it only works standing on the ground.** In the air or in a tumble the HUD slot
 greys out, so it can never stop a fall.
 
-**At rank 3 it works in mid-air and mid-tumble too** (`Tier.canFlingWhileTumbling`). Aiming in the
-air holds the wizard still:
+**At rank 3 it works in mid-air and mid-tumble too** (`Tier.canFlingWhileTumbling`), **once per
+level**. The Fling asset's `usesPerLevel` (1) counts only those mid-air throws:
+`FlingAbility.IsCountedCast` is false standing on the ground, so ground flings stay free, and
+`UsesPerLevelAt` gives no charges at ranks that cannot fling in the air. The HUD slot shows the one
+pip only at rank 3, and greys out in the air once it is spent. Aiming in the air holds the wizard
+still:
 
 - `FlingAbility.ModifyStats` sets `IsHeldStill` while you aim off the ground.
 - `PlayerLogic.HoldStillWhileAsked` then stops the wizard and turns their gravity off every step,
@@ -651,11 +670,19 @@ That redirects a fall but never saves it. `TryFling` only restarts the fall coun
 was standing on the ground; in the air the fall is still counted from the highest point before it,
 so a long drop still hurts.
 
-- **Aiming.** The arrow starts at `startAngle` (20°), and holding up or down turns it at
+- **Aiming on the ground.** The arrow starts at `startAngle` (20°), and holding up or down turns it at
   `aimSpeed` (90° a second) between `lowestAngle` (−45°) and `highestAngle` (45°). The sliders stop
   at 45° on purpose, so a fling is a throw across rather than a jump. Set Lowest Angle to 0 if you
   never want to be thrown downward. Left and right follow the way the wizard faces, so pushing the
   stick sideways while aiming turns them round.
+- **Aiming in the air goes all the way round.** The arrow swings toward whatever direction the
+  stick or the keys hold, at `airAimSpeed` (360° a second), so a throw can go any way, even
+  straight down. On a keyboard, let go of the keys part-way through a swing to stop between the
+  eight directions. `Aiming.worldAngle` is the one direction the throw uses either way; on the
+  ground it is worked out from the clamped angle and the way the wizard faces.
+- **The hand sits behind the throw.** `Fling Hand` is a child of `Fling Arrow`, at (−0.55, 0), so
+  it turns with the aim: always on the far side of the wizard, pointing where they will go. When
+  the arrow points left, `FlingArrow` flips its own Y scale so the hand is never upside down.
 - **The throw is a ragdoll.** `PlayerLogic.TryFling` stops the wizard, puts gravity back to normal,
   starts the fall-damage count at the launch height (from the ground only) and hands the speed to
   `Ragdoll.Throw`. They
@@ -838,7 +865,7 @@ nothing is shown.
 
 Spell effects work the same way, as children of the wizard found by name: **Glide Canopy** (under
 `Visual`, so it faces the right way), **Falling Star Trail** (anywhere under the wizard), and an
-object with a **Fling Arrow** component (a direct child of the wizard, art pointing right). The Fling Arrow's **Hand Look** is the `Fling Hand` under `Visual`: it switches on
+object with a **Fling Arrow** component (a direct child of the wizard, art pointing right). The Fling Arrow's **Hand Look** is the `Fling Hand` under the arrow itself, behind the wizard: it switches on
 while you aim, its Animator (`Animations/Player/Fling Hand.controller`) plays **Summon** (frames 0-3)
 once and then loops **Hold** (frames 3-7) until you let go. Missing one just means that effect does
 not show.
@@ -851,12 +878,11 @@ is the wizard's Impact Stars turned into a gentle loop: your star sprite (`Art/S
 circling slowly around a ring. Its emitter is in **Shape** scaling mode, so scaling the object
 stretches the ring around whatever it sits on while the stars stay the same size. Every copy is a
 nested prefab, so editing Star Sparkles itself changes them all; a copy can still override its own
-numbers (the slap and the trail do). It is used for:
+numbers (the slap does). It is used for:
 
 - **Magic Hand:** the `Glow Look`, stars around the knot while Mage Hand can reach it.
 - **Every hazard:** the `Asleep Look`, stars around it while Telekinesis holds it asleep.
 - **Star Slap Hand:** the `Sparkles`, a small burst where the hand lands.
-- **PLAYER:** the `Falling Star Trail`, streaming behind the dive.
 
 The other placeholders are plain shapes in `Assets/Art/Placeholders`:
 
@@ -1034,15 +1060,15 @@ in the corner means - and make the wizard unable to die, so nothing is wiped whi
 **Dying wipes the whole save**: Knowledge, spells and upgrades, bonus hearts, taken pickups and
 finished levels, back to a fresh start.
 
-**The dotted line** runs through the Worlds list in order: a world's name, its levels, then the next
-world's name. It is made of copies of `Dot`, a switched-off child of `Tower Map`, placed when the
-screen opens. Restyle `Dot` (sprite, size, colour) and every dot follows. Move a level or a name on
-the map and the line follows it. `Dot Spacing` sets the gap, and no dot lands on top of a label or
-a button, so a spacing that is large for the room between stops can leave very few dots. At 15 each
+**The dotted line** joins only the level numbers, 1 to 9, in the order of the Worlds list. The
+world names are plain labels the line never touches. It is made of copies of `Dot`, a switched-off child of `Tower Map`, placed when the
+screen opens. Restyle `Dot` (sprite, size, colour) and every dot follows. Move a level on the map
+and the line follows it. `Dot Spacing` sets the gap, and no dot lands on top of a
+button, so a spacing that is large for the room between stops can leave very few dots. At 15 each
 gap gets three. The line only shows in Play mode, because the copies do not exist before then.
 
-**Travelling.** Picking a level lays copies of `Travel Dot` along the line, one at a time, from the
-top of the tower down to that level, and then the level loads. Restyle `Travel Dot` the same way as
+**Travelling.** Picking a level lays copies of `Travel Dot` along the line, one at a time, from
+level 1 down to that level, and then the level loads. Restyle `Travel Dot` the same way as
 `Dot`, and set the pace with `Seconds Per Dot`. A level further down is a longer journey: `3-3` takes
 about a second.
 
@@ -1628,7 +1654,13 @@ Walk over hazards without tripping.
   everything else. The cream text is the menus' cream.
 - **Fade:** the `Canvas Group`'s **Alpha** (0.9) fades the whole hint.
 
-`1-1` has one, `Walk Hint`, above the first rake, where the wizard lands (3.5, -9.5).
+`1-1` has three, all with the `Tip` line deleted so each is just a button and a word or two:
+
+- **Walk Hint**, above the first rake, where the wizard lands (1.45, -9.5): Shift, `hint.toggle`
+  "(toggle)".
+- **Staff Toggle Hint** (−1.5, −0.5) and **Staff Climb Hint** (−1.5, −1.5), in the starting room
+  left of the shaft: the Staff button (`Player/Spell1`) with `hint.toggle` "(toggle)" and
+  `hint.staff.hold` "Hold to climb".
 
 `Button Prompt.prefab` is the bare picture: it stretches its icon to fill a fixed box, so it isn't
 pixel-matched. Use Level Hint in levels.
@@ -1672,7 +1704,15 @@ Each button in the Pause Menu, the Settings Panel, the Main Menu's title page an
 prefabs has a `Highlight` child: a frame that is part of the prefab,
 so it is moved, resized or redrawn there like any other UI element. A `SelectedLook` on the
 button switches it on while that button is selected and a controller is in use (tick **Show With
-Keyboard** to show it always). The stand-in art is `Art/Placeholders/Menu Highlight.png`; keep
+Keyboard** to show it always).
+
+**Nothing is selected until a key is pressed.** A menu that opens asks for its first button with
+`Core.Controls.Focus(button)`, which only remembers it while the player is using the mouse. The
+first arrow, stick or confirm press (`UI/Navigate`, `UI/Submit`) turns `Controls.IsUsingKeys` on
+and selects that remembered button one frame later, so the same press does not also move or click.
+If nothing was remembered, it picks the top button of the front-most menu. Moving or clicking the
+mouse turns it off again and clears the selection, remembering where it was. Open a menu through
+`Controls.Focus`, never `EventSystem.SetSelectedGameObject`, or the pre-highlight comes back. The stand-in art is `Art/Placeholders/Menu Highlight.png`; keep
 the Image **Sliced** so its corners stay crisp. To give another menu's button the same frame,
 copy a `Highlight` child into it, add `SelectedLook` to the button, and drag the child into
 **Look**.
