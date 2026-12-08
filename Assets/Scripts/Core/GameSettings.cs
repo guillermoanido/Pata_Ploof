@@ -6,6 +6,9 @@ namespace FallingWizard.Core
 {
     public static class GameSettings
     {
+        public const float NormalTextSize = 1f;
+        public const float LargestTextSize = 2f;
+
         const string FileName = "settings.json";
 
         const int FormatVersion = 1;
@@ -20,6 +23,7 @@ namespace FallingWizard.Core
         static int resolutionIndex;
         static string language = string.Empty;
         static bool usesPixelFont = true;
+        static float textSize = NormalTextSize;
         static List<Resolution> resolutions;
 
         static bool isSettingsFileUnreadable;
@@ -93,6 +97,21 @@ namespace FallingWizard.Core
             }
         }
 
+        public static float TextSize
+        {
+            get => textSize;
+            set
+            {
+                float clamped = Mathf.Clamp(value, NormalTextSize, LargestTextSize);
+
+                if (Mathf.Approximately(textSize, clamped))
+                    return;
+
+                textSize = clamped;
+                FontChanged?.Invoke();
+            }
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void Load()
         {
@@ -128,6 +147,7 @@ namespace FallingWizard.Core
                 resolutionHeight = chosen.height,
                 language = language,
                 pixelFont = usesPixelFont,
+                textSize = textSize,
             });
         }
 
@@ -206,6 +226,7 @@ namespace FallingWizard.Core
             isFullscreen = data.fullscreen;
             Language = data.language;
             usesPixelFont = data.pixelFont;
+            textSize = Mathf.Clamp(data.textSize, NormalTextSize, LargestTextSize);
 
             resolutionIndex = FindResolutionIndex(
                 data.resolutionWidth > 0 ? data.resolutionWidth : Screen.width,
@@ -287,6 +308,7 @@ namespace FallingWizard.Core
             public int resolutionHeight;
             public string language = string.Empty;
             public bool pixelFont = true;
+            public float textSize = NormalTextSize;
         }
     }
 }

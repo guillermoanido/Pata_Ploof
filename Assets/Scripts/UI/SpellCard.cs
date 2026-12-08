@@ -11,7 +11,9 @@ namespace FallingWizard.UI
                  "with no spell is hidden while the game runs.")]
         public Ability spell;
 
-        [Tooltip("The card itself. Selecting it picks the spell to move between slots.")]
+        [Tooltip("The card itself. Clicking it with the mouse picks the spell to move between " +
+                 "slots. A controller or the keyboard never stops on it: they stop on the Action " +
+                 "button instead.")]
         public Button button;
 
         [Tooltip("The spell's picture, exactly as placed: each card can have its own art. A " +
@@ -42,10 +44,11 @@ namespace FallingWizard.UI
                  "name and the description - shows exactly what you typed.")]
         public TextMeshProUGUI nextUpgrade;
 
-        [Tooltip("Learn or upgrade button.")]
+        [Tooltip("Learn or upgrade button, and the card's one stop for a controller or the " +
+                 "keyboard: confirm buys, a spell button (LB, X, RB, Y) puts the spell on that " +
+                 "button. It is greyed while the spell costs more than you have, and reads " +
+                 "Mastered or Learned once there is nothing left to buy, but the cursor still " +
+                 "stops on it so the spell can be moved.")]
         public Button action;
-
-        [Tooltip("Shown instead of the button once there is nothing left to buy.")]
-        public TextMeshProUGUI status;
     }
 }

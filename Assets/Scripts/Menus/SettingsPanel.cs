@@ -12,6 +12,8 @@ namespace FallingWizard.Menus
     {
         const float AsPercent = 100f;
 
+        const float TextSizeStep = 0.05f;
+
         static readonly Language[] Languages = (Language[])Enum.GetValues(typeof(Language));
 
         [SerializeField] TMP_Dropdown resolutionDropdown;
@@ -39,6 +41,16 @@ namespace FallingWizard.Menus
                  "Leave it empty and the panel simply has no font row.")]
         [SerializeField] Toggle pixelFontToggle;
 
+        [Tooltip("The Text Size row's slider. It grows every menu and HUD text, in either font, " +
+                 "by its value: 1 is the size you built them at, 1.5 is half as big again. Set " +
+                 "its range on the Slider itself (Min Value 1, Max Value at most 2). A text never " +
+                 "grows past what fits in its box, so build every text to fit at 1 and it fits " +
+                 "at any size. Leave it empty and the panel simply has no text size row.")]
+        [SerializeField] Slider textSizeSlider;
+
+        [Tooltip("Shows the Text Size slider's value as a percentage.")]
+        [SerializeField] TMP_Text textSizeValueLabel;
+
         [Tooltip("Rows that only make sense on desktop. Hidden on consoles, which pick their own " +
                  "output mode. The language row does NOT belong in here - a console player picks " +
                  "their language too.")]
@@ -56,17 +68,7 @@ namespace FallingWizard.Menus
             volumeSlider.onValueChanged.AddListener(OnVolumeChanged);
             backButton.onClick.AddListener(Close);
 
-            if (controlsButton != null)
-                controlsButton.onClick.AddListener(ShowControls);
-
-            if (resetSaveButton != null)
-                resetSaveButton.onClick.AddListener(AskToResetSave);
-
-            if (languageDropdown != null)
-                languageDropdown.onValueChanged.AddListener(OnLanguageChanged);
-
-            if (pixelFontToggle != null)
-                pixelFontToggle.onValueChanged.AddListener(OnPixelFontChanged);
+            ListenToOptionalRows();
 
             foreach (GameObject row in desktopOnlyRows)
                 row.SetActive(GameSettings.DisplaySettingsSupported);
@@ -81,6 +83,24 @@ namespace FallingWizard.Menus
         void OnDisable()
         {
             GameSettings.Save();
+        }
+
+        void ListenToOptionalRows()
+        {
+            if (controlsButton != null)
+                controlsButton.onClick.AddListener(ShowControls);
+
+            if (resetSaveButton != null)
+                resetSaveButton.onClick.AddListener(AskToResetSave);
+
+            if (languageDropdown != null)
+                languageDropdown.onValueChanged.AddListener(OnLanguageChanged);
+
+            if (pixelFontToggle != null)
+                pixelFontToggle.onValueChanged.AddListener(OnPixelFontChanged);
+
+            if (textSizeSlider != null)
+                textSizeSlider.onValueChanged.AddListener(OnTextSizeChanged);
         }
 
         void FillResolutionDropdown()
@@ -124,6 +144,18 @@ namespace FallingWizard.Menus
                 volumeValueLabel.text = $"{Mathf.RoundToInt(value * AsPercent)}%";
         }
 
+        void OnTextSizeChanged(float value)
+        {
+            GameSettings.TextSize = Mathf.Round(value / TextSizeStep) * TextSizeStep;
+            UpdateTextSizeLabel();
+        }
+
+        void UpdateTextSizeLabel()
+        {
+            if (textSizeValueLabel != null)
+                textSizeValueLabel.text = $"{Mathf.RoundToInt(GameSettings.TextSize * AsPercent)}%";
+        }
+
         void Close() => Closed?.Invoke();
 
         static void ShowControls() => UI.ControlsScreen.Open();
@@ -150,6 +182,11 @@ namespace FallingWizard.Menus
 
             if (pixelFontToggle != null)
                 pixelFontToggle.SetIsOnWithoutNotify(GameSettings.UsesPixelFont);
+
+            if (textSizeSlider != null)
+                textSizeSlider.SetValueWithoutNotify(GameSettings.TextSize);
+
+            UpdateTextSizeLabel();
         }
     }
 }

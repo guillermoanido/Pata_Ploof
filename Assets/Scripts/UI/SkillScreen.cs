@@ -15,6 +15,8 @@ namespace FallingWizard.UI
     {
         const string PrefabName = "Skill Screen";
 
+        const int OneColumn = 1;
+
         [Header("Rig")]
         public TextMeshProUGUI purse;
         public TextMeshProUGUI hint;
@@ -52,6 +54,7 @@ namespace FallingWizard.UI
                 return;
             }
 
+            FollowTheCursor();
             AssignToPressedSlot();
         }
 
@@ -99,6 +102,7 @@ namespace FallingWizard.UI
 
             FindSlots();
             FindCards();
+            WireTheCursor();
             WarnAboutSpellsWithoutCards();
 
             Core.Controls.SchemeChanged += Refresh;
@@ -145,6 +149,67 @@ namespace FallingWizard.UI
 
             card.gameObject.SetActive(false);
             return true;
+        }
+
+        void WireTheCursor()
+        {
+            int columns = CountColumns();
+
+            for (int i = 0; i < cards.Count; i++)
+            {
+                LeaveOffTheCursor(cards[i].button);
+                cards[i].action.navigation = WireStop(i, columns);
+            }
+
+            foreach (SpellSlot slot in slots)
+                LeaveOffTheCursor(slot.plate);
+
+            if (diveButton != null)
+                diveButton.navigation = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnUp = ActionAt(FirstOfLastRow(columns)),
+                };
+        }
+
+        Navigation WireStop(int index, int columns)
+        {
+            int column = index % columns;
+
+            return new Navigation
+            {
+                mode = Navigation.Mode.Explicit,
+                selectOnLeft = column > 0 ? ActionAt(index - 1) : null,
+                selectOnRight = column < columns - 1 ? ActionAt(index + 1) : null,
+                selectOnUp = ActionAt(index - columns),
+                selectOnDown = FindStopBelow(index, columns),
+            };
+        }
+
+        Selectable FindStopBelow(int index, int columns)
+        {
+            if (index + columns < cards.Count)
+                return ActionAt(index + columns);
+
+            return index < FirstOfLastRow(columns) ? ActionAt(cards.Count - 1) : diveButton;
+        }
+
+        int CountColumns()
+        {
+            GridLayoutGroup grid = cards.Count > 0 ? cards[0].GetComponentInParent<GridLayoutGroup>() : null;
+            bool isFixed = grid != null && grid.constraint == GridLayoutGroup.Constraint.FixedColumnCount;
+
+            return isFixed ? Mathf.Max(OneColumn, grid.constraintCount) : OneColumn;
+        }
+
+        int FirstOfLastRow(int columns) => (cards.Count - 1) / columns * columns;
+
+        Selectable ActionAt(int index) => index >= 0 && index < cards.Count ? cards[index].action : null;
+
+        static void LeaveOffTheCursor(Selectable selectable)
+        {
+            if (selectable != null)
+                selectable.navigation = new Navigation { mode = Navigation.Mode.None };
         }
 
         void WarnAboutSpellsWithoutCards()
@@ -266,14 +331,11 @@ namespace FallingWizard.UI
         void ShowAction(SpellCard card, Ability spell, bool owned, int rank)
         {
             Ability.Upgrade nextUpgrade = owned ? spell.NextUpgrade(rank) : null;
-            bool isFinished = owned && nextUpgrade == null;
 
-            card.action.gameObject.SetActive(!isFinished);
-            card.status.gameObject.SetActive(isFinished);
-
-            if (isFinished)
+            if (owned && nextUpgrade == null)
             {
-                card.status.text = Loc.Get(spell.HasUpgrades ? Loc.Keys.SkillMastered : Loc.Keys.SkillLearned);
+                card.action.interactable = false;
+                Ui.Retext(card.action, Loc.Get(spell.HasUpgrades ? Loc.Keys.SkillMastered : Loc.Keys.SkillLearned));
                 return;
             }
 
@@ -367,20 +429,35 @@ namespace FallingWizard.UI
 
         Ability FindFocusedSpell()
         {
+            SpellCard card = CardUnderCursor();
+
+            if (card != null)
+                focusKey = card.spell.Key;
+
+            return FindSpell(focusKey);
+        }
+
+        void FollowTheCursor()
+        {
+            SpellCard card = CardUnderCursor();
+
+            if (card == null || card.spell.Key == focusKey)
+                return;
+
+            focusKey = card.spell.Key;
+            hint.text = WriteHint();
+        }
+
+        SpellCard CardUnderCursor()
+        {
             GameObject selected = EventSystem.current != null
                 ? EventSystem.current.currentSelectedGameObject
                 : null;
 
-            foreach (SpellCard card in cards)
-            {
-                if (card.button.gameObject == selected)
-                {
-                    focusKey = card.spell.Key;
-                    return card.spell;
-                }
-            }
+            if (selected == null)
+                return null;
 
-            return FindSpell(focusKey);
+            return cards.Find(card => card.action.gameObject == selected || card.button.gameObject == selected);
         }
 
         void ApplyChanges(Ability changed)
@@ -407,7 +484,7 @@ namespace FallingWizard.UI
             }
 
             if (toFocus != null)
-                Core.Controls.Focus(toFocus.button.gameObject);
+                Core.Controls.Focus(toFocus.action.gameObject);
         }
 
         Ability FindSpell(string key) => book != null ? book.Find(key) : null;

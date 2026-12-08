@@ -807,9 +807,9 @@ namespace FallingWizard.Player
 
             [Header("Steps")]
             [Tooltip("Tallest lip the wizard walks up on their own, in boxes. A painted tile is " +
-                     "0.5, so at 0.55 every single-tile step is taken for free and the staff is " +
-                     "only needed for walls two tiles and up. Below 0.5 single tiles need the " +
-                     "staff again; at 1.0 or more two-tile walls become free too. 0 turns it off.")]
+                     "a whole box, so at 0.55 half-tile lips are walked and every full tile " +
+                     "needs the staff. The staff also refuses anything this low while standing, " +
+                     "so it never climbs what could be walked. 0 turns it off.")]
             [Min(0f)] public float stepHeight = 0.55f;
 
             [Tooltip("Seconds after leaving the ground that the step assist still works. This is " +
@@ -1262,7 +1262,7 @@ namespace FallingWizard.Player
 
                 ClimbReach = hook.max.y - box.min.y;
 
-                if (!TryFindClimbLip(box, hook, out lip))
+                if (!TryFindClimbLip(box, hook, out lip) || IsLowEnoughToStepUp())
                     return false;
 
                 var hullOnTop = new Vector2(
@@ -1507,10 +1507,10 @@ namespace FallingWizard.Player
                                      "wizard will try to stand on their own collider.");
 
                 if (stepHeight >= 1f)
-                    Debug.LogWarning("Movement.stepHeight is a whole box or more, and a painted " +
-                                     "tile is half that, so the wizard now walks up two-tile " +
-                                     "walls on their own and the staff has almost nothing left " +
-                                     "to climb. Keep it under 1.");
+                    Debug.LogWarning("Movement.stepHeight is a whole box or more, the height of " +
+                                     "a painted tile, so the wizard now walks up one-tile " +
+                                     "ledges on their own and the staff refuses them. Keep it " +
+                                     "under 1.");
 
                 if (stepHeight > 0f && ledgeCheckDepth <= 1f)
                     Debug.LogWarning("Movement.ledgeCheckDepth is one box or less, so the top of " +
@@ -1721,6 +1721,15 @@ namespace FallingWizard.Player
                 return true;
             }
 
+            bool IsLowEnoughToStepUp()
+            {
+                if (!IsGrounded || ClimbRise > stepHeight)
+                    return false;
+
+                WhyNoClimb = ClimbRefusal.LowEnoughToStepUp;
+                return true;
+            }
+
             bool TryFindTopOfWall(Bounds hook, out float top)
             {
                 top = 0f;
@@ -1872,6 +1881,7 @@ namespace FallingWizard.Player
                 NotStanding,
                 NoWall,
                 NothingOnTop,
+                LowEnoughToStepUp,
                 TooTall,
                 NoRoomOnTop,
                 NoHeadroom,

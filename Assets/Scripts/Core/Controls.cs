@@ -234,8 +234,10 @@ namespace FallingWizard.Core
                 return false;
 
             var button = selected.GetComponent<Selectable>();
-            return button == null || button.IsInteractable();
+            return button == null || button.IsInteractable() || IsWiredStop(button);
         }
+
+        static bool IsWiredStop(Selectable button) => button.navigation.mode == Navigation.Mode.Explicit;
 
         static Selectable FindTopButtonOfTheFrontMenu()
         {

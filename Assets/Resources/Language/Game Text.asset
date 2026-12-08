@@ -61,6 +61,9 @@ MonoBehaviour:
   - key: settings.pixelFont
     english: Pixel font
     spanish: Fuente
+  - key: settings.textSize
+    english: Text size
+    spanish: "Tama\xF1o del texto"
   - key: settings.back
     english: Back
     spanish: Volver
@@ -372,7 +375,7 @@ MonoBehaviour:
     spanish: Camina sobre los peligros sin tropezar.
   - key: hint.toggle
     english: (toggle)
-    spanish: (alterna)
+    spanish: (presionar)
   - key: hint.staff.hold
     english: Hold to climb
     spanish: "Mant\xE9n para trepar"

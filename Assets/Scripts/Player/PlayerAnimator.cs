@@ -25,8 +25,8 @@ namespace FallingWizard.Player
         static readonly int StunnedId = Animator.StringToHash("Stunned");
 
         [Header("Ragdoll")]
-        [Tooltip("How many ragdoll reactions to build and cycle through. Rebuild after changing.")]
-        [Min(1)] public int ragdollVariants = 4;
+        [Tooltip("How many tumble poses to cycle through: one Ragdoll state per pose in Player.controller, entered when RagdollVariant is 0, 1, 2… Every number below this needs a state, or that tumble keeps the sprite it had.")]
+        [Min(1)] public int ragdollVariants = 3;
 
         [Header("Locomotion")]
         [Tooltip("Speed below which the wizard counts as standing still, in boxes per second.")]

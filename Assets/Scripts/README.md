@@ -14,12 +14,12 @@ Every number in the game is expressed in boxes or boxes per second:
 | | |
 | --- | --- |
 | Run / walk | 4 and 2 boxes per second |
-| Step up | one tile (0.5) walked up on foot, no staff needed |
-| Staff climb | walls of two tiles and up, to 2 boxes - there is no jump |
+| Step up | half a tile (0.5) walked up on foot, no staff needed |
+| Staff climb | ledges one tile and up: about 1.6, 2.1 and 2.6 boxes above the feet for staff levels 1 to 3 - there is no jump |
 | Free fall | 3 boxes |
 | Fall damage | 1 heart per box past that — so 8 boxes kills a full-health wizard |
 | Fall stun | 1 second flat on the floor after a fall that costs hearts (`fallStunSeconds`) |
-| Staff length | 1, 1.5 and 2 boxes for staff levels 1 to 3: each upgrade is one tile longer, so it goes one tile further down and climbs one tile higher |
+| Staff length | 1, 1.5 and 2 boxes for staff levels 1 to 3: each upgrade is half a tile longer, so it goes half a tile further down and climbs half a tile higher |
 
 The climb being under the damage floor is deliberate: going up something the staff can reach and
 coming back down it can never hurt you.
@@ -33,7 +33,7 @@ coming back down it can never hurt you.
 | `Player/Abilities/` | `Ability` and the spells, `AbilityBook` |
 | `Localization/` | `Loc`, `TextBook`, `GameText` (the words), `LocalizedText` |
 | `World/` | `Item` (the base of everything the wizard touches), with subfolders: `Hazards/` (`Hazard`, `TripHazard`, `BouncyHat`, `SteamVent`, `WaxDrop`, `WaxCandle`, `PressurePlate`), `Zones/` (`Zone`, `WindZone2D`, `WindTrap`, `SlipperyFloor`), `Pickups/` (`Pickup`, `TimedReward`), `Level/` (`ShopStop`, `LevelExit`, `MovingPlatform`, `MagicHand`, `StaffPlatform`, `MagicDoor`, `Furniture`), `Camera/` (`FollowCamera`) |
-| `UI/` | `PlayerHud`, `HudSlot`, `FlingArrow`, `SelectedLook`, `ButtonPrompt`, `ButtonIcons`, `GameFonts` and `FontSwitcher`, `Ui` (with `BlipRow`) and the screens (`ChoiceScreen`, `SkillScreen` with its `SpellCard` and `SpellSlot`, `ControlsScreen`) |
+| `UI/` | `PlayerHud`, `HudSlot`, `FlingArrow`, `SelectedLook`, `ButtonPrompt`, `ButtonIcons`, `GameFonts`, `FontSwitcher` and `GrowWithText`, `Ui` (with `BlipRow`) and the screens (`ChoiceScreen`, `SkillScreen` with its `SpellCard` and `SpellSlot`, `ControlsScreen`) |
 | `Menus/` | `MenuScreen`, `SettingsPanel` and the three menus |
 | `Editor/` | `PixelArtImporter` (import settings for everything in `Assets/Art/Sprites`; editor only, never in the build) |
 
@@ -364,7 +364,7 @@ there again.
 
 To add a new kind of collectable, add a value to `Pickup.Gift` and a short `Give…` method for it.
 
-The highest **Health Look** under the wizard is what a brand new save starts with (see Health
+**Starting Health** on PLAYER is what every run starts with (see Health
 below) and `Health.maxBonusHearts` caps what can be added on top of it. A heart pickup that finds
 the bar already at that cap pays out `knowledgeIfFull` Knowledge instead — never leave a player
 standing over dead loot — and is taken all the same.
@@ -486,8 +486,8 @@ each with its icon, name and description. Both are prefabs of their own in `Asse
 - **The words**: select the card's `Name` or `Blurb` and its `Localized Text` shows that line's
   English and Spanish - edit them right there (they are stored in Game Text).
 - **The line the game writes itself** is `Next Upgrade` (what buying the next rank gives, hidden
-  when there is none), plus the learn button's price and the Learned / Mastered status. Style them
-  on the card; their words are in Game Text too.
+  when there is none), plus the learn button's words: the price, or Learned / Mastered once there
+  is nothing left to buy. Style them on the card; their words are in Game Text too.
 - **A new spell** needs a card: drag `Spell Card` into `Cards` and set its **Spell**. A spell in the
   Spellbook with no card says so in the console, and a card with no Spell is hidden.
 - The slots are numbered in the order they sit under `Slots`: the first is button 1.
@@ -499,8 +499,28 @@ card). A card shows its states with Look objects you can redraw:
 - **Equipped Look** (the button's own picture, top right) while the spell sits in a slot.
 - **Pips**, one per rank: the `Pip` template is the empty blip, its `Full` child the filled one.
 
-The card itself goes dim while the spell is not learned, and a learn button you cannot afford goes
-dim, through each Button's **Disabled Color**. Change those tints on the Button components.
+The card itself goes dim while the spell is not learned, and a learn button you cannot afford, or
+one that reads Mastered, goes dim, through each Button's **Disabled Color**. Change those tints on
+the Button components.
+
+**On a controller or the keyboard the cursor only stops on the learn buttons**, one per card, and
+on Descend. Confirm (A, Enter) learns or upgrades the spell; its spell button (LB, X, RB, Y, or Q,
+E, R, F) puts it on that button, and the cursor stays where it is so you can buy again straight
+away. The card itself and the four slots are for the mouse only. `SkillScreen.WireTheCursor` wires
+this when the screen opens, following the `Cards` grid: left and right along a row, up and down
+by **Constraint Count** (keep the grid on **Fixed Column Count**), and down from the last row to
+Descend. A dim button still takes the cursor - its navigation is **Explicit**, and `Controls`
+leaves an Explicit button selected even when it cannot be pressed - so a spell you cannot afford
+yet, or have mastered, can still be moved between buttons.
+
+**The screen fills a 1920 x 1080 frame on every monitor.** Its Canvas Scaler is set to **Expand**
+(the other screens use Match 0.5), so the whole 1920 x 1080 layout is always on screen: a wider or
+taller monitor only adds empty space around it. That is what lets the `Panel` be 1880 wide and
+reach almost the full height, with cards of 896 x 148. Inside a card the `Heading` keeps its 32,
+and `Blurb` and `Next Upgrade` share the rest of the height evenly (both have Flexible Height 1 and
+Preferred Height 0), so the description takes all of it once a spell is mastered. Both shrink to
+fit (Auto Size, up to 26). If you add rows to the screen, take the height from Cell Size, or the
+panel runs off the top and bottom.
 
 ### Words: English and Spanish
 
@@ -530,6 +550,38 @@ The plain one is LiberationSans, TextMesh Pro's own copy of Arial's shapes. Swit
 your prefabs: `FontSwitcher` swaps the font while the game runs and scales each size so capital
 letters stand as tall as before (BoldPixels draws about a quarter smaller at the same size). Build
 new menus in BoldPixels and they look in the game exactly as in the editor.
+
+**Text Size** (Settings, under Pixel Font) grows every menu and HUD text by its value, 100% to
+150%, saved with the other settings (`GameSettings.TextSize`). The range is the slider's own Min
+and Max Value in the `Settings Panel` prefab; the game accepts up to 200%. `FontSwitcher` does
+it, on top of the font swap: an Auto Size text has its Max raised, and a fixed-size text is
+switched to Auto Size between its own size and the larger one. So **no text ever grows past its
+box** - it grows until it fills the room it has and stops there, and it never goes below the size
+you gave it. A text with no room to spare does not grow at all, which is the price of never
+spilling. Texts in the level itself (the Level Hints) stay at their size, so they keep matching
+their button pictures.
+
+**The boxes grow too, so the words have room to.** A **Grow With Text** component scales its object,
+frame and all, by part of the Text Size: **Share** 0.5 (the default) makes it 25% bigger at 150%.
+It never grows past what fits on screen (keeping **Screen Margin**, 16, clear of every edge), so
+on a short or narrow screen it grows less or not at all, and it multiplies whatever Scale you gave
+the object. It sits on the `Page` of the Settings Panel and of the Pause Menu, on the `Panel` of
+the Choice, Controls and Reset Save screens, and on each of the four Main Menu buttons. Put one on
+the outermost box of any new menu. The Skill Screen has none: it already fills the screen, so there
+its words grow only inside the room the cards have.
+
+The rule for building menus is therefore: **make every text fit at 100%, in both languages and
+both fonts, with room to the edge of its box**, and it fits at every Text Size. Every button's
+label has **Margins** of 14 left and right and 6 top and bottom (on its TextMeshPro, under Extra
+Settings), so a label that grows to fill its button still stops short of the frame; give a new
+button's label the same. The square Level Select buttons are the exception: at 48 pixels, 14 would
+leave no room for a two-digit number, so theirs are 6 and 4.
+
+**The Main Menu column is anchored by fraction, not by pixel.** The title, its shadow and the four
+buttons each have their Min and Max Anchors set to the same point, the spot on the background art
+where they sit (for example 0.69, 0.49 for Play), with Pos X and Y at 0. The background stretches to
+fill any screen, so they stay on the same part of the art on a 4:3 or ultra-wide monitor instead of
+running off the right edge, and on 16:9 they are exactly where you placed them.
 
 `BoldPixels SDF` is **Dynamic**: it only came with plain English letters, so it draws any other
 letter (á, ñ, ¿...) from `BoldPixels.ttf` the first time it is needed. That is why the asset changes
@@ -663,7 +715,10 @@ still:
 - `FlingAbility.ModifyStats` sets `IsHeldStill` while you aim off the ground.
 - `PlayerLogic.HoldStillWhileAsked` then stops the wizard and turns their gravity off every step,
   and gives gravity back when the aim ends. A tumble's spin and timers pause too.
-- `PlayerAnimator` shows Mode 2, the ragdoll pose (each Ragdoll clip is one frame).
+- `PlayerAnimator` shows Mode 2, the ragdoll pose (each Ragdoll clip is one frame). Each tumble
+  picks the next of **Ragdoll Variants** (3) poses: RagdollVariant 0, 1 and 2 enter the Ragdoll 1,
+  2 and 3 states. Adding a pose means a new state, a transition for the next number, and Ragdoll
+  Variants raised by one; a number with no state leaves that tumble on the sprite it had.
 - Letting go throws them along the arrow. There is no limit on how long they can hang.
 
 That redirects a fall but never saves it. `TryFling` only restarts the fall count when the wizard
@@ -1221,16 +1276,16 @@ boxes a drop off the bottom of that staff can fall before it hurts, on top of th
 safe fall. Level 1 has 0; Levels 2 and 3 have 1, so they take the wizard one tile further down
 unhurt. `DropFromStaff` hands it to `Movement.BeginFallFrom`, and the next real landing uses it up.
 
-A child of the wizard with its own hitbox and sprite. **`reachAboveFeet` is the mechanic** — you
-author how far above their feet the staff can get them, in boxes, and the pole is stretched to
-whatever length produces exactly that. The hitbox and the art are derived from the reach rather
-than tuned until they happen to add up to it, so the number you type is the number the climb obeys
-and the number `WhyNot` quotes back at you. Raising `raiseHeight` or `gripHeight` spends part of
-that reach and shortens the pole to pay for it; it does not make the climb taller.
+A child of the wizard with its own hitbox and sprite. **The pole's hitbox height is how far down
+it takes you; the Climb Check box is how far up.** Each staff level has its own Climb Check (a
+trigger BoxCollider2D under its Visual), and the climb only ever reads where that box is: the top
+of the box, with the staff raised by `raiseHeight`, is the highest lip that staff can catch.
 
 **The wizard never jumps.** The staff is how they get up anything tall. What the staff does not have
-to do is single steps: `Movement.stepHeight` is 0.55 and a painted tile is 0.5, so the
-wizard walks up any one-tile lip on their own. The staff is for walls of two tiles and up.
+to do is half steps: `Movement.stepHeight` is 0.55 and a painted tile is a whole box, so the
+wizard walks up half-tile lips on their own and needs the staff for every full tile. Standing,
+the staff refuses anything `stepHeight` or lower (`ClimbRefusal.LowEnoughToStepUp`), so a hook
+brushing a slope or a half step never turns a walk into a climb.
 
 It is a **held** button and a **tapped** one, and the two mean different directions. A hold is the
 staff reaching for whatever is in front of you, and it asks again every physics step — raise the
@@ -1247,73 +1302,50 @@ ledge, so the far end is where your feet will end up and you can read the drop o
 and keep pushing down at the bottom to let go.
 
 *Up*, on a hold against a wall: `Movement.TryFindClimbAt` measures the wall, `Staff.Pole.TryPlantAsClimb`
-stands the pole against it, and from there it is the identical ride — push up to climb, push up at
+stands the pole against it (swinging it there from the wizard's hand over `Pole.plantSeconds`,
+0.12 s, so it does not jump into place; the climb down swings the same way), and from there it is
+the identical ride — push up to climb, push up at
 the top to step over the lip. Releasing the button does **not** drop you off: a climb is a place you
 are, not a button you are holding.
+
+**The climbing pose is the three climb clips.** On the staff the Player Animator plays `Climb Up` or
+`Climb Down` and then `Climb`; all three (`Animations/Climb*.anim`) hold one frame,
+`Prot_Running_100_1`. Swap the sprite in those clips to change the pose. Facing does not change
+while the wizard hangs, so the art's left/right flip keeps them looking at the pole.
 
 **A drop wins, and `StaffAbility` is what decides it — not the movement code.** `CanClimbHere` and
 `TryClimbStaff` do *not* test `IsAtEdge`; they look for a wall wherever the wizard is standing. The
 precedence lives in the ability: `CanCast` fires when either a ledge or a climb is there, `OnReleased`
 plants the pole downward on a tap at a ledge, and `OnHeld` asks for the climb every physics step. At
 a real ledge there is nothing in front of the toes, so the climb answers `NoWall` and the tap wins by
-default. The two reaches are not the safety net they read as, either: `climbReach` is measured from
-the toes and `ledgeCheckAhead` from the ground probe, which on the PLAYER prefab puts the wall probe
-about 0.15 boxes *further* out than the ledge probe, not nearer.
+default.
 
-### Finding the wall: one swept box
+### Finding the wall: the Climb Check hook
 
-`Movement.TryFindWall` sweeps a single box forward from the toes — one `Physics2D.BoxCast`, 0.05
-boxes thick, as tall as the climbable band (from the top of the step assist up to the top of the
-staff's reach), travelling `climbReach` past the toes. Where it stops is the face.
+`Movement.TryFindClimbAt` takes the Climb Check's world box and asks three things, in order.
 
-It used to be one ray, at one height, a hair above the step assist — and that is the whole reason
-the staff answered "no wall" while the wizard stood flush against one. A tile whose collider is
-bevelled, notched, or simply starts a few pixels up is empty at exactly that height and solid
-everywhere else. Then it was a fan of rays every quarter box, which fixed the common case and left
-the gaps between the rays. A sweep has no sample heights at all: nothing can hide between two of
-them, and nothing can get lucky by sitting on one. Nearest is now the definition of the result
-rather than a signed comparison across a loop.
+1. **Is the hook touching ground?** One `OverlapBox` the size of the hook. Nothing there is
+   `NoWall`, the red box the gizmo draws.
+2. **Is there a top inside it?** One ray down from just above the hook, through it. A ray that
+   starts inside rock is `TooTall` (the wall goes on above the hook); a ray that finds nothing is
+   `NothingOnTop`. The surface it lands on is the lip.
+3. **Is that top worth the staff, and can the wizard stand on it?** A lip `stepHeight` or lower is
+   walked instead; then the wizard must fit standing past the lip, and the space above their head
+   must be clear.
 
-The box starts 0.02 boxes **behind** the toes and travels that much further. A wizard resting
-against a wall is allowed to sink into it by the contact offset, so a box starting exactly on the
-toes would begin *inside* the collider in the mechanic's main case and report a distance of zero.
-Backed off, the distance the box travels is the real gap, and the face is `toes + distance - 0.02`
-exactly.
+**The hook is checked wherever it is at that moment**, and a hold asks every physics step. Raising
+the staff sweeps the hook up by `raiseHeight` (0.6), so holding the button next to a ledge works
+from wherever the hook starts; but walking into a ledge with the staff already up only sees the
+raised box. That is why each Climb Check is tall: raised, every level's box runs from 0.7 above the
+feet (just over `stepHeight`) to that level's top, 1.64, 2.14 or 2.64. At rest the same boxes start
+0.1 above the feet, clear of flat floor. The boxes used to be only the crook of the staff, which
+raised sat at 1.06 to 1.64 for Level 1 and missed every one-tile ledge, and Level 3's never came
+below 1.07 even lowered. If you move or resize a Climb Check, keep its raised bottom between
+`stepHeight` and 1 box above the feet, and its top where that level's climb should end.
 
-A forward cast that reports **distance zero** has begun inside ground, and is refused as `Blocked`
-rather than guessed at. `queriesStartInColliders` is on and the tilemap is one merged composite, so
-a zero-distance hit carries no usable point and hides the whole rest of the level behind it. Since
-the backoff rules out the wall the wizard is pressed against, the only thing that can be in that
-strip is a ceiling or an overhang right over them — which is what the message says. The fan used to
-answer this case with a face at the toes and then a `TooTall` from a down cast started inside the
-same rock.
-
-Staircases are still walked rather than climbed, and it is the **down** cast that decides it, not
-the choice of nearest hit: the down cast runs from the top of reach down to `soles + stepHeight` and
-no further, so a tread whose top is under the step assist returns no hit at all (`NothingOnTop`) and
-the assist walks it. The first tread's face is entirely below the band; the forward probe never saw
-it under the fan either.
-
-From the face, `TryFindClimb` casts **down** from as high as the staff reaches, inset past the face
-so the ray lands on the surface rather than skimming the wall it is measuring. A down cast that
-reports **distance zero** is refused: a cast beginning inside a tall wall answers with a top at
-exactly the height it was asked about, which would make every tower in the level read as climbable
-right up until you were left dangling.
-
-Then two overlaps: the wizard has to fit standing on the lip, and the space **above their head** has
-to be clear all the way up. That second box is narrow — six tenths of their width, centred on them —
-because the wall is a hand's breadth away and a full-width box catches it every time. A full-width
-column check is what made the first version refuse while the wizard stood flush against exactly the
-wall it had been asked about.
-
-`Movement.DrawGizmos` draws the box the probe actually swept, at the size and place it was last
-cast, red when it came back `NoWall` or `Blocked`, with a tick on the face it found. A wall the
-wizard is plainly against that the box does not reach is a wall the staff will refuse; a tick that
-lands two pixels proud of that wall is why an obvious climb was refused — the tiles are
-`ColliderType.Sprite`, so their outlines follow the sprite alpha, and switching the load-bearing
-ones to `ColliderType.Grid` is the fix. There is no other way to see either. Before play there is no
-staff to ask for a reach, so the gizmo draws only the floor of the band, `climbReach` long: that
-line is `stepHeight` and `climbReach`, the two numbers you author there.
+Tiles use `ColliderType.Sprite`, so their outlines follow the sprite's alpha. A tile whose art
+starts a few pixels in leaves a gap the hook can miss; switching the load-bearing ones to
+`ColliderType.Grid` is the fix.
 
 ### When it still says no
 
@@ -1443,6 +1475,9 @@ standing in it.
 `WindFX` frames once over each gust's life (Texture Sheet Animation, Sprites mode). `WindZone2D`
 aims every gust along Push, so the art must point **right**. `WindFX` is drawn moving left, so the
 Streaks renderer has **Flip X = 1**. If you redraw it facing right, set Flip X back to 0.
+**List the frames in the order they were drawn**, `WindFX_0` first and `WindFX_6` last: listed
+backwards, every gust curls against the wind, whichever way it blows. The Wind Trap's single
+`Wind Streak` sprite already points right (faded tail on the left), so its Flip X stays 0.
 
 - **Streak Travel** (on the Wind) is how far a gust flies, in boxes. Its life is that distance at
   the wind's speed, so it also sets how fast the frames play. The prefab's 2 boxes in a wind of 4
@@ -1502,7 +1537,7 @@ HUD
 a Heart Upgrade raises it. Blips for hearts still held show the sprite as drawn, and blips for hearts
 already lost take the HUD's **Lost Tint**. Restyle the `Blip` template and every blip follows.
 
-The wizard starts every run with **Starting Health** (3), set on PLAYER. Heart Upgrades add to it,
+The wizard starts every run with **Starting Health** (4), set on PLAYER. Heart Upgrades add to it,
 up to **Max Bonus Hearts** under Logic > Health. The wizard's own sprite never changes with health:
 the old Health Look system, one look per health level, is gone.
 
@@ -1620,7 +1655,9 @@ columns of the controls sheet - it shows a **picture**, through a `ButtonPrompt`
 all in one table, `Assets/Resources/Button Icons.asset`: one row per key or pad button, the
 control on the left (`<Keyboard>/q`, `<Gamepad>/leftShoulder`), the sprite on the right. **Swap a
 sprite there and every prompt in the game follows.** The starter pictures are in
-`Assets/Art/Sprites/Icons/Buttons`.
+`Assets/Art/Sprites/Icons/Buttons`. The four face buttons are single round buttons with their Xbox
+letter (`Pad South` A, `Pad East` B, `Pad West` X, `Pad North` Y); the first ones were all the same
+four-button diamond with one button tinted, which could not be told apart at game size.
 
 - A combined binding is named `composite:` and its name: the WASD keys are `composite:WASD`.
 - The menu buttons are bound as "whatever the device calls Submit", so their rows name the device
@@ -1680,7 +1717,7 @@ cooldown would sit frozen at full with nothing in the console.
 
 | Action | Keyboard | Gamepad | Read by |
 | --- | --- | --- | --- |
-| `Player/Move` | WASD / arrows | left stick | `PlayerCharacter.Controls` |
+| `Player/Move` | WASD / arrows | left stick or D-pad | `PlayerCharacter.Controls` |
 | `Player/Jump` | Space | south | `PlayerCharacter.Controls` — only to let go of a vine; the wizard never jumps |
 | `Player/Walk` | Left Shift | left trigger | `PlayerCharacter.Controls` |
 | `Player/Spell1` | Q | left shoulder | slot 1 — the Staff, always |
@@ -1712,8 +1749,17 @@ first arrow, stick or confirm press (`UI/Navigate`, `UI/Submit`) turns `Controls
 and selects that remembered button one frame later, so the same press does not also move or click.
 If nothing was remembered, it picks the top button of the front-most menu. Moving or clicking the
 mouse turns it off again and clears the selection, remembering where it was. Open a menu through
-`Controls.Focus`, never `EventSystem.SetSelectedGameObject`, or the pre-highlight comes back. The stand-in art is `Art/Placeholders/Menu Highlight.png`; keep
-the Image **Sliced** so its corners stay crisp. To give another menu's button the same frame,
+`Controls.Focus`, never `EventSystem.SetSelectedGameObject`, or the pre-highlight comes back.
+
+Every menu uses **Automatic** navigation, which skips dim (not interactable) buttons, and
+`Controls` moves the cursor off a button that goes dim. The one exception is a button with
+**Explicit** navigation: it keeps the cursor even while dim. Only the Skill Screen's learn buttons
+use it (see the Skill Screen above).
+
+The stand-in frame art is `Art/Placeholders/Menu Highlight.png`. Keep the Image **Sliced** so its
+corners stay crisp, with **Pixels Per Unit Multiplier 0.78125**, the same as the buttons, so one
+pixel of the frame is four screen pixels like one pixel of a button. At 0.25 each pixel became 12.5
+and the frame swallowed the button. To give another menu's button the same frame,
 copy a `Highlight` child into it, add `SelectedLook` to the button, and drag the child into
 **Look**.
 

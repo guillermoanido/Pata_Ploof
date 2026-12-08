@@ -121,6 +121,10 @@ namespace FallingWizard.Player
                     return "the hook is touching something, but there is no surface inside the " +
                            "hook itself to catch on - it is against a face, not a lip";
 
+                case PlayerLogic.Movement.ClimbRefusal.LowEnoughToStepUp:
+                    return $"the top is only {movement.ClimbRise:0.00} boxes up, low enough to " +
+                           "walk up without the staff";
+
                 case PlayerLogic.Movement.ClimbRefusal.TooTall:
                     return $"what the hook caught carries on above it, so there is no top to " +
                            $"climb onto - the hook reaches {movement.ClimbReach:0.00} boxes up";

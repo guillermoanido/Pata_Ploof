@@ -47,7 +47,7 @@ namespace FallingWizard.Player
         [Header("Health")]
         [Tooltip("Hearts the wizard starts every run with. Heart Upgrades add to this, up to the " +
                  "Max Bonus Hearts under Logic > Health. The HUD draws one blip per heart.")]
-        [Min(1)] public int startingHealth = 3;
+        [Min(1)] public int startingHealth = 4;
 
         [Header("Staves")]
         [Tooltip("One staff per rank, weakest first. Only the staff for the current rank is left " +

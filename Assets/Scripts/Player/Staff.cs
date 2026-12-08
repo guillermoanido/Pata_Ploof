@@ -139,6 +139,8 @@ namespace FallingWizard.Player
 
             const float NotMounting = -1f;
 
+            const float NotSwinging = -1f;
+
             const int FacingLeft = -1;
             const int FacingRight = 1;
 
@@ -171,6 +173,12 @@ namespace FallingWizard.Player
 
             [Tooltip("How fast the staff moves between its normal spot and its raised one, in boxes per second. 0 snaps.")]
             [Min(0f)] public float aimSpeed = 8f;
+
+            [Tooltip("Seconds the staff takes to swing from the wizard's hand to where it is " +
+                     "planted - against a wall to climb up, or over a ledge to climb down - " +
+                     "so it moves into place instead of jumping there. Only the look: the " +
+                     "wizard can start climbing straight away. 0 snaps.")]
+            [Min(0f)] public float plantSeconds = 0.12f;
 
             [Tooltip("Seconds spent stepping over the lip at the top of a climb. The wizard rises " +
                      "clear of the edge before sliding across it, so they arc over the corner " +
@@ -212,6 +220,9 @@ namespace FallingWizard.Player
             [NonSerialized] Vector2 anchor;
             [NonSerialized] Vector3 plantedPosition;
             [NonSerialized] Quaternion plantedRotation = Quaternion.identity;
+            [NonSerialized] Vector3 swingFrom;
+            [NonSerialized] Quaternion swingFromRotation = Quaternion.identity;
+            [NonSerialized] float swingStartedAt = NotSwinging;
             [NonSerialized] float reach;
             [NonSerialized] float depth;
             [NonSerialized] float dropTimer;
@@ -261,6 +272,8 @@ namespace FallingWizard.Player
             bool HasWielder => wielder != null;
 
             bool IsMounting => mountTimer >= 0f;
+
+            bool IsSwingingIn => swingStartedAt >= 0f && plantSeconds > 0f;
 
             float ClimbUpHeight =>
                 hook != null && wielderHitbox != null
@@ -433,13 +446,30 @@ namespace FallingWizard.Player
                 if (poleTransform == null)
                     return;
 
-                if (IsPlanted)
+                if (!IsPlanted)
                 {
-                    poleTransform.SetPositionAndRotation(plantedPosition, plantedRotation);
+                    ShoulderPole();
                     return;
                 }
 
-                ShoulderPole();
+                float swung = MeasureSwing();
+
+                poleTransform.SetPositionAndRotation(
+                    Vector3.Lerp(swingFrom, plantedPosition, swung),
+                    Quaternion.Slerp(swingFromRotation, plantedRotation, swung));
+            }
+
+            float MeasureSwing()
+            {
+                if (!IsSwingingIn)
+                    return 1f;
+
+                float progress = Mathf.Clamp01((Time.time - swingStartedAt) / plantSeconds);
+
+                if (progress >= 1f)
+                    swingStartedAt = NotSwinging;
+
+                return Mathf.SmoothStep(0f, 1f, progress);
             }
 
             void ShoulderPole()
@@ -652,6 +682,8 @@ namespace FallingWizard.Player
 
             void PlantPoleAt(float x, float y, Quaternion rotation)
             {
+                swingFrom = poleTransform.position;
+                swingFromRotation = poleTransform.rotation;
                 plantedRotation = rotation;
                 plantedPosition = new Vector3(x, y, poleTransform.position.z);
 
@@ -708,6 +740,7 @@ namespace FallingWizard.Player
 
                 Mode = StaffMode.Ladder;
                 IsPlanted = true;
+                swingStartedAt = Time.time;
             }
 
             bool TryPlantAsBridge(int wielderFacing, float edgeX)
@@ -786,6 +819,7 @@ namespace FallingWizard.Player
 
                 anchor += shift;
                 plantedPosition += (Vector3)shift;
+                swingFrom += (Vector3)shift;
                 climbLanding += shift;
                 climbHangX += shift.x;
                 mountFrom += shift;
@@ -876,6 +910,7 @@ namespace FallingWizard.Player
                 isClimbingUp = false;
                 carrier = null;
                 mountTimer = NotMounting;
+                swingStartedAt = NotSwinging;
                 aim = StaffAim.Neutral;
                 ridingOffset = 0f;
                 dropTimer = 0f;

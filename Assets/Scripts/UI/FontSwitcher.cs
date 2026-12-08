@@ -77,26 +77,25 @@ namespace FallingWizard.UI
 
         static void OnTextChanged(Object changed)
         {
-            if (changed is TMP_Text text && Chosen != null && text.font != Chosen && !Waiting.Contains(text))
+            if (changed is TMP_Text text && Chosen != null && !IsStyled(text) && !Waiting.Contains(text))
                 Waiting.Add(text);
         }
+
+        static bool IsStyled(TMP_Text text) =>
+            text.font == Chosen && AuthoredLooks.TryGetValue(text, out Authored look) &&
+            look.IsStyledAs(Chosen, TextSizeFor(text));
+
+        static float TextSizeFor(TMP_Text text) =>
+            text is TextMeshProUGUI ? GameSettings.TextSize : GameSettings.NormalTextSize;
 
         static void Restyle(TMP_Text text)
         {
             TMP_FontAsset chosen = Chosen;
 
-            if (text == null || chosen == null || text.font == chosen)
+            if (text == null || chosen == null || IsStyled(text))
                 return;
 
-            Authored authored = Remember(text);
-            bool isAuthoredFont = authored.font == chosen;
-            float scale = isAuthoredFont ? 1f : CapHeightOf(authored.font) / CapHeightOf(chosen);
-
-            text.font = chosen;
-            text.fontSharedMaterial = isAuthoredFont ? authored.material : chosen.material;
-            text.fontSize = authored.size * scale;
-            text.fontSizeMin = authored.sizeMin * scale;
-            text.fontSizeMax = authored.sizeMax * scale;
+            Remember(text).StyleAs(text, chosen, TextSizeFor(text));
         }
 
         static Authored Remember(TMP_Text text)
@@ -104,15 +103,7 @@ namespace FallingWizard.UI
             if (AuthoredLooks.TryGetValue(text, out Authored look))
                 return look;
 
-            look = new Authored
-            {
-                font = text.font,
-                material = text.fontSharedMaterial,
-                size = text.fontSize,
-                sizeMin = text.fontSizeMin,
-                sizeMax = text.fontSizeMax,
-            };
-
+            look = new Authored(text);
             AuthoredLooks[text] = look;
             return look;
         }
@@ -138,13 +129,47 @@ namespace FallingWizard.UI
                 AuthoredLooks.Remove(text);
         }
 
-        struct Authored
+        class Authored
         {
-            public TMP_FontAsset font;
-            public Material material;
-            public float size;
-            public float sizeMin;
-            public float sizeMax;
+            readonly TMP_FontAsset font;
+            readonly Material material;
+            readonly bool isAutoSized;
+            readonly float size;
+            readonly float sizeMin;
+            readonly float sizeMax;
+
+            TMP_FontAsset styledFont;
+            float styledSize = GameSettings.NormalTextSize;
+
+            public Authored(TMP_Text text)
+            {
+                font = text.font;
+                material = text.fontSharedMaterial;
+                isAutoSized = text.enableAutoSizing;
+                size = text.fontSize;
+                sizeMin = text.fontSizeMin;
+                sizeMax = text.fontSizeMax;
+                styledFont = text.font;
+            }
+
+            public bool IsStyledAs(TMP_FontAsset chosen, float textSize) =>
+                styledFont == chosen && Mathf.Approximately(styledSize, textSize);
+
+            public void StyleAs(TMP_Text text, TMP_FontAsset chosen, float textSize)
+            {
+                bool isAuthoredFont = font == chosen;
+                float fit = isAuthoredFont ? 1f : CapHeightOf(font) / CapHeightOf(chosen);
+
+                text.font = chosen;
+                text.fontSharedMaterial = isAuthoredFont ? material : chosen.material;
+                text.fontSize = size * fit * textSize;
+                text.enableAutoSizing = isAutoSized || textSize > GameSettings.NormalTextSize;
+                text.fontSizeMin = (isAutoSized ? sizeMin : size) * fit;
+                text.fontSizeMax = (isAutoSized ? sizeMax : size) * fit * textSize;
+
+                styledFont = chosen;
+                styledSize = textSize;
+            }
         }
     }
 }

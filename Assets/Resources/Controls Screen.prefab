@@ -494,6 +494,7 @@ GameObject:
   - component: {fileID: 6705182764455207226}
   - component: {fileID: 3896108058584929246}
   - component: {fileID: 3963193145803216256}
+  - component: {fileID: 5131734263692533444}
   m_Layer: 0
   m_Name: Panel
   m_TagString: Untagged
@@ -4915,7 +4916,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 0.25
+  m_PixelsPerUnitMultiplier: 0.78125
 --- !u!114 &3093851099885664061
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7034,7 +7035,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_margin: {x: 14, y: 6, z: 14, w: 6}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -10107,3 +10108,17 @@ MonoBehaviour:
   device: 2
   icon: {fileID: 3300000119}
   fallback: {fileID: 90533896806602384}
+--- !u!114 &5131734263692533444
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1817330647804808719}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0b0b2aae19041fda9c009b53bbf7759, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  share: 0.5
+  screenMargin: 16

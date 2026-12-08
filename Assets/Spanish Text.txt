@@ -66,6 +66,10 @@ settings.pixelFont
   EN: Pixel font
   ES: Fuente pixelada
 
+settings.textSize
+  EN: Text size
+  ES: Tamaño del texto
+
 settings.back
   EN: Back
   ES: Volver
