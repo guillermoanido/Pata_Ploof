@@ -98,7 +98,10 @@ MonoBehaviour:
   push: {x: -4, y: 0}
   rampup: 20
   groundScale: 0.35
+  blockedByWalls: 1
+  sourceDepth: 1
   streaks: {fileID: 3963695303}
+  streakTravel: 2
   alwaysShowArrows: 1
 --- !u!1 &3963695283
 GameObject:
@@ -530,7 +533,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startSizeY:
       serializedVersion: 2
-      minMaxState: 3
+      minMaxState: 0
       scalar: 1
       minScalar: 1
       maxCurve:
@@ -583,7 +586,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startSizeZ:
       serializedVersion: 2
-      minMaxState: 3
+      minMaxState: 0
       scalar: 1
       minScalar: 1
       maxCurve:
@@ -636,7 +639,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startRotationX:
       serializedVersion: 2
-      minMaxState: 3
+      minMaxState: 0
       scalar: 0
       minScalar: 0
       maxCurve:
@@ -689,7 +692,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startRotationY:
       serializedVersion: 2
-      minMaxState: 3
+      minMaxState: 0
       scalar: 0
       minScalar: 0
       maxCurve:
@@ -1678,7 +1681,13 @@ ParticleSystem:
     uvChannelMask: -1
     rowMode: 1
     sprites:
-    - sprite: {fileID: 21300000, guid: c6c48ad34f2d3b3fc2d593761d7a58db, type: 3}
+    - sprite: {fileID: 8897957590027117042, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: -7171416932324874479, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: -7096316516104173093, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: 1645062993695281298, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: -824526041256993222, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: -241066011682190296, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
+    - sprite: {fileID: -4288068636267752722, guid: 3898be936cb2b92448effe376f4447e8, type: 3}
     flipU: 0
     flipV: 0
   VelocityModule:
@@ -5009,7 +5018,7 @@ ParticleSystemRenderer:
   m_ShadowBias: 0
   m_RenderAlignment: 0
   m_Pivot: {x: 0, y: 0, z: 0}
-  m_Flip: {x: 0, y: 0, z: 0}
+  m_Flip: {x: 1, y: 0, z: 0}
   m_EnableGPUInstancing: 1
   m_ApplyActiveColorSpace: 1
   m_AllowRoll: 1

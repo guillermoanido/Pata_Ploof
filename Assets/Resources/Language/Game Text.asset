@@ -323,14 +323,14 @@ MonoBehaviour:
     english: Bottom
     spanish: El fondo
   - key: levels.level1
-    english: Level 1
-    spanish: Nivel 1
+    english: 1
+    spanish: 1
   - key: levels.level2
-    english: Level 2
-    spanish: Nivel 2
+    english: 2
+    spanish: 2
   - key: levels.level3
-    english: Level 3
-    spanish: Nivel 3
+    english: 3
+    spanish: 3
   - key: end.title
     english: You managed to descend the tower!
     spanish: "\xA1Lograste descender la torre!"
@@ -340,3 +340,6 @@ MonoBehaviour:
   - key: end.mainMenu
     english: Main menu
     spanish: "Men\xFA principal"
+  - key: hint.walk.safe
+    english: Walk over hazards without tripping.
+    spanish: Camina sobre los peligros sin tropezar.

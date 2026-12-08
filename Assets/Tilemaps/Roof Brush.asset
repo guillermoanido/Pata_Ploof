@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5dee8d26b9425db50f726068358d3484, type: 3}
+  m_Name: Roof Brush
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::FallingWizard.EditorTools.RoofBrush
+  roofPattern:
+  - {fileID: 11400000, guid: d005c4471860f462fa25e5ef622c2331, type: 2}
+  - {fileID: 11400000, guid: 1522b0ab7582dc309c6d68532faa1035, type: 2}
+  fillerRoof: {fileID: 11400000, guid: 93964c35954b122b0195e65ed50267ce, type: 2}
