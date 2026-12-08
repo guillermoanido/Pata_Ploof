@@ -1408,6 +1408,30 @@ tall.
 the wizard is standing; up and down is always felt in full, so an updraft lifts a wizard who is
 standing in it.
 
+**The streaks are the `WindFX` gusts.** The Wind prefab's `Streaks` particle system plays the 7
+`WindFX` frames once over each gust's life (Texture Sheet Animation, Sprites mode). `WindZone2D`
+aims every gust along Push, so the art must point **right**. `WindFX` is drawn moving left, so the
+Streaks renderer has **Flip X = 1**. If you redraw it facing right, set Flip X back to 0.
+
+- **Streak Travel** (on the Wind) is how far a gust flies, in boxes. Its life is that distance at
+  the wind's speed, so it also sets how fast the frames play. The prefab's 2 boxes in a wind of 4
+  is half a second, about 14 frames a second. Raise it to slow the curl down.
+- Swap the art by changing the sprites in the Texture Sheet Animation list. Size, colour and fade
+  live on the particle system too.
+
+**Walls shelter the wizard from the wind.** With **Blocked By Walls** on, the wind looks back from
+the wizard to the edge of its box the wind comes from (the upwind edge). Solid ground in between
+shelters them, and they are not pushed. Ground within **Source Depth** boxes of that edge does not
+count, so a wind can come out of a wall.
+
+- **If that edge sits deeper in the wall than Source Depth,** every spot in the box is sheltered.
+  The wind never pushes, but its streaks still show in the open part, so it looks like it works.
+- **Flipping Push moves the upwind edge to the other side of the box.** Check the new side when you
+  do. `1-1`'s Wind blows right and its left edge is 2 boxes into the tower wall, so its Source Depth
+  is 2.5.
+- **The fix is either:** move or shrink the box so that edge sits at the wall's face, or raise
+  Source Depth past how deep the edge is buried.
+
 **Hazards push you onward, never back.** Rocks, Bouncy Hat and tumbles all send you the way you were
 already travelling — `Movement.TravelDirection`, which is the direction you *arrived* in, not the
 direction you happen to be facing and not away from the hazard's own centre. Being thrown back the
@@ -1572,13 +1596,36 @@ sprite there and every prompt in the game follows.** The starter pictures are in
 - A button with no row shows its name as text instead (the prompt's `Fallback` label), so a new
   binding never shows a blank. Add a row to give it a picture.
 
-**To teach a button in a level, drag in `Assets/Prefabs/Button Prompt.prefab`.** It is a tiny World
-Space canvas (one box wide, half a box tall, scale 1/32 so the icons are crisp at 2x) with a
-`ButtonPrompt` on it, set to `Player/Walk`. With **Device** on Current it shows Shift on a keyboard
-and LT on a pad, swapping the moment the player switches; set it to Keyboard or Controller and
-place two side by side to show both at once. Type another action in **Action** (`Player/Spell1`,
-`UI/Pause`...) to teach that button instead. It draws at Order in Layer 4, under the wizard, and
-the Shift picture you see in the editor is only a preview.
+**To teach a button in a level, drag in `Assets/Prefabs/Level Hint.prefab`.** It reads as part of
+the tower's art: the button's picture and one line of words beside it, with a second line under
+them.
+
+```
+[Shift] Walk (toggle)
+Walk over hazards without tripping.
+```
+
+- **Pixels match the tiles.** It is a World Space canvas at scale 1/32, with a `Canvas Scaler` at
+  Reference Pixels Per Unit **32**. So one pixel of a button picture or of BoldPixels at size 16 is
+  one pixel of the level. Don't scale it to make it bigger; that breaks the match.
+- **It sizes itself.** Layout groups and a `Content Size Fitter` give every picture its own size
+  (Shift is 23×16, LT 15×15) and fit the box round the words. Swap the picture or the language and
+  it re-centres.
+- **The picture follows the device.** `Button` has a `ButtonPrompt` with **Device** on Current. It
+  shows the key on a keyboard and the pad button on a controller, and swaps the moment the player
+  touches the other one. The Shift picture in the editor is only a preview.
+- **What it teaches:**
+  - **Action** on `Button` picks the button.
+  - **Key** on the `Localized Text` of `Label` and `Tip` picks the words, from Game Text.
+  - Defaults: `Player/Walk`, `controls.walk` and `hint.walk.safe`.
+- **Where it draws:** Order in Layer -9, just in front of the Background tilemap (-10) and behind
+  everything else. The cream text is the menus' cream.
+- **Fade:** the `Canvas Group`'s **Alpha** (0.9) fades the whole hint.
+
+`1-1` has one, `Walk Hint`, above the first rake, where the wizard lands (3.5, -9.5).
+
+`Button Prompt.prefab` is the bare picture: it stretches its icon to fill a fixed box, so it isn't
+pixel-matched. Use Level Hint in levels.
 
 To put a prompt on a menu, add a `ButtonPrompt` to a UI object, give it an `Image` for `Icon`, and
 type the action in `Action`. `Device` picks the keyboard, the controller, or whichever is in use.
@@ -1653,11 +1700,41 @@ template starts inactive; `PlayerHud` copies it.
 **Background.** Every level's `Grid` has a second tilemap called `Background`, for tiles that are only
 scenery: no collider, sorting layer `Default`, Order in Layer **-10**. Pick it under Active Tilemap in
 the Tile Palette before painting. The lowest order on any prefab is -3, so everything draws in front
-of it. A plain sprite behind it goes lower still, like the `BG` object in `1-1` at -11.
+of it. A plain sprite behind it goes lower still, like the sky below. The old `BG` sprite in `1-1`
+(order -11) is switched off, not deleted.
 
 Keep background art on `Default`. The other two sorting layers both go wrong: the light does not
 target `Background`, so anything on it renders pure black, and `BG` is lit but sits after `Default`,
 so anything on it draws in front of the whole game.
+
+**Sky.** World 1's levels share one prefab, `Prefabs/Top Level/World 1 Sky`. It sits at the top of
+each level (y 0), centred on it sideways: x 39 in `1-1`, 2 in `1-2`, 3 in `1-3`. Edit it in Prefab
+Mode and all three levels follow. Move something in one scene only and it becomes an override for
+that level.
+
+- **`Sky`** is `BG-export` at its own size, 200×150 boxes, centred 40 boxes down, so it covers a
+  whole level. Its Order in Layer is -1000.
+- **Two cloud layers.** Each is an empty object with a `CloudDrift` on it and the clouds as its
+  children:
+  - `Far Clouds` holds the small clouds, from order -900, all the way down.
+  - `Near Clouds` holds the big ones, from -700, down to about -66.
+
+  Inside a layer, the lower a cloud is, the higher its order, so each cloud overlaps the one above it.
+- **Thicker further down.** About 6 big clouds sit in the first 18 boxes, and 35 between -50 and
+  -66. Below that there are only small ones.
+- **`CloudDrift`** slides every child sideways at **Speed** boxes a second, and wraps it round
+  inside **Loop Width**, centred on the layer. Far clouds are slower (0.12) than near ones (0.25),
+  which makes the sky look deep. The clouds only move in Play mode, so the editor shows them
+  where you put them.
+  - Keep Loop Width wider than anything the camera sees, or clouds pop across. 150 covers `1-1`,
+    the widest level.
+  - Select a layer to see its loop edges as two yellow lines.
+- **Adding a cloud:** drag a `Clouds_` sprite in as a child of a layer, and give it an Order in
+  Layer inside that layer's range.
+  - Don't use `Clouds_2`: its slice box also takes in bits of the clouds above and beside it,
+    which show as thin slivers in the sky.
+  - The big clouds are `Clouds_0`, `Clouds_4` and `Clouds_5`. The small ones are `Clouds_1` and
+    `Clouds_3`.
 
 **Roofs.** The red roofs in `Tilemaps/World1.png` are cut as whole roofs, not 32×32 pieces:
 `Roof Round` and `Roof Pointy` are three tiles wide, `Roof Small` two. Each is one tile in the

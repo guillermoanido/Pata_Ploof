@@ -422,3 +422,7 @@ end.mainMenu
   EN: Main menu
   ES: Menú principal
 
+hint.walk.safe
+  EN: Walk over hazards without tripping.
+  ES: Camina sobre los peligros sin tropezar.
+

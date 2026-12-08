@@ -340,3 +340,6 @@ MonoBehaviour:
   - key: end.mainMenu
     english: Main menu
     spanish: "Men\xFA principal"
+  - key: hint.walk.safe
+    english: Walk over hazards without tripping.
+    spanish: Camina sobre los peligros sin tropezar.

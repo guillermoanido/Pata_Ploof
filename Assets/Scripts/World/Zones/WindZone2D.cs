@@ -15,7 +15,6 @@ namespace FallingWizard.World
         const int ArrowRows = 1;
         const float Half = 0.5f;
 
-        const float StreakTravel = 1.5f;
         const float StreaksPerSquareBox = 0.15f;
         const float StreakHeadroom = 2f;
 
@@ -64,6 +63,13 @@ namespace FallingWizard.World
                  "A Wind Trap only plays them while it blows. Leave it empty for no streaks.")]
         public ParticleSystem streaks;
 
+        [Tooltip("How far each streak flies before it is gone, in boxes. A streak lives as long " +
+                 "as this takes at the wind's speed, and an animated streak plays its frames " +
+                 "once over that life, so a longer flight plays them slower: 2 boxes in a wind " +
+                 "of 4 is half a second. Streaks born near the far edge fly on past the zone " +
+                 "by up to this much, so keep it short.")]
+        [Min(0.1f)] public float streakTravel = 1.5f;
+
         [Header("Editor")]
         [Tooltip("Draw the arrows in the scene view without having to select the zone first, " +
                  "which is what you want while laying a level out.")]
@@ -107,7 +113,7 @@ namespace FallingWizard.World
                 return;
 
             Vector2 way = WorldPush;
-            float lifetime = StreakTravel / way.magnitude;
+            float lifetime = streakTravel / way.magnitude;
 
             ParticleSystem.MainModule main = streaks.main;
             main.startLifetime = lifetime;
