@@ -1,4 +1,5 @@
 using FallingWizard.Core;
+using FallingWizard.Player;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -20,7 +21,7 @@ namespace FallingWizard.Menus
         protected override void WireButtons()
         {
             resumeButton.onClick.AddListener(Resume);
-            restartButton.onClick.AddListener(Game.RestartLevel);
+            restartButton.onClick.AddListener(RestartLevel);
             settingsButton.onClick.AddListener(OpenSettings);
             mainMenuButton.onClick.AddListener(Game.LoadMainMenu);
             quitButton.onClick.AddListener(Game.Quit);
@@ -32,6 +33,16 @@ namespace FallingWizard.Menus
                 Resume();
             else
                 Pause();
+        }
+
+        protected override void OnRestartPressed() => RestartLevel();
+
+        static void RestartLevel()
+        {
+            PlayerCharacter wizard = PlayerCharacter.Instance;
+
+            if (wizard == null || wizard.Logic.health.IsAlive)
+                Game.RestartLevel();
         }
 
         void Resume()

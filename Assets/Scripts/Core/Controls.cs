@@ -16,6 +16,8 @@ namespace FallingWizard.Core
         const string SkipPath = "UI/Skip";
         const string CancelPath = "UI/Cancel";
 
+        const string RestartPath = "UI/Restart";
+
         const string LoadoutPath = "UI/Loadout";
         const string NavigatePath = "UI/Navigate";
         const string SubmitPath = "UI/Submit";
@@ -28,6 +30,7 @@ namespace FallingWizard.Core
         static InputAction pause;
         static InputAction skip;
         static InputAction cancel;
+        static InputAction restart;
         static InputAction loadout;
         static InputAction navigate;
         static InputAction submit;
@@ -47,6 +50,8 @@ namespace FallingWizard.Core
 
         public static bool WasCancelPressed => cancel != null && cancel.WasPressedThisFrame();
 
+        public static bool WasRestartPressed => restart != null && restart.WasPressedThisFrame();
+
         public static bool WasLoadoutPressed => loadout != null && loadout.WasPressedThisFrame();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -61,6 +66,7 @@ namespace FallingWizard.Core
             pause = FindAndWatch(PausePath);
             skip = FindAndWatch(SkipPath);
             cancel = FindAndWatch(CancelPath);
+            restart = FindAndWatch(RestartPath);
             loadout = FindAndWatch(LoadoutPath);
             navigate = FindAndWatch(NavigatePath);
             submit = FindAndWatch(SubmitPath);

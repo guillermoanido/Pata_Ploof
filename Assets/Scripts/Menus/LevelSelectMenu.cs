@@ -13,7 +13,8 @@ namespace FallingWizard.Menus
         [Tooltip("The worlds on the tower map, from the top of the tower to the bottom. The first " +
                  "level of the first world is always open, and each level after it opens once " +
                  "the level before it has been completed, so finishing a world's last level " +
-                 "opens the next world. With cheats on, every level is open. The dotted line joins " +
+                 "opens the next world. A level ticked Is Optional, like the tutorial, sits " +
+                 "outside that chain. With cheats on, every level is open. The dotted line joins " +
                  "the levels' numbers in this same order, from the first level to the last.")]
         public World[] worlds = new World[0];
 
@@ -47,6 +48,7 @@ namespace FallingWizard.Menus
             DrawTheDottedLine();
             WireThePips();
             OpenTheLevels();
+            ShowTheTallies();
         }
 
         void OnDisable() => Cheats.Toggled -= OpenTheLevels;
@@ -166,7 +168,8 @@ namespace FallingWizard.Menus
                     if (TryOpen(level, sceneBefore))
                         deepestOpenPip = level.pip.gameObject;
 
-                    sceneBefore = level.sceneName;
+                    if (!level.isOptional)
+                        sceneBefore = level.sceneName;
                 }
             }
 
@@ -175,7 +178,7 @@ namespace FallingWizard.Menus
 
         static bool TryOpen(Level level, string sceneBefore)
         {
-            bool isOpen = IsUnlocked(sceneBefore) && IsInTheBuild(level);
+            bool isOpen = (level.isOptional || IsUnlocked(sceneBefore)) && IsInTheBuild(level);
 
             level.pip.interactable = isOpen;
 
@@ -197,6 +200,18 @@ namespace FallingWizard.Menus
                                  "so its pip stays locked.");
 
             return isBuilt;
+        }
+
+        void ShowTheTallies()
+        {
+            foreach (World world in worlds)
+            {
+                foreach (Level level in world.levels)
+                {
+                    if (level.tally != null)
+                        level.tally.Show(level.sceneName);
+                }
+            }
         }
 
         [Serializable]
@@ -221,6 +236,15 @@ namespace FallingWizard.Menus
                      "to see. Each pip starts with a dark cover here; swap in a padlock or your " +
                      "own art. Leave it empty for none.")]
             public GameObject lockedLook;
+
+            [Tooltip("The counts shown beside this level: how many of its rewards, secrets, " +
+                     "timed rewards and potions have been found, out of how many it holds. A " +
+                     "Level Tally prefab placed on the map. Leave it empty for none.")]
+            public LevelTally tally;
+
+            [Tooltip("An extra level, like the tutorial. It is always open, and the level after " +
+                     "it does not wait for it to be finished.")]
+            public bool isOptional;
         }
     }
 }

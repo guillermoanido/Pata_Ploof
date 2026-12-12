@@ -22,11 +22,17 @@ namespace FallingWizard.Core
         const char LegacyListSeparator = ';';
         const char LegacyRankSeparator = ':';
 
+        const char FindSeparator = '|';
+
+        const float SpotKeySteps = 4f;
+
         static readonly Dictionary<string, int> ranks = new Dictionary<string, int>();
         static readonly string[] equipped = new string[SlotCount];
 
         static readonly HashSet<string> taken = new HashSet<string>();
         static readonly HashSet<string> completedLevels = new HashSet<string>();
+
+        static readonly Dictionary<string, int> finds = new Dictionary<string, int>();
 
         static bool isSaveFileUnreadable;
         static bool hasWarnedAboutUnreadable;
@@ -152,15 +158,23 @@ namespace FallingWizard.Core
             return true;
         }
 
+        public static string SpotKey(string prefix, string sceneName, Vector2 spot) =>
+            $"{prefix}{sceneName}:" +
+            $"{Mathf.RoundToInt(spot.x * SpotKeySteps)},{Mathf.RoundToInt(spot.y * SpotKeySteps)}";
+
         public static bool IsTaken(string id) => !string.IsNullOrEmpty(id) && taken.Contains(id);
 
-        public static void MarkTaken(string id)
+        public static void MarkFound(string id, string sceneName, Find kind)
         {
             if (string.IsNullOrEmpty(id) || !taken.Add(id))
                 return;
 
+            finds[FindKey(sceneName, kind)] = FoundIn(sceneName, kind) + 1;
             Save();
         }
+
+        public static int FoundIn(string sceneName, Find kind) =>
+            finds.TryGetValue(FindKey(sceneName, kind), out int count) ? count : 0;
 
         public static void AddScrap(int amount)
         {
@@ -222,6 +236,8 @@ namespace FallingWizard.Core
             equipped[second] = firstKey;
         }
 
+        static string FindKey(string sceneName, Find kind) => $"{sceneName}{FindSeparator}{kind}";
+
         static void Save()
         {
             if (isSaveFileUnreadable)
@@ -262,6 +278,7 @@ namespace FallingWizard.Core
             data.ranks = PackRanks();
             data.taken = MakeSortedCopy(taken);
             data.completedLevels = MakeSortedCopy(completedLevels);
+            data.finds = PackFinds();
 
             return data;
         }
@@ -282,6 +299,17 @@ namespace FallingWizard.Core
             var sorted = new List<string>(values);
             sorted.Sort(StringComparer.Ordinal);
             return sorted;
+        }
+
+        static List<FindEntry> PackFinds()
+        {
+            List<string> keys = MakeSortedCopy(finds.Keys);
+            var entries = new List<FindEntry>(keys.Count);
+
+            foreach (string key in keys)
+                entries.Add(new FindEntry { key = key, count = finds[key] });
+
+            return entries;
         }
 
         static void Load()
@@ -323,6 +351,7 @@ namespace FallingWizard.Core
             FillLoadout(data.loadout);
             Refill(taken, data.taken);
             Refill(completedLevels, data.completedLevels);
+            UnpackFinds(data.finds);
         }
 
         static void UnpackRanks(List<RankEntry> entries)
@@ -359,6 +388,20 @@ namespace FallingWizard.Core
             foreach (string value in values)
                 if (!string.IsNullOrEmpty(value))
                     target.Add(value);
+        }
+
+        static void UnpackFinds(List<FindEntry> entries)
+        {
+            finds.Clear();
+
+            if (entries == null)
+                return;
+
+            foreach (FindEntry entry in entries)
+            {
+                if (entry != null && !string.IsNullOrEmpty(entry.key))
+                    finds[entry.key] = Mathf.Max(0, entry.count);
+            }
         }
 
         static bool TryImportLegacyPlayerPrefs()
@@ -434,6 +477,7 @@ namespace FallingWizard.Core
             ranks.Clear();
             taken.Clear();
             completedLevels.Clear();
+            finds.Clear();
 
             for (int i = 0; i < SlotCount; i++)
                 equipped[i] = string.Empty;
@@ -452,6 +496,7 @@ namespace FallingWizard.Core
             public List<RankEntry> ranks;
             public List<string> taken;
             public List<string> completedLevels;
+            public List<FindEntry> finds;
         }
 
         [Serializable]
@@ -459,6 +504,13 @@ namespace FallingWizard.Core
         {
             public string key;
             public int rank;
+        }
+
+        [Serializable]
+        class FindEntry
+        {
+            public string key;
+            public int count;
         }
     }
 }

@@ -111,7 +111,7 @@ namespace FallingWizard.Player
         {
             movement.Attach(body, art, hitbox);
             ragdoll.Attach(body, art, hitbox, movement.groundLayers);
-            vine.Attach(body);
+            vine.Attach(body, movement.groundLayers);
 
             health.SetBonus(Progress.BonusHearts);
             health.RestoreToFull();
@@ -376,6 +376,8 @@ namespace FallingWizard.Player
             return true;
         }
 
+        public bool CanHoldVine(Vine.Hold spec) => vine.CanHold(spec, movement.Position);
+
         public float GrabSnapDistance(Vine.Hold spec) =>
             Vector2.Distance(movement.Position, vine.WouldHangAt(spec, movement.Position));
 
@@ -395,6 +397,7 @@ namespace FallingWizard.Player
             movement.BeginFallFrom(fallStart);
             movement.CapFallAt(fallStart);
             movement.AddImpulse(launch, 0f);
+            movement.CoastOnLaunch(vine.flightDrag);
         }
 
         public void DropFromStaff()
@@ -885,6 +888,9 @@ namespace FallingWizard.Player
             [NonSerialized] Vector2 wind;
             [NonSerialized] float lockout;
 
+            [NonSerialized] bool isCoasting;
+            [NonSerialized] float coastDrag;
+
             [NonSerialized] float grip = 1f;
 
             [NonSerialized] Vector2 platformVelocity;
@@ -1005,6 +1011,7 @@ namespace FallingWizard.Player
                 grip = 1f;
                 platformVelocity = Vector2.zero;
                 isClimbingRamp = false;
+                isCoasting = false;
             }
 
             public void BeginFallFrom(float height, float safeDropBonus = 0f)
@@ -1134,6 +1141,12 @@ namespace FallingWizard.Player
                 isClimbingRamp = false;
 
                 lockout = Mathf.Max(lockout, controlLockout);
+            }
+
+            public void CoastOnLaunch(float drag)
+            {
+                isCoasting = true;
+                coastDrag = Mathf.Max(0f, drag);
             }
 
             public void CapSpeed(float topSpeed, float topFallSpeed)
@@ -1313,6 +1326,9 @@ namespace FallingWizard.Player
                 float targetSpeed = GetTargetSpeed(command, stats, steer, topSpeed);
                 float rate = GetSpeedChangeRate(stats, steer);
 
+                if (IsCoastingPast(targetSpeed, steer))
+                    rate = Mathf.Min(rate, coastDrag);
+
                 if (TryRunAlongRamp(targetSpeed, topSpeed * stats.MoveSpeedMultiplier,
                         rate * fixedDeltaTime))
                     return;
@@ -1345,6 +1361,18 @@ namespace FallingWizard.Player
                 rate *= airControl * (steering ? stats.AirControlMultiplier : stats.AirDragMultiplier);
 
                 return wind.x != 0f ? Mathf.Max(rate, windSideGrip) : rate;
+            }
+
+            bool IsCoastingPast(float targetSpeed, float steer)
+            {
+                if (!isCoasting || wind.x != 0f)
+                    return false;
+
+                float speed = body.linearVelocityX;
+                int way = GetDirectionOf(speed);
+                bool isBraking = IsSteering(steer) && GetDirectionOf(steer) != way;
+
+                return !isBraking && speed * way > targetSpeed * way;
             }
 
             bool TryRunAlongRamp(float targetSpeed, float topSpeed, float change)
@@ -1675,6 +1703,7 @@ namespace FallingWizard.Player
                 stepAssistTimer = stepAssistGrace;
                 highestPoint = body.position.y;
                 fallCeiling = float.PositiveInfinity;
+                isCoasting = false;
             }
 
             void UpdateWhileInTheAir(float fixedDeltaTime)
@@ -2240,6 +2269,8 @@ namespace FallingWizard.Player
 
             public int RoomForBonusHearts => Mathf.Max(0, maxBonusHearts - bonus);
 
+            public int Bonus => bonus;
+
             public int Max => baseHealth + bonus;
 
             public void SetBaseHealth(int hearts)
@@ -2297,7 +2328,13 @@ namespace FallingWizard.Player
 
             const float BlockedDistance = 0.25f;
 
+            const float KnotSlack = 0.5f;
+
+            const float ReelSeconds = 0.4f;
+
             static readonly Color RopeColour = new Color(0.42f, 0.75f, 0.38f);
+
+            static readonly List<RaycastHit2D> Rays = new List<RaycastHit2D>();
 
             [Header("Swinging")]
             [Tooltip("How hard the wizard hangs, against Unity's own gravity. Match it to the " +
@@ -2344,14 +2381,23 @@ namespace FallingWizard.Player
             [Min(0f)] public float maxReleaseSpeed = 14f;
 
             [Tooltip("Seconds before another vine can be caught. Stops one press re-grabbing the " +
-                     "vine you just left.")]
-            [Min(0f)] public float regrabDelay = 0.35f;
+                     "vine you just left. Keep it short: swinging from rope to rope means " +
+                     "catching the next one while still flying off the last.")]
+            [Min(0f)] public float regrabDelay = 0.15f;
+
+            [Tooltip("How fast the speed you leave a vine with fades in the air, in boxes per " +
+                     "second squared, until you land. Low keeps the swing's speed all the way to " +
+                     "the next rope; high and it is gone within a box or two, the way a plain " +
+                     "drop off a ledge behaves. Steering back against the flight still brakes at " +
+                     "the normal air control.")]
+            [Min(0f)] public float flightDrag = 2f;
 
             [Tooltip("Let go the moment the vine runs out under you, rather than hanging on at " +
                      "the very end.")]
             public bool letGoAtTheEnd = false;
 
             [NonSerialized] Rigidbody2D body;
+            [NonSerialized] LayerMask terrain;
             [NonSerialized] float gravityToRestore;
 
             [NonSerialized] bool isRiding;
@@ -2366,6 +2412,7 @@ namespace FallingWizard.Player
 
             [NonSerialized] Vector2 haulTarget;
             [NonSerialized] bool hasSteered;
+            [NonSerialized] float reelLeft;
 
             public bool CanGrab => body != null && Time.time >= readyAt;
 
@@ -2377,9 +2424,12 @@ namespace FallingWizard.Player
 
             Vector2 ArcDirection => new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
 
-            public void Attach(Rigidbody2D wizardBody)
+            bool IsRopeClear => IsClearBetween(HangPosition, anchor, KnotSlack);
+
+            public void Attach(Rigidbody2D wizardBody, LayerMask groundLayers)
             {
                 body = wizardBody;
+                terrain = groundLayers;
 
                 if (body != null)
                     gravityToRestore = body.gravityScale;
@@ -2398,12 +2448,23 @@ namespace FallingWizard.Player
                 return FindHangPosition(spec.Anchor, lean, hangDepth);
             }
 
-            public bool TryGrab(Hold spec, Vector2 from, Vector2 carriedVelocity)
+            public bool CanHold(Hold spec, Vector2 from)
             {
-                if (body == null || isRiding || spec.Length <= minDepth)
+                if (body == null || spec.Length <= minDepth)
                     return false;
 
-                if (Vector2.Distance(from, WouldHangAt(spec, from)) > spec.SnapLimit)
+                Vector2 hang = WouldHangAt(spec, from);
+
+                if (Vector2.Distance(from, hang) > spec.SnapLimit)
+                    return false;
+
+                return IsClearBetween(hang, spec.Anchor, KnotSlack) &&
+                       IsClearBetween(from, hang, 0f);
+            }
+
+            public bool TryGrab(Hold spec, Vector2 from, Vector2 carriedVelocity)
+            {
+                if (isRiding || !CanHold(spec, from))
                     return false;
 
                 anchor = spec.Anchor;
@@ -2416,6 +2477,7 @@ namespace FallingWizard.Player
                 TakeOverBody();
 
                 hasSteered = false;
+                reelLeft = ReelSeconds;
                 isRiding = true;
                 return true;
             }
@@ -2425,10 +2487,19 @@ namespace FallingWizard.Player
                 if (!isRiding || body == null || fixedDeltaTime <= Epsilon)
                     return false;
 
-                StopSwingIfBlocked();
+                StopSwingIfBlocked(fixedDeltaTime);
                 CatchUpWithBody();
+
+                float angleBefore = angle;
+                float depthBefore = depth;
+                bool wasRopeClear = IsRopeClear;
+
                 Climb(stick, fixedDeltaTime);
                 Swing(stick, fixedDeltaTime);
+
+                if (wasRopeClear && !IsRopeClear)
+                    StayAt(angleBefore, depthBefore);
+
                 HaulBodyToRope(fixedDeltaTime);
 
                 return !letGoAtTheEnd || depth < length - Epsilon || stick.y >= 0f;
@@ -2471,6 +2542,7 @@ namespace FallingWizard.Player
                 releaseLift = Mathf.Max(0f, releaseLift);
                 maxReleaseSpeed = Mathf.Max(0f, maxReleaseSpeed);
                 regrabDelay = Mathf.Max(0f, regrabDelay);
+                flightDrag = Mathf.Max(0f, flightDrag);
             }
 
             public void DrawGizmos()
@@ -2497,6 +2569,18 @@ namespace FallingWizard.Player
             static Vector2 FindHangPosition(Vector2 anchorPoint, float lean, float distance) =>
                 anchorPoint + new Vector2(Mathf.Sin(lean), -Mathf.Cos(lean)) * distance;
 
+            bool IsClearBetween(Vector2 from, Vector2 to, float slackAtTheEnd)
+            {
+                Vector2 path = to - from;
+                float distance = path.magnitude - slackAtTheEnd;
+
+                if (distance <= Epsilon)
+                    return true;
+
+                return Physics2D.Raycast(from, path.normalized,
+                    Layers.MakeSolidOnlyFilter(terrain), Rays, distance) == 0;
+            }
+
             void StartSwingFrom(Vector2 from, Vector2 carriedVelocity)
             {
                 Vector2 reach = from - anchor;
@@ -2513,10 +2597,19 @@ namespace FallingWizard.Player
                 body.linearVelocity = Vector2.zero;
             }
 
-            void StopSwingIfBlocked()
+            void StopSwingIfBlocked(float fixedDeltaTime)
             {
-                if (hasSteered &&
-                    (body.position - haulTarget).sqrMagnitude > BlockedDistance * BlockedDistance)
+                if (!hasSteered)
+                    return;
+
+                bool hasReachedTheRope =
+                    (body.position - haulTarget).sqrMagnitude <= BlockedDistance * BlockedDistance;
+
+                if (hasReachedTheRope)
+                    reelLeft = 0f;
+                else if (reelLeft > 0f)
+                    reelLeft -= fixedDeltaTime;
+                else
                     spin = 0f;
             }
 
@@ -2562,6 +2655,13 @@ namespace FallingWizard.Player
                     if (spin * angle > 0f)
                         spin = 0f;
                 }
+            }
+
+            void StayAt(float angleBefore, float depthBefore)
+            {
+                angle = angleBefore;
+                depth = depthBefore;
+                spin = 0f;
             }
 
             void HaulBodyToRope(float fixedDeltaTime)
@@ -2778,6 +2878,12 @@ namespace FallingWizard.Player
 
             public bool IsReadyToCast(Slot slot) =>
                 slot.IsCooledDown && (slot.HasUsesLeft || !slot.Ability.IsCountedCast(owner));
+
+            public bool IsReadyToCast(Ability spell)
+            {
+                Slot slot = SlotOf(spell);
+                return slot != null && IsReadyToCast(slot);
+            }
 
             public bool HasUsesLeft(Ability spell)
             {

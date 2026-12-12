@@ -41,13 +41,6 @@ namespace FallingWizard.Player
                  "its own Inspector. Leave it empty for no effect.")]
         public ParticleSystem impactStars;
 
-        [Header("Looks")]
-        [Tooltip("A child object of the wizard switched on while walk mode is on and off while " +
-                 "running, so the player can always see which one they are in. Fill it with " +
-                 "your own sign or symbol, for example above the wizard's head. Leave it empty " +
-                 "for none.")]
-        public GameObject walkingLook;
-
         PlayerCharacter character;
         Animator animator;
 
@@ -82,8 +75,6 @@ namespace FallingWizard.Player
         {
             PlayerLogic wizard = character.Logic;
 
-            ShowWalkingLook(wizard);
-
             if (animator == null)
                 return;
 
@@ -101,13 +92,6 @@ namespace FallingWizard.Player
                 character.Logic.Impacted -= PlayImpactStars;
         }
 
-        void ShowWalkingLook(PlayerLogic wizard)
-        {
-            bool isShown = wizard.Steering.IsWalking && wizard.health.IsAlive;
-
-            if (walkingLook != null && walkingLook.activeSelf != isShown)
-                walkingLook.SetActive(isShown);
-        }
 
         void WatchForAHit(PlayerLogic wizard, int mode)
         {

@@ -12,10 +12,16 @@ namespace FallingWizard.World
 
         const float Half = 0.5f;
 
+        const float KnotSlack = 0.5f;
+
+        const float NeverAsked = -1f;
+
         static readonly Color LineColour = new Color(0.42f, 0.75f, 0.38f);
         static readonly Color ReachColour = new Color(0.42f, 0.75f, 0.38f, 0.25f);
 
         static readonly List<MagicHand> Hanging = new List<MagicHand>();
+
+        static readonly List<RaycastHit2D> Rays = new List<RaycastHit2D>();
 
         [Header("Vine")]
         [Tooltip("Where the vine is tied, relative to this object. The wizard swings from here, " +
@@ -23,31 +29,31 @@ namespace FallingWizard.World
                  "and the top of the rope - place your knot art there yourself.")]
         public Vector2 knotOffset = Vector2.zero;
 
-        [Tooltip("How far the vine hangs, in boxes. A mage is one box tall.")]
+        [Tooltip("How far the vine hangs, in boxes. A mage is one box tall. Where the ground is " +
+                 "closer than this the rope is drawn only as far as the ground, and the wizard " +
+                 "cannot swing or climb it through anything solid.")]
         [Min(0.5f)] public float length = 5f;
 
         [Tooltip("How far it will lean either side of straight down, in degrees. Lower makes a " +
                  "stiff vine that barely swings.")]
         [Range(0f, 89f)] public float maxSwing = 70f;
 
-        [Tooltip("How close the wizard has to be for the Glow Look to show and for the spell to " +
-                 "reach it, in boxes. Measured to the nearest point ON the vine, not to the knot, " +
-                 "so a long vine can be caught anywhere along its length.")]
+        [Tooltip("How close the wizard has to be for Mage Hand to reach this vine, in boxes. " +
+                 "Measured to the nearest point ON the vine, not to the knot, so a long vine can " +
+                 "be caught anywhere along its length. It is also the furthest the hand will " +
+                 "pull the wizard to get them onto the rope. This is the ONLY reach number: the " +
+                 "Glow Look and the spell both use it, so a glowing hand is always one a press " +
+                 "will catch.")]
         [Min(0.5f)] public float grabRange = 2.5f;
 
         [Header("Look")]
-        [Tooltip("A child object switched on only while the wizard is close enough to grab this " +
-                 "vine, and off the rest of the time. THIS is the tell - if a player never learns " +
-                 "what it means, no vine ever gets used. Fill it with your own glow art or " +
-                 "animation. Never put the vine itself here, or it switches itself off. Leave it " +
-                 "empty and nothing shows.")]
+        [Tooltip("A child object switched on only while a press of Mage Hand would catch this " +
+                 "vine right now: the spell is in a slot and ready, the wizard is inside Grab " +
+                 "Range, and nothing solid is between them and the rope. Off the rest of the " +
+                 "time. THIS is the tell - if a player never learns what it means, no vine ever " +
+                 "gets used. Fill it with your own glow art or animation. Never put the vine " +
+                 "itself here, or it switches itself off. Leave it empty and nothing shows.")]
         public GameObject glowLook;
-
-        [Tooltip("The spell the player has to buy before the Glow Look ever shows - Mage Hand, " +
-                 "for a vine the hand calls down. Until it is bought the vine gives no tell at " +
-                 "all, so the glow never teaches a spell the player cannot use yet. Leave it " +
-                 "empty and the glow shows from the start.")]
-        public Ability shownOnceLearned;
 
         [Tooltip("The knot as it looks before anyone has called the vine down - usually the first " +
                  "frame of its animation. A child object, switched off once the vine is called.")]
@@ -78,6 +84,8 @@ namespace FallingWizard.World
 
         [NonSerialized] float ropeThickness = 1f;
 
+        [NonSerialized] float glowAskedAt = NeverAsked;
+
         public static IReadOnlyList<MagicHand> All => Hanging;
 
         public Vector2 Knot => (Vector2)transform.position + knotOffset;
@@ -86,29 +94,7 @@ namespace FallingWizard.World
 
         float Lean => IsBeingRidden ? PlayerCharacter.Instance.Logic.vine.Lean : 0f;
 
-        bool IsWizardNear
-        {
-            get
-            {
-                PlayerCharacter wizard = PlayerCharacter.Instance;
-
-                return wizard != null &&
-                       wizard.Logic.health.IsAlive &&
-                       IsWithinReach(wizard.Logic.movement.Position);
-            }
-        }
-
-        bool IsTheOneToGrab
-        {
-            get
-            {
-                PlayerCharacter wizard = PlayerCharacter.Instance;
-                return wizard != null && Nearest(wizard.Logic.movement.Position) == this;
-            }
-        }
-
-        bool HasLearnedTheSpell =>
-            shownOnceLearned == null || Progress.Owns(shownOnceLearned.Key);
+        bool IsAskedToGlow => Mathf.Approximately(glowAskedAt, Time.fixedTime);
 
         bool IsBeingRidden
         {
@@ -138,7 +124,7 @@ namespace FallingWizard.World
 
         void Update()
         {
-            ShowGlowLookWhenNear();
+            ShowGlowLookWhenAsked();
             Unroll();
 
             if (isCalledDown != isShowingCalled)
@@ -164,6 +150,21 @@ namespace FallingWizard.World
             unrolled = 0f;
         }
 
+        public void GlowThisStep() => glowAskedAt = Time.fixedTime;
+
+        public float DistanceTo(Vector2 point)
+        {
+            Vector2 knotToTail = Tail - Knot;
+            float squaredLength = knotToTail.sqrMagnitude;
+
+            if (squaredLength <= Epsilon)
+                return Vector2.Distance(point, Knot);
+
+            float along = Mathf.Clamp01(Vector2.Dot(point - Knot, knotToTail) / squaredLength);
+
+            return Vector2.Distance(point, Knot + knotToTail * along);
+        }
+
         public static MagicHand Nearest(Vector2 point, MagicHand skip = null)
         {
             MagicHand closest = null;
@@ -186,20 +187,20 @@ namespace FallingWizard.World
             return closest;
         }
 
-        void ShowGlowLookWhenNear()
+        void ShowGlowLookWhenAsked()
         {
-            bool near = IsWizardNear && IsTheOneToGrab && HasLearnedTheSpell;
+            bool asked = IsAskedToGlow;
 
-            if (near != isShowingGlow)
-                ShowGlowLook(near);
+            if (asked != isShowingGlow)
+                ShowGlowLook(asked);
         }
 
-        void ShowGlowLook(bool near)
+        void ShowGlowLook(bool asked)
         {
-            isShowingGlow = near;
+            isShowingGlow = asked;
 
             if (glowLook != null)
-                glowLook.SetActive(near);
+                glowLook.SetActive(asked);
         }
 
         void ShowCalledLook(bool called)
@@ -211,21 +212,6 @@ namespace FallingWizard.World
 
             if (calledLook != null)
                 calledLook.SetActive(called);
-        }
-
-        bool IsWithinReach(Vector2 point) => DistanceTo(point) <= grabRange;
-
-        float DistanceTo(Vector2 point)
-        {
-            Vector2 knotToTail = Tail - Knot;
-            float squaredLength = knotToTail.sqrMagnitude;
-
-            if (squaredLength <= Epsilon)
-                return Vector2.Distance(point, Knot);
-
-            float along = Mathf.Clamp01(Vector2.Dot(point - Knot, knotToTail) / squaredLength);
-
-            return Vector2.Distance(point, Knot + knotToTail * along);
         }
 
         void Unroll()
@@ -257,9 +243,10 @@ namespace FallingWizard.World
             if (spriteSize.x <= Epsilon || spriteSize.y <= Epsilon)
                 return;
 
-            float hangingLength = length * howFar;
+            Vector2 direction = DirectionAtLean(lean);
+            float hangingLength = Mathf.Min(length * howFar, FindRoomAlong(direction));
 
-            rope.transform.position = Knot + DirectionAtLean(lean) * (hangingLength * Half);
+            rope.transform.position = Knot + direction * (hangingLength * Half);
             rope.transform.rotation = Quaternion.Euler(0f, 0f, lean);
 
             rope.transform.localScale =
@@ -271,6 +258,17 @@ namespace FallingWizard.World
             float leanInRadians = lean * Mathf.Deg2Rad;
 
             return new Vector2(Mathf.Sin(leanInRadians), -Mathf.Cos(leanInRadians));
+        }
+
+        float FindRoomAlong(Vector2 direction)
+        {
+            if (length <= KnotSlack)
+                return length;
+
+            int hits = Physics2D.Raycast(Knot + direction * KnotSlack, direction,
+                Layers.MakeSolidOnlyFilter(Layers.GroundMask), Rays, length - KnotSlack);
+
+            return hits > 0 ? KnotSlack + Rays[0].distance : length;
         }
 
         void OnDrawGizmosSelected()

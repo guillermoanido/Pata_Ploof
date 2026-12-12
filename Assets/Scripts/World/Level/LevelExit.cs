@@ -20,7 +20,7 @@ namespace FallingWizard.World
             if (Ui.IsModalOpen || !wizard.Logic.health.IsAlive)
                 return;
 
-            Progress.CompleteLevel(SceneManager.GetActiveScene().name);
+            Game.CompleteLevel(SceneManager.GetActiveScene().name);
 
             if (isFinalExit)
                 ShowTheEnd();

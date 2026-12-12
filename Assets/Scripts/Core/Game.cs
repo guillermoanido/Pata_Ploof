@@ -6,11 +6,15 @@ namespace FallingWizard.Core
     public static class Game
     {
         public const string FirstLevelScene = "1-1";
+        public const string TutorialScene = "Tutorial";
         public const string LevelSelectScene = "Level Select";
 
         const string MainMenuScene = "Main Menu";
 
         public static bool IsPaused { get; private set; }
+
+        static bool ShouldStartWithTutorial =>
+            !GameSettings.HasFinishedTutorial && Application.CanStreamedLevelBeLoaded(TutorialScene);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay() => ClearPause();
@@ -25,13 +29,22 @@ namespace FallingWizard.Core
 
         public static void LoadMainMenu() => Load(MainMenuScene);
 
-        public static void LoadFirstLevel() => Load(FirstLevelScene);
+        public static void LoadFirstLevel() =>
+            Load(ShouldStartWithTutorial ? TutorialScene : FirstLevelScene);
 
         public static void LoadLevelSelect() => Load(LevelSelectScene);
 
         public static void LoadLevel(string sceneName) => Load(sceneName);
 
         public static void RestartLevel() => Load(SceneManager.GetActiveScene().name);
+
+        public static void CompleteLevel(string sceneName)
+        {
+            Progress.CompleteLevel(sceneName);
+
+            if (sceneName == TutorialScene)
+                GameSettings.FinishTutorial();
+        }
 
         public static void Quit()
         {

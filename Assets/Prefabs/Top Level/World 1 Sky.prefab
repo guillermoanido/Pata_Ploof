@@ -257,7 +257,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a4695746e1d47b3bf5083cff7e09326, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallingWizard.World.CloudDrift
-  speed: 0.12
+  speed: 0.4
   loopWidth: 150
 --- !u!1 &7310000009
 GameObject:
@@ -8371,7 +8371,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a4695746e1d47b3bf5083cff7e09326, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallingWizard.World.CloudDrift
-  speed: 0.25
+  speed: 0.8
   loopWidth: 150
 --- !u!1 &7310000276
 GameObject:

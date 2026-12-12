@@ -32,7 +32,6 @@ MonoBehaviour:
   usesPerRun: 0
   cooldown: 0
   collectedEffect: {fileID: 0}
-  graspRange: 1
   pressAgainToLetGo: 1
   tiers:
   - maxSwing: 30

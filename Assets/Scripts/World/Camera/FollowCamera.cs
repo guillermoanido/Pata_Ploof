@@ -26,9 +26,10 @@ namespace FallingWizard.World
                  "speed is about 3 boxes. 0 turns looking ahead off.")]
         [Min(0f)] [SerializeField] float lookAheadSeconds = 0.45f;
 
-        [Tooltip("The furthest the camera drops below a falling wizard, in boxes. The screen is " +
-                 "10 boxes tall, so 6 keeps a wizard falling at full speed in the top third of " +
-                 "it, with most of the screen showing where they will land.")]
+        [Tooltip("The furthest the camera drops below a falling wizard, in boxes. The Pixel " +
+                 "Perfect Camera shows 11.25 boxes from top to bottom on a 1080p screen, so 6 " +
+                 "keeps a wizard falling at full speed in the top third of it, with most of the " +
+                 "screen showing where they will land.")]
         [Min(0f)] [SerializeField] float lookAheadLimit = 6f;
 
         [Tooltip("Seconds the camera takes to ease into looking ahead, and back out after " +

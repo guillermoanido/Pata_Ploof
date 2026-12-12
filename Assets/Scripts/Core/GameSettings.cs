@@ -25,6 +25,7 @@ namespace FallingWizard.Core
         static bool usesPixelFont = true;
         static float textSize = NormalTextSize;
         static List<Resolution> resolutions;
+        static bool hasFinishedTutorial;
 
         static bool isSettingsFileUnreadable;
         static bool hasWarnedAboutUnreadable;
@@ -32,6 +33,8 @@ namespace FallingWizard.Core
         public static event Action FontChanged;
 
         public static bool IsLoaded { get; private set; }
+
+        public static bool HasFinishedTutorial => hasFinishedTutorial;
 
         public static bool DisplaySettingsSupported =>
             Application.isEditor || Application.platform == RuntimePlatform.WindowsPlayer ||
@@ -148,7 +151,17 @@ namespace FallingWizard.Core
                 language = language,
                 pixelFont = usesPixelFont,
                 textSize = textSize,
+                tutorialFinished = hasFinishedTutorial,
             });
+        }
+
+        public static void FinishTutorial()
+        {
+            if (hasFinishedTutorial)
+                return;
+
+            hasFinishedTutorial = true;
+            Save();
         }
 
         static SettingsData ReadStoredSettings()
@@ -227,6 +240,7 @@ namespace FallingWizard.Core
             Language = data.language;
             usesPixelFont = data.pixelFont;
             textSize = Mathf.Clamp(data.textSize, NormalTextSize, LargestTextSize);
+            hasFinishedTutorial = data.tutorialFinished;
 
             resolutionIndex = FindResolutionIndex(
                 data.resolutionWidth > 0 ? data.resolutionWidth : Screen.width,
@@ -309,6 +323,7 @@ namespace FallingWizard.Core
             public string language = string.Empty;
             public bool pixelFont = true;
             public float textSize = NormalTextSize;
+            public bool tutorialFinished;
         }
     }
 }

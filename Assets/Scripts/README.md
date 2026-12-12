@@ -28,14 +28,14 @@ coming back down it can never hurt you.
 
 | Folder | What lives there |
 | --- | --- |
-| `Core/` | `Game` (pause, scene flow, quit), `GameSettings`, `Controls` (every input lookup, plus which device is in use), `Progress` (the save: Knowledge, spells, loadout, hearts, finished levels, taken pickups), `SaveFile` |
+| `Core/` | `Game` (pause, scene flow, quit), `GameSettings`, `Controls` (every input lookup, plus which device is in use), `Progress` (the save: Knowledge, spells, loadout, hearts, finished levels, taken pickups, what was found in each level), `SaveFile`, `LevelTotals` (how much each level holds, for the Level Select) |
 | `Player/` | `PlayerCharacter` (the Unity side), `PlayerLogic` (everything the wizard does), `Staff`, `PlayerAnimator`, `RagdollBumps` |
 | `Player/Abilities/` | `Ability` and the spells, `AbilityBook` |
 | `Localization/` | `Loc`, `TextBook`, `GameText` (the words), `LocalizedText` |
-| `World/` | `Item` (the base of everything the wizard touches), with subfolders: `Hazards/` (`Hazard`, `TripHazard`, `BouncyHat`, `SteamVent`, `WaxDrop`, `WaxCandle`, `PressurePlate`), `Zones/` (`Zone`, `WindZone2D`, `WindTrap`, `SlipperyFloor`), `Pickups/` (`Pickup`, `TimedReward`), `Level/` (`ShopStop`, `LevelExit`, `MovingPlatform`, `MagicHand`, `StaffPlatform`, `MagicDoor`, `Furniture`), `Camera/` (`FollowCamera`) |
-| `UI/` | `PlayerHud`, `HudSlot`, `FlingArrow`, `SelectedLook`, `ButtonPrompt`, `ButtonIcons`, `GameFonts`, `FontSwitcher` and `GrowWithText`, `Ui` (with `BlipRow`) and the screens (`ChoiceScreen`, `SkillScreen` with its `SpellCard` and `SpellSlot`, `ControlsScreen`) |
+| `World/` | `Item` (the base of everything the wizard touches), with subfolders: `Hazards/` (`Hazard`, `TripHazard`, `BouncyHat`, `SteamVent`, `WaxDrop`, `WaxCandle`, `PressurePlate`), `Zones/` (`Zone`, `WindZone2D`, `WindTrap`, `SlipperyFloor`), `Pickups/` (`Pickup`, `TimedReward`), `Level/` (`ShopStop`, `LevelExit`, `MovingPlatform`, `MagicHand`, `StaffPlatform`, `MagicDoor`, `Furniture`), `Camera/` (`FollowCamera`, `IntroZoom`) |
+| `UI/` | `PlayerHud`, `HudSlot`, `LevelTally`, `FlingArrow`, `SelectedLook`, `ButtonPrompt`, `ButtonIcons`, `GameFonts`, `FontSwitcher` and `GrowWithText`, `Ui` (with `BlipRow`) and the screens (`ChoiceScreen`, `SkillScreen` with its `SpellCard` and `SpellSlot`, `ControlsScreen`) |
 | `Menus/` | `MenuScreen`, `SettingsPanel` and the three menus |
-| `Editor/` | `PixelArtImporter` (import settings for everything in `Assets/Art/Sprites`; editor only, never in the build) |
+| `Editor/` | `PixelArtImporter` (import settings for everything in `Assets/Art/Sprites`), `LevelTotalsBaker` (recounts a level's rewards every time its scene is saved); editor only, never in the build |
 
 ### The wizard is two scripts
 
@@ -334,8 +334,10 @@ There is one purse and one save, and dying empties both:
 | The loadout | `Progress.equipped` | yes, on disk | gone |
 | Bonus hearts | `Progress.BonusHearts` | yes, on disk | gone |
 | Finished levels | `Progress.completedLevels` | yes, on disk | gone |
-| Taken pickups | `Progress.taken` | yes, on disk | gone, so every pickup is back |
+| Taken pickups and opened secret doors | `Progress.taken` | yes, on disk | gone, so every pickup is back and every door is shut |
+| What was found in each level | `Progress.finds` | yes, on disk | gone, so the Level Select counts start again at 0 |
 | Settings | `GameSettings` | yes, on disk | **kept** |
+| The tutorial was finished | `GameSettings.HasFinishedTutorial` | yes, on disk | **kept**, so nobody is sent through it twice |
 
 **Knowledge goes straight into the purse** the moment a pickup is touched, and is spent at the
 skill screen. There is no carrying and no banking: what you picked up is yours, and it is saved
@@ -344,7 +346,8 @@ straight away, so quitting halfway down and coming back carries on with everythi
 **Dying starts the game again from nothing.** `PlayerCharacter.OnDied` calls `Progress.ResetSave()`
 the moment the last heart goes, waits `secondsBeforeDeathMessage` so the death can be seen, then
 `ShowDeathMessage` opens a `ChoiceScreen` saying so (`death.title`, `death.blurb`) with two buttons:
-**Start again** opens the skill screen and then level `1-1`, exactly like Play on the Main Menu, and
+**Start again** opens the skill screen and then the first level (the `Tutorial` until it has been
+finished once, `1-1` from then on), exactly like Play on the Main Menu, and
 **Main menu** goes back there. The save file is deleted and every list above is emptied. The wipe happens at the moment of death rather than when a button is pressed, so
 pausing, quitting or walking away from the message cannot dodge it.
 
@@ -357,10 +360,16 @@ There is **one `Pickup` script** for every collectable. Its **Gives** setting pi
 | --- | --- |
 | Knowledge | Adds **Amount** Knowledge to the purse. |
 | Heart | Adds **Amount** hearts to the wizard's health and heals them. |
+| Potion | The collectable. It gives nothing by itself: it is counted beside its level on the Level Select. |
 
-Either way the pickup's id goes into `Progress.taken` and `Pickup.Awake` destroys it on every later
-load, so it stays taken until the wizard dies. Then the wipe empties `taken` and it is standing
-there again.
+Whichever it is, `Progress.MarkFound` puts the pickup's id into `Progress.taken` and adds one to
+that level's count for the Level Select. `Pickup.Awake` destroys it on every later load, so it
+stays taken until the wizard dies. Then the wipe empties both and it is standing there again.
+
+**Three ways to take one.** Touch it with the wizard's body; touch it with the staff (any collider
+under a `Staff` counts, so a raised or planted staff reaches a pickup the wizard cannot); or cast
+Telekinesis with it inside the spell's reach. All three end in `Pickup.TakeFor`, so a new way of
+taking one is a single call to it.
 
 To add a new kind of collectable, add a value to `Pickup.Gift` and a short `Give…` method for it.
 
@@ -378,9 +387,10 @@ the position across a quarter-box boundary and quietly rename the pickup between
 being touched. For the same reason **only the art bobs** — `FindArtToBob` refuses to bob a
 `SpriteRenderer` sitting on the root, because that would walk the trigger around with it.
 
-Drag in `Assets/Prefabs/Knowledge` and `Assets/Prefabs/Heart Upgrade`
+Drag in `Assets/Prefabs/Knowledge`, `Assets/Prefabs/Heart Upgrade` or `Assets/Prefabs/Potion`
 and they work as they land: a trigger `CircleCollider2D`, the component, and an `Art` child to drop
-a sprite onto. The code never changes that sprite — what you put there is what is drawn.
+a sprite onto. The code never changes that sprite — what you put there is what is drawn. The
+potion's bottle (`Art/Sprites/Potion.png`) is a stand-in drawn to be replaced.
 
 ### Timed rewards
 
@@ -417,6 +427,11 @@ project has no pixel font: redraw that sheet and every timer follows. The sheet 
 to change the red. Changing Seconds Allowed needs no new art, up to 9:59, and the red clock always
 reads it, so a level can have its own limit. To change what a reward gives, select its pickup in the
 prefab, or in one level to change only that level.
+
+**The Level Select counts them apart.** A pickup listed in a Timed Reward's `Rewards` is a *timed
+reward*; every other Knowledge or Heart pickup is a plain *reward*. `Pickup.Kind` asks
+`TimedReward.Holds`, so deleting one of the pair from a level's copy, as `1-1` does, simply lowers
+that level's count.
 
 ### Shop stops
 
@@ -763,11 +778,15 @@ rank; the upgrade only makes things stay stopped longer), and everything inside 
 
 - **A `MagicDoor` opens for good.** Every collider on it and on its shown children switches off,
   its Closed Look hides and its Open Look shows. The Closed Look slot must hold the object that
-  holds all of the shut art, or part of the shut door stays on screen. The level
-  reloads on death, so there is nothing to close it again.
+  holds all of the shut art, or part of the shut door stays on screen. With **Counts As Secret**
+  ticked, which every door is until you untick it, opening it is written to the save: the door is
+  already open the next time the level loads, and it is counted as a secret on the Level Select.
+  Only dying shuts it again. Untick it on a door the level cannot be finished without.
 - **Anything `ISleepable` with Can Sleep ticked falls asleep** for `sleepSeconds` (3, then 5 at
   rank 2), and its `Asleep Look` shows on top of its own art: each of these prefabs ships with a
   copy of Star Sparkles there, so stars hang around it while it sleeps.
+- **A pickup is grabbed.** Knowledge, a heart or a potion inside the circle is taken as if the
+  wizard had touched it, through walls and across gaps.
 
 | Sleeps | While asleep |
 | --- | --- |
@@ -785,8 +804,16 @@ to keep working, like a Bouncy Hat that is the only way across a gap.
 and `TrySleep(seconds)`. Telekinesis finds it on the collider it touches or any parent of it, so
 it needs no other change. Every `Hazard` already does.
 
-The press does nothing, and greys out on the HUD, when there is no shut door or awake sleeper in
-reach, so the 5 second `cooldown` is never spent on nothing.
+The press does nothing, and greys out on the HUD, when there is no shut door, awake sleeper or
+pickup in reach, so the 5 second `cooldown` is never spent on nothing.
+
+**The wizard shows when it would work.** While the spell is ready and something in reach would
+answer, two children of PLAYER are switched on, found by name. `Telekinesis Aura` is a small ring
+of sparkles round the wizard. `Telekinesis Reach` is a wide one: `FitToReach` sets its particle
+circle's radius to `reach`, so it draws the edge of everything the spell touches. Both are copies
+of Star Sparkles - swap in your own effects and keep the two names. They go off the moment the
+spell is cast, cooling down, or has nothing to act on, so the ring is also the answer to "why did
+nothing happen".
 
 `Hazard.TrySleep` pushes the hazard's own re-arm timer out to the end of the sleep and never pulls
 it in, so a steam vent that has just burned the wizard keeps its own wait if that is longer.
@@ -886,16 +913,35 @@ reaches the limit already on its way back keeps its speed, or every big swing st
 ### The knot is the whole mechanic
 
 A vine hangs invisible. What the level shows is a **knot** tied to the ceiling - your own art - and
-the object in `glowLook` is switched on whenever the wizard is close enough to reach it. Press the
-button and `CallDown()` unrolls the vine over `unrollTime` and you are already swinging on it.
+the object in `glowLook` is switched on whenever pressing Mage Hand right now would catch it. Press
+the button and `CallDown()` unrolls the vine over `unrollTime` and you are already swinging on it.
 
 That means a vine costs the player nothing to walk past and everything to notice — and it is why
 the glow look matters more than any number here. If a player never learns what a glowing knot
 means, no vine in the game ever gets used.
 
-**The glow waits for the spell.** `Shown Once Learned` holds the spell the player has to buy first;
-the `Magic Hand` prefab has Mage Hand there, so no knot glows until Mage Hand is bought, and the
-glow never teaches a spell the player cannot use yet. Empty it and the glow shows from the start.
+**The glow is the spell's promise.** No knot decides for itself. Every physics step
+`MageHandAbility.ModifyStats` finds the one hand a press would catch (`FindHandToGrab`) and calls
+`GlowThisStep` on it, and a hand nobody asked that step hides its glow. So a knot glows only while
+Mage Hand is on a button, ready, and a rope from that knot to the wizard is possible - and only
+one glows at a time: the one that will be caught.
+
+**One reach, and no rope through a wall.** `grabRange` on the hand is the only reach number: the
+wizard is caught when they are within it of where the rope would hold them. `Vine.CanHold` adds
+two checks, both rays against the Ground layer: the rope from the knot to that spot must be clear,
+and so must the short hop from where the wizard stands to it. The drawn rope stops at the first
+ground under its knot (`MagicHand.FindRoomAlong`). Once swinging, a step that would put ground
+between the wizard and the knot is undone (`Vine.StayAt`), so neither the swing nor a climb drags
+the rope through terrain. `KnotSlack`, half a box, is skipped at the knot's end of every ray,
+because knots are tied into the ceiling.
+
+**Rope to rope.** Letting go keeps the swing's speed. `Movement.CoastOnLaunch` stops the usual air
+braking from eating it: sideways speed above what the stick asks for fades only at
+`vine.flightDrag` (2 boxes a second, every second) until the wizard lands, and steering back
+against the flight still brakes normally. `regrabDelay` (0.15 s) is how soon the next rope can be
+caught, and a catch made from far out is reeled in over `ReelSeconds` without the swing being
+killed, so a chain of ropes keeps its momentum. For floatier flights lower `flightDrag`; for the
+old behaviour raise it to 20.
 
 `staysDown` (on by default) leaves a called vine hanging for the rest of the level: finding it was
 the achievement, not re-finding it. Turn it off and it rolls back up — and it rolls itself up by
@@ -1043,9 +1089,11 @@ flat colour, so each one is visible the moment it lands and is waiting for a spr
 | `Cushion` | A soft landing: drop onto it from any height and take no fall damage, and a tumble ends the moment it lands - the wizard stands up still. It only catches a wizard falling into it: standing on it, a trap's launch still carries them off. A drop or a stopped tumble puffs its **Dust Look**, a `Dust Puff` (a one-shot burst of the `Dust` sprite; restyle it in `Prefabs/Dust Puff`). Pass-through, one box wide and half a box tall on the floor; resize its collider for a bigger one. | Hazard |
 | `Wind` | Pushes you the way its arrows point. Rotate it to aim it; scale it or resize its collider to make it bigger, and the streaks fill the whole area. | Hazard |
 | `Wind Trap` | The same push, on a timer: a wall mouth that opens and blows left. Shut, Warning and Blowing Looks. It shoves, it never hurts. | Hazard |
-| `Magic Hand` | The knot Mage Hand catches. It only glows once Mage Hand is bought. | Default |
+| `Magic Hand` | The knot Mage Hand catches. It glows only while a press of Mage Hand would catch it. | Default |
+| `Knowledge`, `Heart Upgrade`, `Potion` | The pickups. See *Knowledge, hearts and dying > Pickups*. | Default |
+| `Level Camera` | Every level's camera: Pixel Perfect Camera, `FollowCamera` and a switched-off `IntroZoom`. See *The camera*. | Default |
 | `Button Prompt` | A button's picture floating in the level, to teach it. Set to Walk/Run; change its **Action** for any other button. See *Button prompts are pictures*. | Default |
-| `Magic Door` | `MagicDoor`: a solid door, one box wide and two tall, that Telekinesis opens for good. Put your art in its Closed Look and Open Look children. | **Ground** |
+| `Magic Door` | `MagicDoor`: a solid door, one box wide and two tall, that Telekinesis opens for good. Put your art in its Closed Look and Open Look children. Counts as a secret on the Level Select unless **Counts As Secret** is unticked. | **Ground** |
 | `Stone Wall` | A one-box stone block to stand on. It was the old Wall Growth spell's block; now it is a plain level piece. | **Ground** |
 | `Star Slap Hand` | The hand Star Slap shows where it lands. Already wired into the spell; not for placing by hand. | Default |
 | `Furniture/…` | Decoration a Star Slap knocks flying: the wizard walks through it. See *Star Slap > Furniture*. | Default |
@@ -1098,9 +1146,10 @@ down the tower).
 Change the words in `Resources/Language/Game Text.asset`; move anything and the dotted line follows.
 
 `LevelSelectMenu` sits on the canvas with a list of **Worlds**, top of the tower first. A world holds
-its name label and its levels, and a level holds the scene it loads and its button. `1-1` is always
-open, and every other level opens once the one before it is completed, so finishing `1-3` opens
-`2-1`. `LevelExit` completes whichever scene is playing. Completed levels are saved, so they stay
+its levels, and a level holds the scene it loads, its button, its Locked Look and its tally. `1-1`
+is always open, and every other level opens once the one before it is completed, so finishing
+`1-3` opens `2-1`. A level ticked **Is Optional** - the tutorial - is always open and nothing waits
+for it. `LevelExit` completes whichever scene is playing. Completed levels are saved, so they stay
 open across launches until the wizard dies or the save is reset. A level whose scene is missing
 from Build Settings stays locked and says so in the console. Selection starts on the deepest open
 level.
@@ -1115,7 +1164,47 @@ in the corner means - and make the wizard unable to die, so nothing is wiped whi
 **Dying wipes the whole save**: Knowledge, spells and upgrades, bonus hearts, taken pickups and
 finished levels, back to a fresh start.
 
-**The dotted line** joins only the level numbers, 1 to 9, in the order of the Worlds list. The
+**What each level holds.** Every level's button has a `Level Tally` under it
+(`Assets/Prefabs/Level Tally.prefab`), drawn to the right of the tower: one cell per kind of thing,
+each an icon and a count like `2 / 5` - found so far, out of how many the level holds.
+
+| Cell | Counts | Its icon |
+| --- | --- | --- |
+| Rewards | Knowledge and Heart pickups lying in the open | `Upgrade.png`, the Knowledge book |
+| Secrets | Magic Doors with **Counts As Secret** ticked | `Icons/UI/Tally Secret.png` |
+| Timed Rewards | pickups listed on a Timed Reward | `Icons/UI/Tally Timed Reward.png` |
+| Potions | Potion pickups | `Potion.png` |
+
+- **A cell hides itself** in a level that has none of that kind, so nothing ever reads `0 / 0`.
+- **Restyle them all at once** in the `Level Tally` prefab: swap an icon, move a cell, change the
+  text. The three new icons are stand-ins drawn to be replaced. `LevelTally` only writes the
+  numbers and switches cells on and off.
+- **Each tally is a child of its level's button**, so it follows the button when you move it. They
+  line up in a column because each one's X makes up for where its button sits; nudge a tally's X
+  after moving a button sideways.
+- **The first number** is `Progress.FoundIn(scene, kind)`, which `Progress.MarkFound` raises when a
+  pickup is taken or a secret door opens. It is part of the save, so dying puts it back to 0.
+- **The second number** comes from `Resources/Level Totals.asset`, and nobody types it.
+  `LevelTotalsBaker` (in `Scripts/Editor`) recounts a level every time its scene is saved in the
+  editor, counting the same way the game does (`Pickup.Kind`, and doors with Counts As Secret).
+  Add a potion, save the scene, and the Level Select already knows.
+
+**The tutorial.** `Tutorial.unity` is a level like any other, a copy of the empty level, and its
+button is the `T` beside the top of the tower, with the `Tutorial Label` next to it. It is the
+first entry of the Worlds list, with **Is Optional** ticked, so it can always be replayed from
+here.
+
+- **Play on the Main Menu starts in it** until its Level Exit has been reached once.
+  `Game.LoadFirstLevel` picks `Tutorial` while `GameSettings.HasFinishedTutorial` is false, and
+  `1-1` after that. Dying in it changes nothing: the next Play starts in it again.
+- **Finishing it is remembered in the settings file**, not the save, so dying later never sends
+  anyone back through it. Settings ▸ Reset Save does not bring it back either; delete
+  `Saves/settings.json` to see the first-launch flow again.
+- **Teach with `Level Hint` prefabs**, as `1-1` does. The level is empty on purpose: build it like
+  any other.
+- If the `Tutorial` scene is ever taken out of the build list, Play goes straight to `1-1`.
+
+**The dotted line** joins only the level buttons, the tutorial first and then 1 to 9, in the order of the Worlds list. The
 world names are plain labels the line never touches. It is made of copies of `Dot`, a switched-off child of `Tower Map`, placed when the
 screen opens. Restyle `Dot` (sprite, size, colour) and every dot follows. Move a level on the map
 and the line follows it. `Dot Spacing` sets the gap, and no dot lands on top of a
@@ -1143,8 +1232,8 @@ There is no checkpoint and no respawn: every level starts the wizard where the s
 and dying shows a message and starts the whole game again with nothing (see *Knowledge, hearts
 and dying*).
 
-**Everything is written the moment it changes.** Picking up Knowledge or a heart, buying,
-upgrading, moving a spell and finishing a level each save on the spot, so quitting halfway down and
+**Everything is written the moment it changes.** Picking up Knowledge, a heart or a potion, opening
+a secret door, buying, upgrading, moving a spell and finishing a level each save on the spot, so quitting halfway down and
 coming back carries on with everything you had. The save is also **read back** —
 `Progress.Load()` runs on `BeforeSceneLoad`, after `ResetOnPlay` clears the statics.
 `Progress.ResetSave()` wipes it — on a death, and from Settings ▸ Reset Save — and lets saving
@@ -1537,6 +1626,14 @@ HUD
 a Heart Upgrade raises it. Blips for hearts still held show the sprite as drawn, and blips for hearts
 already lost take the HUD's **Lost Tint**. Restyle the `Blip` template and every blip follows.
 
+**Earned hearts are gold.** A second switched-off template, `Bonus Blip`, sits right after `Blip`
+in the row. The hearts the wizard starts with are copies of `Blip`; every heart added by a Heart
+Upgrade (`Health.Bonus`) is a copy of `Bonus Blip`, placed after them, so the player can see at a
+glance that their health is better than it was. Its sprite is `Icons/UI/Health Icon Gold.png`, a
+gold stand-in drawn to be replaced: swap the sprite or change the Image's colour on that template.
+The gold ones are the first to go when the wizard is hurt. Clear **Bonus Blip Template** on the
+HUD and earned hearts look like the rest.
+
 The wizard starts every run with **Starting Health** (4), set on PLAYER. Heart Upgrades add to it,
 up to **Max Bonus Hearts** under Logic > Health. The wizard's own sprite never changes with health:
 the old Health Look system, one look per health level, is gone.
@@ -1554,10 +1651,8 @@ Change the pose by redrawing frame 0 or editing that clip; change how long it la
 `Hat Change` state is left over from the old system and nothing triggers it any more, so it can be
 deleted.
 
-**Walking Look** (on PLAYER's `PlayerAnimator`) is a child shown while walk mode is on and hidden
-while running, so the player always knows which one they are in. It starts as a small Star
-Sparkles above the hat; replace it with your own sign, keeping it on the PLAYER root so it neither
-flips nor tumbles with the wizard.
+**Walking or running** is shown on the HUD, not on the wizard: see *HUD > The pace sign*. The
+stars that used to hang over a walking wizard are gone.
 
 ## Animations
 
@@ -1615,10 +1710,23 @@ HUD              Canvas (Overlay, order 10) + CanvasScaler + PlayerHud
 │   │   └── Charges      one blip per cast left this level, above the box
 │   │       └── Charge Blip  TEMPLATE: the empty blip, with its Full child on top
 │   └── Right End    switched off: the old wooden shelf's other end
-└── Knowledge    top-right, HorizontalLayoutGroup + ContentSizeFitter
-    ├── Icon         the Knowledge pickup's book (Upgrade.png), 128 x 128: 32 pixels at 4x
-    └── Digit        TEMPLATE: children 0 to 9, the Timer Digits sprites at 4x (32 x 44)
+├── Knowledge    top-right, HorizontalLayoutGroup + ContentSizeFitter
+│   ├── Icon         the Knowledge pickup's book (Upgrade.png), 128 x 128: 32 pixels at 4x
+│   └── Digit        TEMPLATE: children 0 to 9, the Timer Digits sprites at 4x (32 x 44)
+└── Pace         bottom-right, 64 x 64: the pace sign
+    ├── Running Look    the boot with speed marks, shown while running
+    ├── Walking Look    the boot standing still, shown while walk mode is on
+    └── Button          ButtonPrompt for Player/Walk, under the boot
 ```
+
+### The pace sign
+
+The boot in the bottom-right corner says whether the wizard is **running or walking**, and the
+button under it is the one that switches between them. `PlayerHud.ShowPace` only switches the two
+looks: `Running Look` while running, which is how every level starts, and `Walking Look` while walk
+mode is on. Both are 16 px stand-ins at 4x (`Icons/UI/Boot Running.png`, `Boot Walking.png`), drawn
+to be replaced - put anything you like in each look. Move or resize the whole sign by its `Pace`
+object, or clear **Pace Sign** on the HUD to show none.
 
 **Charges are blips.** A spell with `Uses Per Level` (Falling Star) shows one `Charge
 Blip` per cast it can make this level; `Full` hides on each blip as the casts are spent. Spells with
@@ -1725,10 +1833,19 @@ cooldown would sit frozen at full with nothing in the console.
 | `Player/Spell3` | R | right shoulder | slot 3 |
 | `Player/Spell4` | F | north | slot 4 |
 | `UI/Pause` | Esc | start | `Core.Controls` |
+| `UI/Restart` | Backspace | select | `Core.Controls` — the quick reset |
 | `UI/Skip` | Space, Enter, click | south, start | `Core.Controls` |
 
 Looking down, climbing the staff and swinging on a vine all read `Move`, so they need no action of
 their own.
+
+**The quick reset.** `UI/Restart` starts the level again on the spot, without opening the pause
+menu. `MenuScreen.Update` hears it and `PauseMenuController.RestartLevel` does it, the same method
+the pause menu's Restart button calls. It does nothing while a screen is open or once the wizard
+is dead - a death always goes through the death message, so the reset can never dodge the wipe.
+Nothing is lost by using it: Knowledge, pickups and opened doors are saved the moment they are
+taken. The debug Spellbook button (`UI/Loadout`) moved from select to a right stick press to
+make room for it.
 
 The four spell actions are bound to the four slots **by index**, once, in `Spellbook.Attach` — the
 action never changes, only what is sitting in front of it. That is why adding a spell needs no
@@ -1785,6 +1902,9 @@ scene root — several platforms carry non-uniform scales that would squash a ch
 `Hazard.passThrough` sets the collider to a trigger on Awake, so an existing one is fixed by
 ticking a box.
 
+**Camera.** Drag in `Assets/Prefabs/Level Camera.prefab` and delete any other camera. See *The
+camera* below.
+
 **HUD.** A `Canvas` (Screen Space Overlay, order 10) with a `CanvasScaler` at
 `referencePixelsPerUnit` **32** and **no `GraphicRaycaster`**, laid out as the diagram above. The
 template starts inactive; `PlayerHud` copies it.
@@ -1815,7 +1935,7 @@ that level.
 - **Thicker further down.** About 6 big clouds sit in the first 18 boxes, and 35 between -50 and
   -66. Below that there are only small ones.
 - **`CloudDrift`** slides every child sideways at **Speed** boxes a second, and wraps it round
-  inside **Loop Width**, centred on the layer. Far clouds are slower (0.12) than near ones (0.25),
+  inside **Loop Width**, centred on the layer. Far clouds are slower (0.4) than near ones (0.8),
   which makes the sky look deep. The clouds only move in Play mode, so the editor shows them
   where you put them.
   - Keep Loop Width wider than anything the camera sees, or clouds pop across. 150 covers `1-1`,
@@ -1860,6 +1980,39 @@ whole palette.
   and slice it with **Grid By Cell Size** 32×32.
 - `World1Extra2.png` (96×64) is laid out that way. Its tall roof is four 32×32 pieces that you
   paint like any other tiles, so the Roof Brush doesn't use it.
+
+## The camera
+
+**Every level's camera is one prefab, `Assets/Prefabs/Level Camera.prefab`.** Change it there and
+all the levels follow; a level only overrides where the camera starts.
+
+```
+Level Camera     tagged MainCamera
+├── Camera                  orthographic
+├── Pixel Perfect Camera    Assets PPU 32, Reference Resolution 640 x 360
+├── FollowCamera            follows the wizard, peeks over edges, looks ahead on a fall
+└── IntroZoom               switched off; tick it in a level that should open zoomed in
+```
+
+**The Pixel Perfect Camera sets the zoom, not the Camera's Size.** It draws every art pixel as a
+whole number of screen pixels - 2 on a 720p screen, 3 on 1080p, 4 on 1440p, 6 on 4K - so nothing
+shimmers or wobbles as the camera moves. The Size field on the Camera is overwritten by it every
+frame; typing in it does nothing.
+
+- **How much of the level shows** is the Reference Resolution. 640 x 360 is 20 x 11.25 boxes.
+  Raise it to see more: `2-2` overrides it to 848 x 480, 26.5 x 15 boxes at the reference size.
+  Each art pixel is then 2 screen pixels on a 1080p screen, so 1080p shows a little more than the
+  reference: 30 x 16.9 boxes. Check a new size at 1080p before building a level around it.
+- **Look at the Game view at a real size.** Pick Full HD (1920x1080) in the Game view's size list,
+  not Free Aspect: at an odd window size the whole-pixel zoom shows more or less of the level than
+  the player will see. The component's **Run In Edit Mode** button previews it without pressing
+  Play.
+- **Crop Frame is None and Grid Snapping is None** on purpose. Cropping would put black bars round
+  the picture on a screen that is not an exact multiple, and snapping sprites to the grid makes
+  slow movement stutter. The camera itself still moves in whole screen pixels.
+- **`IntroZoom`** opens a level close up and pulls back. It switches the Pixel Perfect Camera off
+  while it moves the Size itself, from **Start Size** to whatever the Pixel Perfect Camera asks
+  for, then hands the camera back. Only `2-2` has it switched on.
 
 ## Importing sprites
 

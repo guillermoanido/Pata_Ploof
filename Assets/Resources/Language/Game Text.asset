@@ -307,6 +307,9 @@ MonoBehaviour:
   - key: controls.pause
     english: Pause
     spanish: Pausa
+  - key: controls.restart
+    english: Restart level
+    spanish: Reiniciar nivel
   - key: controls.skip
     english: Skip cutscene
     spanish: Saltar escena
@@ -358,6 +361,12 @@ MonoBehaviour:
   - key: levels.level9
     english: 9
     spanish: 9
+  - key: levels.tutorial
+    english: Tutorial
+    spanish: Tutorial
+  - key: levels.levelTutorial
+    english: T
+    spanish: T
   - key: end.title
     english: You managed to descend the tower!
     spanish: "\xA1Lograste descender la torre!"

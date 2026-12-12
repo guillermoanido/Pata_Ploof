@@ -45,6 +45,8 @@ MonoBehaviour:
     icon: {fileID: 21300000, guid: 049b2ef555154ffa88858d016c15cb71, type: 3}
   - control: '<Keyboard>/leftShift'
     icon: {fileID: 21300000, guid: 34308d271cec407d80b88ef9b1a3e59c, type: 3}
+  - control: '<Keyboard>/backspace'
+    icon: {fileID: 21300000, guid: 7c1e5a90b4d24f6e9a3b8c2d1e0f4a76, type: 3}
   - control: '<Keyboard>/upArrow'
     icon: {fileID: 21300000, guid: 1fdd24fab7814ab2900df3584618a8fb, type: 3}
   - control: '<Keyboard>/downArrow'

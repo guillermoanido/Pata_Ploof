@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c1e5a90b4d24f6e9a3b8c2d1e0f4a61, type: 3}
+  m_Name: Level Totals
+  m_EditorClassIdentifier: Assembly-CSharp::FallingWizard.Core.LevelTotals
+  levels:
+  - sceneName: 1-1
+    rewards: 8
+    secrets: 2
+    timedRewards: 2
+    potions: 0
+  - sceneName: 1-2
+    rewards: 6
+    secrets: 2
+    timedRewards: 1
+    potions: 0
+  - sceneName: 1-3
+    rewards: 4
+    secrets: 0
+    timedRewards: 2
+    potions: 0
+  - sceneName: 2-1
+    rewards: 14
+    secrets: 2
+    timedRewards: 2
+    potions: 0
+  - sceneName: 2-2
+    rewards: 0
+    secrets: 0
+    timedRewards: 1
+    potions: 0
+  - sceneName: 2-3
+    rewards: 11
+    secrets: 1
+    timedRewards: 2
+    potions: 0
+  - sceneName: 3-1
+    rewards: 0
+    secrets: 0
+    timedRewards: 2
+    potions: 0
+  - sceneName: 3-2
+    rewards: 0
+    secrets: 0
+    timedRewards: 2
+    potions: 0
+  - sceneName: 3-3
+    rewards: 0
+    secrets: 0
+    timedRewards: 2
+    potions: 0
+  - sceneName: Tutorial
+    rewards: 0
+    secrets: 0
+    timedRewards: 0
+    potions: 0
