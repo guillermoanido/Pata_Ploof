@@ -217,7 +217,7 @@ The Staff is yours from the start and welded to E; everything else fights over t
 
 | Spell | What it is | Rank 2 / 3 |
 | --- | --- | --- |
-| **Staff** | Hold to float it around by magic: it plants itself at a ledge to climb up or down, and grabs books. Tap to climb down where you stand. | longer staff / longest staff |
+| **Staff** | Hold to float it around by magic: it plants itself at a ledge to climb up or down, and grabs books. | longer staff / longest staff |
 | **Mage Hand** | A spectral hand you swing from. | wider swing / climb it |
 | **Star Slap** | A magical star hand slaps a wall to shove you away from it, or knocks furniture flying. As often as you like. | slaps slow your tumble / a longer arm, slowing it more |
 | **Glide** | A canopy for steering your fall. A wind catching it starts the fall over from there. | falls slower / a slow, steady sink |
@@ -1129,21 +1129,16 @@ Wooden Platform     Box Collider 2D (the planks, solid, on Ground) and StaffPlat
 └── Planks          your Wood Platform sprite, native size
 ```
 
-A tap of the staff button locks the staff looking down, as it does before a ledge. While it is
-locked and the wizard stands on a wooden platform, the staff is planted straight down through the
-planks **right where the wizard stands**, and they climb down it as they would off a ledge: push
-down to slide, hold down at the bottom to let go, push up at the top to step back onto the planks.
-Lock it first and walk onto a platform, or lock it while stood on one: it goes the moment both are
-true, and going down unlocks the staff again. There is no spot to find - anywhere on the planks
-works, on one piece or a long row.
+Hold the staff button on the platform and push down: the staff floats down onto the planks and is
+planted straight through them, and the wizard climbs down it as they would off a ledge: push down to
+slide, hold down at the bottom to let go, push up at the top to step back onto the planks. There is
+no spot to find - anywhere on the planks works, on one piece or a long row. If the wizard is too far
+from where it was planted, it waits there for them to walk over and push down.
 
-**How it is wired.** Each physics step `PlayerLogic.GoDownWhileLookingDown` checks the lock and
-tries `TryGoDownThroughPlatform` first, then `TryTakeLedge` (the ordinary ledge climb-down).
-`Movement.TryFindPlatformUnderFeet` looks at what is under the wizard's feet with the same probe the
-ground check uses and takes every `StaffPlatform` there. `Movement.FitOverThePlanks` keeps the
-wizard where they stand, only nudging them in until their whole body is over those planks - so a
-wizard hanging half off the end, or stood against a wall at the end of the planks, goes down beside
-the wall instead of inside it. `Movement.FindFloorBelowPlanks` then sweeps a box the size of the
+**How it is wired.** While the staff floats and down is pushed, `Movement.TryFindPlanksAt` takes every
+`StaffPlatform` under the staff's end. `Movement.FitOverThePlanks` keeps the spot over the planks,
+nudging it in until the wizard's whole body fits - so at the end of the planks, or against a wall,
+they go down beside the wall instead of inside it. `Movement.FindFloorBelowPlanks` then sweeps a box the size of the
 wizard straight down from where they stand, **skipping the planks they are stood on**, to find the
 first real floor underneath. `Staff.Pole.TryPlantThroughFloor` plants the pole with its top flush
 with the planks and lets the wizard slide as far as the staff reaches or that floor, whichever comes
@@ -1152,8 +1147,7 @@ the top puts them back on solid wood.
 
 **It never leaves the wizard stuck.** The pole is only planted if the wizard can slide far enough to
 be completely under the planks. If there is not that much room (less than about a box of open space
-under the platform), the staff stops looking down and the Console says how much room there was. The
-old version measured from the bottom of the plank collider's bounds; with the rounded corners that
+under the platform), the staff is never planted there and keeps floating. The old version measured from the bottom of the plank collider's bounds; with the rounded corners that
 could start the measurement inside the wood, which planted the staff with almost no reach and left
 the wizard hanging on top of the planks until they climbed back up.
 
@@ -1469,19 +1463,17 @@ wizard walks up half-tile lips on their own and needs the staff for every full t
 the staff refuses anything `stepHeight` or lower (`ClimbRefusal.LowEnoughToStepUp`), so a hook
 brushing a slope or a half step never turns a walk into a climb.
 
-It is a **held** button and a **tapped** one. A hold first raises the staff and looks at what is in
-front of the wizard: if there is a ledge there they go up at once, with no stick input. If there is
-nothing, the staff lifts off and floats (see *Floating the staff*). A tap shorter than
-`StaffAbility.tapSeconds` is the other request, reaching the pole down over a ledge where the wizard
-stands.
+It is a **held** button, and that is the only way to use it: hold, and the staff leaves the hand and
+floats (see *Floating the staff*). Beside a wall it finds the ledge, plants itself and takes the wizard
+on without any steering. Let go early and it comes back.
 
 However it was planted, it ends with the wizard hanging on the same pole, driven by the same stick.
 
-*Down*, on a tap at a ledge: the pole is driven in just past the lip with its top flush to the
+*Down*, planted from the top of a ledge: the pole is driven in just past the lip with its top flush to the
 ledge, so the far end is where your feet will end up and you can read the drop off it. Slide down,
 and keep pushing down at the bottom to let go.
 
-*Up*, on a hold against a wall: `Movement.TryFindClimbAt` measures the wall, `Staff.Pole.TryPlantAsClimb`
+*Up*, planted against a wall: `Movement.TryFitClimb` measures it, `Staff.Pole.TryPlantAsClimb`
 stands the pole against it (swinging it there from the wizard's hand over `Pole.plantSeconds`,
 0.12 s, so it does not jump into place; the climb down swings the same way), and from there it is
 the identical ride — push up to climb, push up at
@@ -1492,10 +1484,6 @@ are, not a button you are holding.
 `Climb Down` and then `Climb`; all three (`Animations/Climb*.anim`) hold one frame,
 `Prot_Running_100_1`. Swap the sprite in those clips to change the pose. Facing does not change
 while the wizard hangs, so the art's left/right flip keeps them looking at the pole.
-
-**`CanClimbHere` and `TryClimbStaff` do *not* test `IsAtEdge`**; they look for a wall wherever the
-wizard is standing. At a real ledge there is nothing in front of the toes, so the climb answers
-`NoWall` and the staff lifts off instead.
 
 ### Floating the staff
 
@@ -1518,13 +1506,20 @@ Hold the button, standing on the ground, and the staff leaves the hand. The wiza
 - **Then it waits.** A wizard within `mountReach` gets on at once. The down that steered the staff
   slides them to its end but does not let go there: that takes a new push.
   Otherwise the staff stands there on its own, and they walk over and push up to climb, or stand on top and push down to go down. One
-  planted staff works both ways. A tap calls it back, and so does walking `waitDistance` away, the
+  planted staff works both ways. A press calls it back, and so does walking `waitDistance` away, the
   ledge vanishing, dying, or upgrading the staff.
-- **The press that planted it is spent.** Keep holding and the staff stays in the hand, raised, so
-  holding the button through several walls in a row climbs each of them as it always did.
-- **It only floats while the wizard stands.** In the air a hold keeps the staff raised in the hand and
-  Move steers the wizard, which is what catches a ledge in a fall. Tripping, a fling, a vine, a stun,
-  pausing or being blown off the ground brings a floating staff back; a waiting one stays put.
+- **Falling onto it works too.** A wizard who falls past a waiting staff within `mountReach` grabs hold
+  by themselves, with nothing pressed (`PlayerLogic.TryGrabInTheAir`), from any height as long as
+  some of the staff is beside them. They hang beside the wall and can go both ways: up over the lip, or
+  down to the end of the staff. Grabbing clears the fall so far. Pushing up grabs it on the way up as
+  well. `Movement.IsInAFall` ignores drops of `stepHeight` or less, so walking past a planted staff
+  over small steps never grabs it. A tumbling wizard cannot grab it.
+- **The press that planted it is spent.** One press plants one staff; press again for the next.
+- **It only floats while the wizard stands.** Holding the button in the air keeps the staff raised in
+  the hand, and it plants itself on the first ledge they fall past that they are facing
+  (`PlayerLogic.TryCatchLedge`, switched by **Catch Ledges In The Air** on PLAYER). Tripping, a fling,
+  a vine, a stun, pausing or being blown off the ground brings a floating staff back; a waiting one
+  stays put.
 - **It grabs books.** A Knowledge pickup it touches, floating or raised, flies to the wizard
   (`PulledPickup`, see *Telekinesis*).
 
@@ -1534,31 +1529,26 @@ Hold the button, standing on the ground, and the staff leaves the hand. The wiza
 Each staff has two child looks: `Floating Sparkles`, on only while it floats, and `Planted Puff`,
 played when it has swung into place.
 
-### Finding the wall: the Climb Check hook
+### Finding a ledge
 
-`Movement.TryFindClimbAt` takes the Climb Check's world box and asks three things, in order.
+Floating or raised in the hand, the staff looks the same way, to half of `catchDistance` and then to
+all of it on each side (in the hand, only the side the wizard faces):
 
-1. **Is the hook touching ground?** One `OverlapBox` the size of the hook. Nothing there is
-   `NoWall`, the red box the gizmo draws.
-2. **Is there a top inside it?** One ray down from just above the hook, through it. A ray that
-   starts inside rock is `TooTall` (the wall goes on above the hook); a ray that finds nothing is
-   `NothingOnTop`. The surface it lands on is the lip.
-3. **Is that top worth the staff, and can the wizard stand on it?** A lip `stepHeight` or lower is
-   walked instead; then the wizard must fit standing past the lip, and the space above their head
-   must be clear.
+1. **Is there a top there?** `Movement.TryFindTopOfWall` looks down through the height of the Climb
+   Check box. Where it starts inside rock it starts again a little lower, so a ledge under an overhang
+   is still found.
+2. **Where is its face?** A ray sideways from the staff, just under that top, finds the lip.
+3. **Is it worth it?** Floating: `Movement.IsWorthPlantingAt`, the rise and the room on top. In the
+   air: `Movement.CanCatchLip`, which also wants the wall within `mountReach` of the wizard.
 
-**The hook is checked wherever it is at that moment**, and a hold asks every physics step. Raising
-the staff sweeps the hook up by `raiseHeight` (0.6), so holding the button next to a ledge works
-from wherever the hook starts; but walking into a ledge with the staff already up only sees the
-raised box. That is why each Climb Check is tall: raised, every level's box runs from 0.7 above the
-feet (just over `stepHeight`) to that level's top, 1.64, 2.14 or 2.64. At rest the same boxes start
-0.1 above the feet, clear of flat floor. The boxes used to be only the crook of the staff, which
-raised sat at 1.06 to 1.64 for Level 1 and missed every one-tile ledge, and Level 3's never came
-below 1.07 even lowered. If you move or resize a Climb Check, keep its raised bottom between
+**The Climb Check box does two jobs.** Its height is how far up and down the staff looks, and its top,
+with the staff raised by `raiseHeight` (0.6), is the highest ledge that staff can climb
+(`Pole.HighestClimb`). Raised, every level's box runs from 0.7 above the feet (just over `stepHeight`)
+to that level's top, 1.64, 2.14 or 2.64. If you move or resize one, keep its raised bottom between
 `stepHeight` and 1 box above the feet, and its top where that level's climb should end.
 
 Tiles use `ColliderType.Sprite`, so their outlines follow the sprite's alpha. A tile whose art
-starts a few pixels in leaves a gap the hook can miss; switching the load-bearing ones to
+starts a few pixels in leaves a gap the staff can miss; switching the load-bearing ones to
 `ColliderType.Grid` is the fix.
 
 ### When it still says no
@@ -1933,13 +1923,12 @@ Walk over hazards without tripping.
   everything else. The cream text is the menus' cream.
 - **Fade:** the `Canvas Group`'s **Alpha** (0.9) fades the whole hint.
 
-`1-1` has three, all with the `Tip` line deleted so each is just a button and a word or two:
+`1-1` has two, both with the `Tip` line deleted so each is just a button and a word or two:
 
 - **Walk Hint**, above the first rake, where the wizard lands (1.45, -9.5): Shift, `hint.toggle`
   "(toggle)".
-- **Staff Toggle Hint** (−1.5, −0.5) and **Staff Climb Hint** (−1.5, −1.5), in the starting room
-  left of the shaft: the Staff button (`Player/Spell1`) with `hint.toggle` "(toggle)" and
-  `hint.staff.hold` "Hold to float and climb".
+- **Staff Climb Hint** (−1.5, −1.5), in the starting room left of the shaft: the Staff button
+  (`Player/Spell1`) with `hint.staff.hold` "Hold to float and climb".
 
 `Button Prompt.prefab` is the bare picture: it stretches its icon to fill a fixed box, so it isn't
 pixel-matched. Use Level Hint in levels.
@@ -1970,7 +1959,7 @@ cooldown would sit frozen at full with nothing in the console.
 | `UI/Pause` | Esc | start | `Core.Controls` |
 | `UI/Skip` | Space, Enter, click | south, start | `Core.Controls` |
 
-Looking down, climbing the staff and swinging on a vine all read `Move`, so they need no action of
+Steering and climbing the staff and swinging on a vine all read `Move`, so they need no action of
 their own.
 
 The four spell actions are bound to the four slots **by index**, once, in `Spellbook.Attach` — the

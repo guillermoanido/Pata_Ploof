@@ -17,8 +17,6 @@ namespace FallingWizard.Player
         Neutral,
 
         Raised,
-
-        LookingDown,
     }
 
     public enum StaffPlace
@@ -203,9 +201,6 @@ namespace FallingWizard.Player
             [Tooltip("Seconds after the staff is released before it can be planted again.")]
             [Min(0f)] public float cooldown = 0.5f;
 
-            [Tooltip("How far the staff dips while looking down, in boxes. A tell for the player, nothing more.")]
-            [Min(0f)] public float dipHeight = 0.25f;
-
             [Tooltip("How far the staff is lifted overhead, in boxes. Part of the reach, not added to it.")]
             [Min(0f)] public float raiseHeight = 0.6f;
 
@@ -277,6 +272,7 @@ namespace FallingWizard.Player
             [NonSerialized] Vector2 climbLanding;
 
             [NonSerialized] float climbHangX;
+            [NonSerialized] float climbSideX;
 
             [NonSerialized] int facing = FacingRight;
 
@@ -314,6 +310,9 @@ namespace FallingWizard.Player
 
             public PlantingSpot Spot => spot;
 
+            public Vector2 LookingFrom =>
+                flight != null ? flight.Position : (Vector2)poleTransform.position;
+
             public Vector2 FloatingAt => flight != null ? flight.Position : Vector2.zero;
 
             public int FloatingFacing => flight != null ? flight.Facing : facing;
@@ -341,7 +340,6 @@ namespace FallingWizard.Player
 
             public bool HasHook => hook != null;
 
-            public Bounds HookBounds => hook != null ? hook.bounds : default;
 
             public float FurthestMount => lipClearance + (rules != null ? rules.mountReach : 0f);
 
@@ -350,11 +348,6 @@ namespace FallingWizard.Player
             bool IsMounting => mountTimer >= 0f;
 
             bool IsSwingingIn => swingStartedAt >= 0f && swingSeconds > 0f;
-
-            float ClimbUpHeight =>
-                hook != null && wielderHitbox != null
-                    ? hook.bounds.max.y - wielderHitbox.bounds.min.y
-                    : 0f;
 
             float WielderFeetOffset =>
                 wielder != null && wielderHitbox != null
@@ -432,6 +425,8 @@ namespace FallingWizard.Player
                 cooldown = Mathf.Max(0f, cooldown);
             }
 
+            public void UseRules(StaffFloating floating) => rules = floating;
+
             public bool TryLiftOff(StaffFloating floating)
             {
                 if (!HasPole || !HasWielder || !HasHook || IsPlanted || !IsReady)
@@ -459,9 +454,9 @@ namespace FallingWizard.Player
                 TurnTo(flight.Facing);
             }
 
-            public Bounds ReachForALip(int side, float howFar)
+            public Bounds LookForALip(int side, float howFar)
             {
-                Vector2 middle = flight.Position +
+                Vector2 middle = LookingFrom +
                                  new Vector2(side * howFar * rules.catchDistance, hookHeight);
 
                 return new Bounds(middle, new Vector3(0f, hookLength, 0f));
@@ -494,7 +489,7 @@ namespace FallingWizard.Player
             {
                 FollowCarrier();
 
-                if (Vector2.Distance(wielder.position, plantedPosition) > rules.waitDistance)
+                if (MeasureDistanceToWielder() > rules.waitDistance)
                     return false;
 
                 return carrier != null ||
@@ -567,16 +562,45 @@ namespace FallingWizard.Player
                     Quaternion.identity);
 
                 depth = anchor.y - wielder.position.y;
-                float climbHeight = ClimbUpHeight;
 
-                if (depth <= Epsilon || (depth > climbHeight && !IsWaiting))
+                if (depth <= Epsilon)
                 {
                     GiveUpPlanting();
                     return false;
                 }
 
                 RideOn(new Vector2(lip.x + facing * CarrierProbe, lip.y - CarrierProbe));
-                SetUpTheClimb(landing);
+                SetUpTheClimb(landing, depth, wielder.position.x);
+                HangWielderOnTheLadder();
+                return true;
+            }
+
+            public bool TryGrabInTheAir(PlantingSpot at, Vector2 landing, float hangX,
+                float floorBelowY)
+            {
+                if (!HasPole || !HasWielder)
+                    return false;
+
+                float longest = MeasureReach() + HangBelowTip;
+                float below = at.Lip.y + WielderFeetOffset - wielder.position.y;
+
+                if (below <= Epsilon || below > longest)
+                    return false;
+
+                if (!at.IsThroughPlanks)
+                    TurnTo(at.WallSide);
+
+                anchor = new Vector2(hangX, at.Lip.y + WielderFeetOffset);
+                depth = below;
+
+                PlantPoleAt(FindPoleX(at), at.Lip.y - MeasureTopAboveOrigin(), Quaternion.identity);
+                RideOn(FindGroundAt(at));
+
+                float deepest = at.IsThroughPlanks
+                    ? MeasureHangReach(at.Lip.y, floorBelowY)
+                    : FindReachThatFits(longest, at.Lip.y);
+
+                SetUpTheClimb(landing, Mathf.Max(depth, deepest), hangX);
                 HangWielderOnTheLadder();
                 return true;
             }
@@ -610,6 +634,7 @@ namespace FallingWizard.Player
                 float pull = Mathf.Abs(lean) > leanThreshold ? lean : 0f;
 
                 depth = Mathf.Clamp(depth - pull * slideSpeed * fixedDeltaTime, 0f, reach);
+                climbHangX = Mathf.MoveTowards(climbHangX, climbSideX, slideSpeed * fixedDeltaTime);
                 wielder.MovePosition(FindHangPositionAt(depth));
 
                 if (IsAtTop && lean > leanThreshold)
@@ -699,6 +724,12 @@ namespace FallingWizard.Player
             static Vector2 FindGroundAt(PlantingSpot at) =>
                 at.Lip + new Vector2(at.WallSide * CarrierProbe, -CarrierProbe);
 
+            float MeasureDistanceToWielder()
+            {
+                float height = Mathf.Clamp(wielder.position.y, spot.Lip.y - MeasureReach(), spot.Lip.y);
+                return Vector2.Distance(wielder.position, new Vector2(plantedPosition.x, height));
+            }
+
             void LeaveThePlace(StaffPlace next)
             {
                 place = next;
@@ -784,16 +815,7 @@ namespace FallingWizard.Player
                 CarryPole();
             }
 
-            float FindAimHeight()
-            {
-                if (aim == StaffAim.Raised)
-                    return FindRaiseThatFits();
-
-                if (aim == StaffAim.LookingDown)
-                    return -dipHeight;
-
-                return 0f;
-            }
+            float FindAimHeight() => aim == StaffAim.Raised ? FindRaiseThatFits() : 0f;
 
             float FindRaiseThatFits()
             {
@@ -1122,14 +1144,15 @@ namespace FallingWizard.Player
                 PlantPoleAt(wanted.x - carried.x, wanted.y - carried.y, flatRotation);
             }
 
-            void SetUpTheClimb(Vector2 landing)
+            void SetUpTheClimb(Vector2 landing, float deepest, float hangX)
             {
-                reach = depth;
+                reach = deepest;
 
                 isClimbingUp = true;
                 mountTimer = NotMounting;
                 climbLanding = landing;
                 climbHangX = wielder.position.x;
+                climbSideX = hangX;
 
                 dropTimer = -dropHoldTime;
             }
@@ -1148,6 +1171,7 @@ namespace FallingWizard.Player
                 spot.Lip += shift;
                 climbLanding += shift;
                 climbHangX += shift.x;
+                climbSideX += shift.x;
                 mountFrom += shift;
             }
 

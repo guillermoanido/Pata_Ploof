@@ -38,12 +38,12 @@ namespace FallingWizard.Player
         [Header("Planted and Waiting")]
         [Tooltip("Widest gap between the wizard and the planted staff at which they can get on it, " +
                  "in boxes. If they are already this close when it plants itself, they get on at " +
-                 "once.")]
+                 "once, and a wizard falling past it this close grabs hold of it.")]
         [Min(0f)] public float mountReach = 0.5f;
 
         [Tooltip("A planted staff comes back on its own once the wizard is further than this from " +
                  "it, in boxes. Keep it above Leash.")]
-        [Min(1f)] public float waitDistance = 7f;
+        [Min(1f)] public float waitDistance = 4f;
 
         [Tooltip("Seconds the staff takes to fly back to the wizard's hand.")]
         [Min(0f)] public float returnSeconds = 0.2f;

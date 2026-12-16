@@ -91,14 +91,8 @@ namespace FallingWizard.Player
         public bool IsInWind { get; private set; }
         public bool IsDiving => State == PlayerState.Ragdoll && ragdoll.IsDiving;
         public bool IsHeldStill { get; private set; }
-        public bool IsStaffLookingDown { get; private set; }
         public bool IsStaffFloating => HasPole && pole.IsFloating;
         public bool IsStaffWaiting => HasPole && pole.IsWaiting;
-        public bool IsOnStaffPlatform => movement.TryFindPlatformUnderFeet(out _, out _);
-
-        public bool CanClimbHere =>
-            IsStaffFree && pole.HasHook &&
-            movement.TryFindClimbAt(pole.HookBounds, out _, out _);
 
         public bool CanFloatStaff =>
             health.IsAlive && State == PlayerState.Normal && !IsStunned && movement.HasFooting;
@@ -161,7 +155,6 @@ namespace FallingWizard.Player
             spellbook.Rebuild();
             TendStaff();
             ApplyExternalForce(fixedDeltaTime);
-            GoDownWhileLookingDown();
 
             UpdateCurrentState(fixedDeltaTime);
             HoldStillWhileAsked();
@@ -348,32 +341,21 @@ namespace FallingWizard.Player
 
         public void LowerStaff() => pole?.Aim(StaffAim.Neutral);
 
-        public void AimStaffDown(bool down)
+        public bool CanCatchLedge(StaffFloating floating, out PlantingSpot spot)
         {
-            IsStaffLookingDown = down;
-            pole?.Aim(down ? StaffAim.LookingDown : StaffAim.Neutral);
+            spot = default;
+
+            if (!IsStaffFree || movement.IsGrounded || !pole.HasHook)
+                return false;
+
+            pole.UseRules(floating);
+            movement.ForgetWhyNoClimb();
+
+            return movement.catchLedgesInTheAir && TryFindLipBeside(movement.Facing, true, out spot);
         }
 
-        public bool TryClimbStaff()
-        {
-            if (State != PlayerState.Normal || !HasPole || pole.IsPlanted || !pole.IsReady ||
-                !pole.HasHook)
-                return false;
-
-            if (!movement.TryFindClimbAt(pole.HookBounds, out Vector2 lip, out Vector2 landing))
-                return false;
-
-            bool caughtInTheAir = !movement.IsGrounded;
-
-            if (!pole.TryPlantAsClimb(movement.Facing, lip, landing))
-                return false;
-
-            if (caughtInTheAir)
-                movement.BeginFallFrom(movement.Position.y);
-
-            State = PlayerState.OnStaff;
-            return true;
-        }
+        public bool TryCatchLedge(StaffFloating floating) =>
+            CanCatchLedge(floating, out PlantingSpot spot) && TryGrabInTheAir(spot);
 
         public bool TryLiftStaffOff(StaffFloating floating) =>
             CanFloatStaff && movement.IsGrounded && IsStaffFree && pole.IsRaised &&
@@ -509,10 +491,42 @@ namespace FallingWizard.Player
 
         void GetOnWhenAsked()
         {
-            if (input.Lean > pole.leanThreshold)
+            bool isPushingUp = input.Lean > pole.leanThreshold;
+
+            if (!movement.IsGrounded)
+            {
+                if (isPushingUp || movement.IsInAFall())
+                    TryGrabTheWaitingStaff();
+            }
+            else if (isPushingUp)
+            {
                 TryGetOnToClimb();
+            }
             else if (input.Lean < -pole.leanThreshold)
+            {
                 TryGetOnToGoDown();
+            }
+        }
+
+        bool TryGrabTheWaitingStaff() => CanGetOnStaff() && TryGrabInTheAir(pole.Spot);
+
+        bool TryGrabInTheAir(PlantingSpot spot)
+        {
+            if (!movement.TryFitGrab(spot, out Vector2 landing, out float hangX))
+                return false;
+
+            float floorBelowY = spot.IsThroughPlanks
+                ? movement.FindFloorUnderPlanks(spot.Lip.x, spot.Lip.y)
+                : spot.Lip.y;
+
+            if (!pole.TryGrabInTheAir(spot, landing, hangX, floorBelowY))
+                return false;
+
+            pole.IgnoreDownUntilLetGo();
+            movement.BeginFallFrom(movement.Position.y);
+            movement.LookTowards(spot.WallSide);
+            State = PlayerState.OnStaff;
+            return true;
         }
 
         bool TryFindPlantingSpot(out PlantingSpot spot)
@@ -522,7 +536,8 @@ namespace FallingWizard.Player
 
             int ahead = pole.FloatingFacing;
 
-            return TryFindLipBeside(ahead, out spot) || TryFindLipBeside(-ahead, out spot);
+            return TryFindLipBeside(ahead, false, out spot) ||
+                   TryFindLipBeside(-ahead, false, out spot);
         }
 
         bool TryFindPlanksUnderStaff(out PlantingSpot spot) =>
@@ -530,12 +545,17 @@ namespace FallingWizard.Player
             pole.CanHangThroughPlanks(spot.Lip.y, plankBottomY,
                 movement.FindFloorUnderPlanks(spot.Lip.x, spot.Lip.y));
 
-        bool TryFindLipBeside(int side, out PlantingSpot spot) =>
-            TryFindLipBeside(side, Movement.Half, out spot) || TryFindLipBeside(side, 1f, out spot);
+        bool TryFindLipBeside(int side, bool isInTheAir, out PlantingSpot spot) =>
+            TryFindLipBeside(side, Movement.Half, isInTheAir, out spot) ||
+            TryFindLipBeside(side, 1f, isInTheAir, out spot);
 
-        bool TryFindLipBeside(int side, float howFar, out PlantingSpot spot) =>
-            movement.TryFindLipAt(pole.ReachForALip(side, howFar), pole.FloatingAt.x, side,
-                pole.HighestClimb, pole.FurthestMount, out spot);
+        bool TryFindLipBeside(int side, float howFar, bool isInTheAir, out PlantingSpot spot) =>
+            movement.TryFindLip(pole.LookForALip(side, howFar), pole.LookingFrom.x, side, out spot) &&
+            CanUseLip(spot, isInTheAir);
+
+        bool CanUseLip(PlantingSpot spot, bool isInTheAir) => isInTheAir
+            ? movement.CanCatchLip(spot, pole.HighestClimb, pole.FurthestMount)
+            : movement.IsWorthPlantingAt(spot, pole.HighestClimb, pole.FurthestMount);
 
         bool CanGetOnStaff() =>
             State == PlayerState.Normal && !IsStunned && pole.IsWaiting && pole.IsWielderBeside();
@@ -544,17 +564,12 @@ namespace FallingWizard.Player
         {
             PlantingSpot spot = pole.Spot;
 
-            if (!CanGetOnStaff() || spot.IsThroughPlanks ||
+            if (!CanGetOnStaff() || !movement.IsGrounded || spot.IsThroughPlanks ||
                 !movement.TryFitClimb(spot, pole.HighestClimb, out Vector2 landing))
                 return false;
 
-            bool caughtInTheAir = !movement.IsGrounded;
-
             if (!pole.TryPlantAsClimb(spot.WallSide, spot.Lip, landing))
                 return false;
-
-            if (caughtInTheAir)
-                movement.BeginFallFrom(movement.Position.y);
 
             movement.LookTowards(spot.WallSide);
             State = PlayerState.OnStaff;
@@ -584,7 +599,7 @@ namespace FallingWizard.Player
 
         bool TryGoDownPlanksAt(PlantingSpot spot)
         {
-            if (!movement.TryFindPlatformUnderFeet(out _, out float plankBottomY))
+            if (!movement.TryFindPlatformUnderFeet(out float plankBottomY))
                 return false;
 
             float floorBelowY = movement.FindFloorBelowPlanks(spot.Lip.x);
@@ -633,48 +648,6 @@ namespace FallingWizard.Player
             pendingGrip = 1f;
             pendingPlatformVelocity = Vector2.zero;
         }
-
-        void GoDownWhileLookingDown()
-        {
-            if (!IsStaffLookingDown || !IsStaffFree)
-                return;
-
-            bool hasGoneDown = TryGoDownThroughPlatform() || TryTakeLedge();
-
-            if (hasGoneDown)
-                AimStaffDown(false);
-        }
-
-        bool TryGoDownThroughPlatform()
-        {
-            if (!movement.TryFindPlatformUnderFeet(out float descentX, out float plankBottomY))
-                return false;
-
-            float floorBelowY = movement.FindFloorBelowPlanks(descentX);
-
-            if (!pole.TryPlantThroughFloor(movement.Facing, descentX, plankBottomY, floorBelowY))
-            {
-                GiveUpOnThePlanks(plankBottomY - floorBelowY);
-                return false;
-            }
-
-            State = PlayerState.OnStaff;
-            return true;
-        }
-
-        void GiveUpOnThePlanks(float roomUnderPlanks)
-        {
-            AimStaffDown(false);
-
-#if UNITY_EDITOR
-            Debug.LogWarning("The staff could not take the wizard down through this wooden " +
-                             $"platform: there are only {roomUnderPlanks:0.00} boxes of open " +
-                             "space under the planks, and the wizard has to fit underneath " +
-                             "them. Leave at least one box of open space under a wooden platform.");
-#endif
-        }
-
-        bool TryTakeLedge() => movement.IsAtEdge && TryPlantStaff(StaffMode.Ladder);
 
         void UpdateCurrentState(float fixedDeltaTime)
         {
@@ -897,6 +870,7 @@ namespace FallingWizard.Player
             const float StepClearance = 0.02f;
 
             const float ClimbInset = 0.05f;
+            const float LookDownStep = 0.25f;
             const float HeadroomCheckWidthFactor = 0.6f;
 
             const float GroundlessWarning = 3f;
@@ -914,7 +888,6 @@ namespace FallingWizard.Player
             static readonly Vector2 MinGroundCheck =
                 new Vector2(MinGroundCheckWidth, MinGroundCheckThickness);
 
-            static readonly Color ClimbProbeColour = new Color(0.98f, 0.86f, 0.42f);
             static readonly Color StandingRoomColour = new Color(0.4f, 1f, 0.5f, 0.8f);
             static readonly Color HeadroomColour = new Color(0.4f, 1f, 0.5f, 0.5f);
 
@@ -1029,12 +1002,10 @@ namespace FallingWizard.Player
             [Min(0f)] public float hopForward = 1f;
 
             [Header("Climbing")]
-            [Tooltip("Let the staff catch a ledge while the wizard is in the air, not just from " +
-                     "standing. The lip still has to be ABOVE their feet and inside the staff's " +
-                     "reach, so this catches a wall you are dropping past rather than letting you " +
-                     "climb from nothing. Catching also clears the fall you had banked - without " +
-                     "that, topping out bills the whole drop and the catch that saved you kills " +
-                     "you instead.")]
+            [Tooltip("Let the staff in the wizard's hand catch a ledge they fall past while the " +
+                     "button is held. The lip has to be above their feet and within the staff's " +
+                     "reach. Catching also clears the fall so far. A staff already planted " +
+                     "can be grabbed in a fall either way.")]
             public bool catchLedgesInTheAir = true;
 
             [Header("Contact")]
@@ -1095,15 +1066,10 @@ namespace FallingWizard.Player
             [NonSerialized] Vector2 standBox;
             [NonSerialized] Vector2 headBox;
             [NonSerialized] Vector2 headBoxSize;
-            [NonSerialized] Vector2 climbProbeBox;
-            [NonSerialized] Vector2 climbProbeSize;
-            [NonSerialized] float climbFaceY;
-            [NonSerialized] bool hasFoundClimbFace;
 
             public ClimbRefusal WhyNoClimb { get; private set; }
 
             public float ClimbRise { get; private set; }
-            public float ClimbReach { get; private set; }
 
             public bool IsGrounded { get; private set; }
 
@@ -1231,9 +1197,8 @@ namespace FallingWizard.Player
                 body.gravityScale = 0f;
             }
 
-            public bool TryFindPlatformUnderFeet(out float descentX, out float plankBottomY)
+            public bool TryFindPlatformUnderFeet(out float plankBottomY)
             {
-                descentX = Position.x;
                 plankBottomY = Position.y;
 
                 List<StaffPlatform> platforms = FindPlatformsUnderFeet();
@@ -1241,9 +1206,7 @@ namespace FallingWizard.Player
                 if (platforms.Count == 0)
                     return false;
 
-                MeasurePlanks(platforms, out float left, out float right, out plankBottomY);
-
-                descentX = FitOverThePlanks(Position.x, left, right);
+                MeasurePlanks(platforms, out _, out _, out plankBottomY);
                 return true;
             }
 
@@ -1489,52 +1452,96 @@ namespace FallingWizard.Player
                     UpdateWhileInTheAir(fixedDeltaTime);
             }
 
-            public bool TryFindClimbAt(Bounds hook, out Vector2 lip, out Vector2 landing)
-            {
-                lip = Vector2.zero;
-                landing = Vector2.zero;
+            public void ForgetWhyNoClimb() => WhyNoClimb =
+                catchLedgesInTheAir ? ClimbRefusal.NoLedge : ClimbRefusal.NotLooking;
 
-                if (!TryStartMeasuringClimb(hook))
+            public bool IsInAFall()
+            {
+                if (body == null || hull == null || IsGrounded || body.linearVelocityY > 0f)
                     return false;
 
                 Bounds box = hull.bounds;
 
-                ClimbReach = hook.max.y - box.min.y;
-
-                if (!TryFindClimbLip(box, hook, out lip) || IsLowEnoughToStepUp())
-                    return false;
-
-                Vector2 hullOnTop = FindHullOnTop(box, lip, Facing);
-
-                if (!HasRoomOnTop(box, hullOnTop) || !HasHeadroom(box, hullOnTop))
-                    return false;
-
-                landing = hullOnTop + (body.position - (Vector2)box.center);
-                WhyNoClimb = ClimbRefusal.None;
-                return true;
+                return Physics2D.BoxCast(box.center, ShrinkToFit(box), 0f, Vector2.down,
+                    GroundFilter, Rays, stepHeight) == 0;
             }
 
-            public bool TryFindLipAt(Bounds reach, float staffX, int side, float highestClimb,
-                float furthestMount, out PlantingSpot spot)
+            public bool TryFindLip(Bounds area, float staffX, int side, out PlantingSpot spot)
             {
                 spot = default;
 
-                if (hull == null || !TryFindTopOfWall(reach, out float lipY) ||
-                    !TryFindFaceBeside(staffX, side, lipY, Mathf.Abs(reach.center.x - staffX),
+                if (hull == null || !TryFindTopOfWall(area, out float lipY) ||
+                    !TryFindFaceBeside(staffX, side, lipY, Mathf.Abs(area.center.x - staffX),
                         out float faceX))
                     return false;
 
                 spot = new PlantingSpot { Lip = new Vector2(faceX, lipY), WallSide = side };
+                return true;
+            }
+
+            public bool IsWorthPlantingAt(PlantingSpot spot, float highestClimb, float furthestMount)
+            {
                 Bounds box = hull.bounds;
 
                 if (!TryMeasureRiseTo(spot, box, 0f, out float rise) || rise <= stepHeight)
                     return false;
 
-                if (rise > highestClimb && !CanReachFromAbove(lipY) &&
+                if (rise > highestClimb && !CanReachFromAbove(spot.Lip.y) &&
                     !CanClimbAcrossAGap(spot, box, highestClimb, furthestMount))
                     return false;
 
-                return HasRoomOnTop(box, FindHullOnTop(box, spot.Lip, side));
+                return HasRoomOnTop(box, FindHullOnTop(box, spot.Lip, spot.WallSide));
+            }
+
+            public bool CanCatchLip(PlantingSpot spot, float highestClimb, float furthestMount)
+            {
+                Bounds box = hull.bounds;
+                float gap = (spot.Lip.x - box.center.x) * spot.WallSide - box.extents.x;
+
+                ClimbRise = spot.Lip.y - box.min.y;
+
+                if (ClimbRise <= StepClearance)
+                    return false;
+
+                if (gap > furthestMount)
+                {
+                    WhyNoClimb = ClimbRefusal.TooFar;
+                    return false;
+                }
+
+                if (ClimbRise > highestClimb)
+                {
+                    WhyNoClimb = ClimbRefusal.TooHigh;
+                    return false;
+                }
+
+                return TryFitGrab(spot, out _, out _);
+            }
+
+            public bool TryFitGrab(PlantingSpot spot, out Vector2 landing, out float hangX)
+            {
+                landing = Vector2.zero;
+                hangX = spot.Lip.x;
+
+                if (hull == null)
+                    return false;
+
+                Bounds box = hull.bounds;
+                Vector2 toBody = body.position - (Vector2)box.center;
+                Vector2 hullOnTop = FindHullOnTop(box, spot.Lip, spot.WallSide);
+
+                landing = hullOnTop + toBody;
+
+                if (spot.IsThroughPlanks)
+                    return HasRoomOnTop(box, hullOnTop);
+
+                bool isFacingTheWall = (spot.Lip.x - box.center.x) * spot.WallSide > 0f;
+
+                if (!isFacingTheWall || !HasRoomOnTop(box, hullOnTop) || !HasHeadroom(box, hullOnTop))
+                    return false;
+
+                hangX = FindRoomBesideTheWall(box, spot) + toBody.x;
+                return true;
             }
 
             public bool TryFitClimb(PlantingSpot spot, float highestClimb, out Vector2 landing)
@@ -1981,87 +1988,42 @@ namespace FallingWizard.Player
                 highestPoint = Mathf.Min(fallCeiling, Mathf.Max(highestPoint, body.position.y));
             }
 
-            bool TryStartMeasuringClimb(Bounds hook)
-            {
-                ClimbRise = 0f;
-                hasFoundClimbFace = false;
-                climbProbeBox = hook.center;
-                climbProbeSize = hook.size;
+            bool IsLowEnoughToStepUp() => IsGrounded && ClimbRise <= stepHeight;
 
-                if (body == null || hull == null || (!IsGrounded && !catchLedgesInTheAir))
-                {
-                    WhyNoClimb = ClimbRefusal.NotStanding;
-                    climbProbeSize = Vector2.zero;
-                    return false;
-                }
-
-                return true;
-            }
-
-            bool TryFindClimbLip(Bounds box, Bounds hook, out Vector2 lip)
-            {
-                lip = Vector2.zero;
-
-                if (Physics2D.OverlapBox(hook.center, hook.size, 0f, GroundFilter, Overlaps) <= 0)
-                {
-                    WhyNoClimb = ClimbRefusal.NoWall;
-                    return false;
-                }
-
-                if (!TryFindTopOfWall(hook, out float lipY))
-                    return false;
-
-                lip = new Vector2(FindFaceUnderLip(box, hook, lipY), lipY);
-
-                ClimbRise = lip.y - box.min.y;
-                climbFaceY = lip.y;
-                hasFoundClimbFace = true;
-                return true;
-            }
-
-            bool IsLowEnoughToStepUp()
-            {
-                if (!IsGrounded || ClimbRise > stepHeight)
-                    return false;
-
-                WhyNoClimb = ClimbRefusal.LowEnoughToStepUp;
-                return true;
-            }
-
-            bool TryFindTopOfWall(Bounds hook, out float top)
+            bool TryFindTopOfWall(Bounds area, out float top)
             {
                 top = 0f;
 
-                var from = new Vector2(hook.center.x, hook.max.y + ClimbInset);
+                float bottom = area.min.y - ClimbInset;
 
-                if (Physics2D.Raycast(from, Vector2.down, GroundFilter, Rays,
-                        hook.size.y + ClimbInset * BothSides) <= 0)
+                for (float from = area.max.y + ClimbInset; from > bottom; from -= LookDownStep)
                 {
-                    WhyNoClimb = ClimbRefusal.NothingOnTop;
-                    return false;
+                    var start = new Vector2(area.center.x, from);
+
+                    if (Physics2D.Raycast(start, Vector2.down, GroundFilter, Rays, from - bottom) <= 0)
+                        return false;
+
+                    if (Rays[0].distance <= 0f)
+                        continue;
+
+                    top = Rays[0].point.y;
+                    return true;
                 }
 
-                if (Rays[0].distance <= 0f)
-                {
-                    WhyNoClimb = ClimbRefusal.TooTall;
-                    return false;
-                }
-
-                top = Rays[0].point.y;
-                return true;
+                return false;
             }
 
-            float FindFaceUnderLip(Bounds box, Bounds hook, float lipY)
+            float FindRoomBesideTheWall(Bounds box, PlantingSpot spot)
             {
-                var from = new Vector2(box.center.x, lipY - ClimbInset);
-                float reach = Mathf.Abs(hook.center.x - from.x) + hook.size.x;
+                var beside = new Vector2(FindHullOnTop(box, spot.Lip, -spot.WallSide).x, box.center.y);
 
-                if (Physics2D.Raycast(from, new Vector2(Facing, 0f), GroundFilter, Rays, reach) > 0 &&
-                    Rays[0].distance > 0f)
-                    return Rays[0].point.x;
-
-                return hook.center.x;
+                return Physics2D.OverlapBox(beside, ShrinkToFit(box), 0f, GroundFilter, Overlaps) == 0
+                    ? beside.x
+                    : box.center.x;
             }
+
+            static Vector2 ShrinkToFit(Bounds box) =>
+                (Vector2)box.size - Vector2.one * (StepClearance * BothSides);
 
             static Vector2 FindHullOnTop(Bounds box, Vector2 lip, int side) => new Vector2(
                 lip.x + side * (box.extents.x + StepClearance),
@@ -2107,9 +2069,7 @@ namespace FallingWizard.Player
             {
                 standBox = hullOnTop;
 
-                var standingSize = (Vector2)box.size - Vector2.one * (StepClearance * BothSides);
-
-                if (Physics2D.OverlapBox(hullOnTop, standingSize, 0f, GroundFilter, Overlaps) > 0)
+                if (Physics2D.OverlapBox(hullOnTop, ShrinkToFit(box), 0f, GroundFilter, Overlaps) > 0)
                 {
                     WhyNoClimb = ClimbRefusal.NoRoomOnTop;
                     return false;
@@ -2133,6 +2093,7 @@ namespace FallingWizard.Player
                     return false;
                 }
 
+                WhyNoClimb = ClimbRefusal.None;
                 return true;
             }
 
@@ -2145,10 +2106,6 @@ namespace FallingWizard.Player
                     return;
 
                 DrawStepProbe(origin);
-
-                if (climbProbeSize.y > 0f)
-                    DrawClimbProbe();
-
                 DrawRoomOnTop();
             }
 
@@ -2172,20 +2129,6 @@ namespace FallingWizard.Player
                 float soles = origin.y + groundCheckOffset.y + groundCheckSkin;
                 var stepProbe = new Vector2(origin.x + groundCheckOffset.x + Facing * stepReach, soles);
                 Gizmos.DrawLine(stepProbe, stepProbe + Vector2.up * stepHeight);
-            }
-
-            void DrawClimbProbe()
-            {
-                Gizmos.color = WhyNoClimb == ClimbRefusal.NoWall
-                    ? Color.red
-                    : ClimbProbeColour;
-
-                Gizmos.DrawWireCube(climbProbeBox, climbProbeSize);
-
-                if (hasFoundClimbFace)
-                    Gizmos.DrawLine(
-                        new Vector2(climbProbeBox.x - climbProbeSize.x, climbFaceY),
-                        new Vector2(climbProbeBox.x + climbProbeSize.x, climbFaceY));
             }
 
             void DrawRoomOnTop()
@@ -2216,11 +2159,10 @@ namespace FallingWizard.Player
             public enum ClimbRefusal
             {
                 None,
-                NotStanding,
-                NoWall,
-                NothingOnTop,
-                LowEnoughToStepUp,
-                TooTall,
+                NotLooking,
+                NoLedge,
+                TooFar,
+                TooHigh,
                 NoRoomOnTop,
                 NoHeadroom,
             }
