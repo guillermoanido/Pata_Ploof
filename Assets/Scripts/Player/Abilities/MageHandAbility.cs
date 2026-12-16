@@ -8,7 +8,7 @@ namespace FallingWizard.Player
     {
         const float ShortestGrasp = 0.5f;
 
-        const float LongestGrasp = 6f;
+        public const float LongestGrasp = 6f;
 
         const float WidestSwing = 89f;
 
@@ -25,8 +25,9 @@ namespace FallingWizard.Player
         [Header("Grasp")]
         [Tooltip("How far away a hand can still catch you, in boxes, measured to the nearest point " +
                  "of the swing it would give you. One box is one mage. The glow, the press and the " +
-                 "outline drawn around every hand with Gizmos on all come from this one number. A " +
-                 "floor, a wall or a shut Magic Door in between always blocks it.")]
+                 "outline drawn around every hand with Gizmos on all come from this one number, " +
+                 "except on a hand that sets its own Grasp Range. A floor, a wall or a shut " +
+                 "Magic Door in between always blocks it.")]
         [Range(ShortestGrasp, LongestGrasp)] public float graspRange = 3.25f;
 
         [Tooltip("How much the way you are heading counts when two hands are in reach, in boxes: a " +
@@ -100,7 +101,7 @@ namespace FallingWizard.Player
 
                 MaxSwingDegrees = Mathf.Min(hand.maxSwing, tier.maxSwing),
                 ClimbSpeed = tier.climbSpeed,
-                Reach = graspRange,
+                Reach = ReachOf(hand),
             };
         }
 
@@ -132,7 +133,7 @@ namespace FallingWizard.Player
 
                 float distance = DistanceTo(wizard, hand);
 
-                if (distance > graspRange || distance - ahead * headingPull >= shortest ||
+                if (distance > ReachOf(hand) || distance - ahead * headingPull >= shortest ||
                     !CanTake(wizard, hand))
                     continue;
 
@@ -142,6 +143,9 @@ namespace FallingWizard.Player
 
             return best;
         }
+
+        float ReachOf(MagicHand hand) =>
+            hand.graspRange > 0f ? Mathf.Max(ShortestGrasp, hand.graspRange) : graspRange;
 
         static Vector2 FindHeading(PlayerLogic wizard)
         {
@@ -197,7 +201,7 @@ namespace FallingWizard.Player
 
             foreach (MagicHand hand in MagicHand.All)
             {
-                if (DistanceTo(wizard, hand) > graspRange)
+                if (DistanceTo(wizard, hand) > ReachOf(hand))
                     continue;
 
                 if (IsResting(wizard, hand))

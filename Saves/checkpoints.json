@@ -1,0 +1,58 @@
+{
+    "version": 1,
+    "checkpoints": [
+        {
+            "code": "GRHSZ",
+            "level": "1-1",
+            "progress": {
+                "version": 2,
+                "runId": "a1e7ef2c-78f0-41c9-bac9-b151281a85f4",
+                "scrap": 0,
+                "bonusHearts": 0,
+                "loadout": [
+                    "staff",
+                    "",
+                    "",
+                    ""
+                ],
+                "ranks": [
+                    {
+                        "key": "staff",
+                        "rank": 1
+                    }
+                ],
+                "taken": [],
+                "completedLevels": []
+            }
+        },
+        {
+            "code": "TCPDS",
+            "level": "1-1",
+            "progress": {
+                "version": 2,
+                "runId": "1043a585-7172-43f9-9e39-89fed39759f6",
+                "scrap": 2,
+                "bonusHearts": 0,
+                "loadout": [
+                    "staff",
+                    "",
+                    "",
+                    ""
+                ],
+                "ranks": [
+                    {
+                        "key": "staff",
+                        "rank": 1
+                    }
+                ],
+                "taken": [
+                    "scrap1-1:4,-114",
+                    "scrap1-1:62,-318"
+                ],
+                "completedLevels": [
+                    "1-1"
+                ]
+            }
+        }
+    ]
+}

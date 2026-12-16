@@ -12,7 +12,7 @@ namespace FallingWizard.Player
 
         [Tooltip("How far from the wizard the staff can float, in boxes, measured to the middle of " +
                  "the staff.")]
-        [Min(ShortestLeash)] public float leash = 4f;
+        [Min(ShortestLeash)] public float leash = 2f;
 
         [Tooltip("How fast it floats at full tilt, in boxes per second.")]
         [Min(0.1f)] public float speed = 5f;

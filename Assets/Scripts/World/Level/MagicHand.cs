@@ -38,6 +38,12 @@ namespace FallingWizard.World
                  "stiff vine that barely swings.")]
         [Range(0f, 89f)] public float maxSwing = 70f;
 
+        [Header("Grasp")]
+        [Tooltip("How far from its swing THIS hand catches the wizard, in boxes: the size of the " +
+                 "yellow outline drawn around it with Gizmos on. 0 uses the Grasp Range on the " +
+                 "Mage Hand spell, like every other hand.")]
+        [Range(0f, MageHandAbility.LongestGrasp)] public float graspRange = 0f;
+
         [Header("Look")]
         [Tooltip("A child object switched on only while pressing Mage Hand would catch THIS hand, " +
                  "and off the rest of the time. THIS is the tell - if a player never learns " +
@@ -49,8 +55,8 @@ namespace FallingWizard.World
         [Tooltip("The spell that catches this hand - Mage Hand. The Glow Look asks it whether a " +
                  "press would work right now, so nothing glows until the spell is bought and in a " +
                  "slot, and the glow never teaches a spell the player cannot use yet. Its Grasp " +
-                 "Range is the outline drawn around the hand with Gizmos on. Leave it empty and " +
-                 "this hand never glows.")]
+                 "Range is the outline drawn around the hand with Gizmos on, unless this hand " +
+                 "has its own. Leave it empty and this hand never glows.")]
         public MageHandAbility shownOnceLearned;
 
         [Tooltip("The knot as it looks before anyone has called the vine down - usually the first " +
@@ -363,7 +369,7 @@ namespace FallingWizard.World
             if (Hanging.Count > 0 && Hanging[0] == this)
             {
                 Gizmos.color = InReachColour;
-                Gizmos.DrawWireSphere(from, hold.Reach);
+                Gizmos.DrawWireSphere(from, shownOnceLearned.graspRange);
             }
 
             if (!IsTheOneToGrab || !wizard.vine.TryFindHang(hold, from, out Vector2 hang))

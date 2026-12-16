@@ -1006,7 +1006,8 @@ empty and that hand never glows.
 
 Reach is one number, `graspRange` on the Mage Hand asset, measured to **the nearest point of the
 swing the hand would give you** - the whole fan between its limits, not only the line it hangs on. A
-wider swing at rank 2 therefore also catches from further out.
+wider swing at rank 2 therefore also catches from further out. To change it for one hand only, set
+**Grasp Range** on that Magic Hand in the level; 0 uses the asset's.
 
 Being near is not enough. `Vine.TryFindHang` casts the wizard's own box along the way to the rope,
 and a line up the rope to the knot, so nothing is ever caught through a floor, a wall or a shut
@@ -1017,8 +1018,8 @@ past.
 **Seeing it:** switch **Gizmos** on (Scene or Game view) and every hand draws its swing and the
 outline of its reach, from the same numbers the cast uses. While playing, green is the hand a press
 would catch, with a line showing where it would pull you; yellow is another hand you could catch;
-red is out of reach, blocked or resting. The circle round the wizard is the same reach from their
-side: a hand can catch them once that circle touches its swing. Outside play mode the outline is
+red is out of reach, blocked or resting. The circle round the wizard is the asset's reach from their
+side: a hand without its own Grasp Range can catch them once that circle touches its swing. Outside play mode the outline is
 rank 1.
 
 ### From one hand to the next
@@ -1775,9 +1776,10 @@ Change the pose by redrawing frame 0 or editing that clip; change how long it la
 deleted.
 
 **Walking Look** (on PLAYER's `PlayerAnimator`) is a child shown while walk mode is on and hidden
-while running, so the player always knows which one they are in. It starts as a small Star
-Sparkles above the hat; replace it with your own sign, keeping it on the PLAYER root so it neither
-flips nor tumbles with the wizard.
+while running, so the player always knows which one they are in. It is the warning triangle from
+the wet floor sign (`Art/Sprites/Icons/UI/Walk Warning.png`), floating above the hat. Change the
+sprite on it for another sign, keeping it on the PLAYER root so it neither flips nor tumbles with
+the wizard.
 
 ## Animations
 
