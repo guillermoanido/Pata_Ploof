@@ -1,8 +1,10 @@
 using FallingWizard.Player;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace FallingWizard.World
 {
+    [RequireComponent(typeof(PixelPerfectCamera))]
     public class FollowCamera : MonoBehaviour
     {
         [Tooltip("Where the camera sits relative to the wizard, in boxes. (0, 0) keeps the wizard " +
@@ -27,19 +29,27 @@ namespace FallingWizard.World
         [Min(0f)] [SerializeField] float lookAheadSeconds = 0.45f;
 
         [Tooltip("The furthest the camera drops below a falling wizard, in boxes. The screen is " +
-                 "10 boxes tall, so 6 keeps a wizard falling at full speed in the top third of " +
-                 "it, with most of the screen showing where they will land.")]
+                 "about 11 boxes tall, so 6 keeps a wizard falling at full speed in the top " +
+                 "third of it, with most of the screen showing where they will land.")]
         [Min(0f)] [SerializeField] float lookAheadLimit = 6f;
 
         [Tooltip("Seconds the camera takes to ease into looking ahead, and back out after " +
                  "landing. Lower is snappier; too low and every landing jolts the screen.")]
         [Min(0.01f)] [SerializeField] float lookAheadSmoothTime = 0.3f;
 
+        PixelPerfectCamera pixelPerfect;
+        Vector3 smoothPosition;
         Vector3 followVelocity;
         float peekDrop;
         float peekVelocity;
         float fallDrop;
         float fallDropVelocity;
+
+        void Awake()
+        {
+            pixelPerfect = GetComponent<PixelPerfectCamera>();
+            smoothPosition = transform.position;
+        }
 
         void LateUpdate()
         {
@@ -61,8 +71,10 @@ namespace FallingWizard.World
                 target.transform.position.y + offset.y - drop,
                 transform.position.z);
 
-            transform.position = Vector3.SmoothDamp(transform.position, wantedPosition,
+            smoothPosition = Vector3.SmoothDamp(smoothPosition, wantedPosition,
                 ref followVelocity, smoothTime);
+
+            transform.position = StayWholePixelsFrom(target.transform.position);
         }
 
         float FindFallLookAhead(PlayerLogic wizard)
@@ -74,6 +86,16 @@ namespace FallingWizard.World
                 return 0f;
 
             return Mathf.Min(fallSpeed * lookAheadSeconds, lookAheadLimit);
+        }
+
+        Vector3 StayWholePixelsFrom(Vector3 wizard)
+        {
+            if (!pixelPerfect.enabled)
+                return smoothPosition;
+
+            Vector3 position = wizard + pixelPerfect.RoundToPixel(smoothPosition - wizard);
+            position.z = smoothPosition.z;
+            return position;
         }
     }
 }

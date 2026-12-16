@@ -41,7 +41,7 @@ namespace FallingWizard.Core
         {
             Keyboard keyboard = Keyboard.current;
 
-            if (keyboard != null && keyboard.mKey.wasPressedThisFrame)
+            if (keyboard != null && keyboard.mKey.wasPressedThisFrame && !CodeScreen.IsOpen)
                 Toggle();
 
             if (!isActive)

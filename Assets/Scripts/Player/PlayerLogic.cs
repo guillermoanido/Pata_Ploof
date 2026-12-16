@@ -20,6 +20,8 @@ namespace FallingWizard.Player
     {
         const int NoStaffSelected = -1;
 
+        static readonly List<Collider2D> TouchedByStaff = new List<Collider2D>();
+
         [Header("Parts")]
         public Movement movement = new Movement();
         public Ragdoll ragdoll = new Ragdoll();
@@ -66,6 +68,7 @@ namespace FallingWizard.Player
         [NonSerialized] float stunLeft;
 
         [NonSerialized] float grabHeight;
+        [NonSerialized] bool isLettingGo;
 
         [NonSerialized] public bool Invulnerable;
 
@@ -89,31 +92,38 @@ namespace FallingWizard.Player
         public bool IsDiving => State == PlayerState.Ragdoll && ragdoll.IsDiving;
         public bool IsHeldStill { get; private set; }
         public bool IsStaffLookingDown { get; private set; }
+        public bool IsStaffFloating => HasPole && pole.IsFloating;
+        public bool IsStaffWaiting => HasPole && pole.IsWaiting;
         public bool IsOnStaffPlatform => movement.TryFindPlatformUnderFeet(out _, out _);
 
         public bool CanClimbHere =>
             IsStaffFree && pole.HasHook &&
             movement.TryFindClimbAt(pole.HookBounds, out _, out _);
 
+        public bool CanFloatStaff =>
+            health.IsAlive && State == PlayerState.Normal && !IsStunned && movement.HasFooting;
+
         public bool IsOnVine => State == PlayerState.OnVine;
 
         public bool IsStunned => stunLeft > 0f;
 
-        public bool CanGrabVine =>
-            health.IsAlive && State == PlayerState.Normal && vine.CanGrab;
+        public bool CanGrabVine => health.IsAlive && (State == PlayerState.Normal || IsOnVine);
 
         public bool CanBeHurt => health.IsAlive && !Invulnerable && !health.IsInvulnerable;
 
         public bool CanBeFlung =>
             health.IsAlive && (State == PlayerState.Normal || (State == PlayerState.Ragdoll && !ragdoll.IsDiving));
 
+        bool IsStaffFloatingOverhead => IsStaffFloating && pole.BottomEnd.y > movement.Footing.y;
+
         public void Attach(Rigidbody2D body, Transform art, Collider2D hitbox, Staff[] staffSet)
         {
             movement.Attach(body, art, hitbox);
             ragdoll.Attach(body, art, hitbox, movement.groundLayers);
-            vine.Attach(body);
+            vine.Attach(body, hitbox, movement.groundLayers);
 
             health.SetBonus(Progress.BonusHearts);
+            health.SetPermanent(Keepsakes.PermanentHearts);
             health.RestoreToFull();
 
             staves = staffSet;
@@ -128,6 +138,7 @@ namespace FallingWizard.Player
         public void Observe(Intent frame, float deltaTime)
         {
             input = IsStunned ? StandStill(frame) : frame;
+            isLettingGo |= input.WasJumpPressed && IsOnVine;
 
             if (!health.IsAlive)
                 return;
@@ -135,7 +146,8 @@ namespace FallingWizard.Player
             spellbook.Observe(deltaTime);
 
             IsPeeking = (State == PlayerState.OnStaff && !(HasPole && pole.IsClimbing)) ||
-                        ((State == PlayerState.Normal || State == PlayerState.OnVine) && input.IsLookingDown);
+                        ((State == PlayerState.Normal || State == PlayerState.OnVine) &&
+                         input.IsLookingDown && !IsStaffFloatingOverhead);
         }
 
         public void Simulate(float fixedDeltaTime)
@@ -147,6 +159,7 @@ namespace FallingWizard.Player
 
             spellbook.TryCast(fixedDeltaTime);
             spellbook.Rebuild();
+            TendStaff();
             ApplyExternalForce(fixedDeltaTime);
             GoDownWhileLookingDown();
 
@@ -272,6 +285,17 @@ namespace FallingWizard.Player
             return true;
         }
 
+        public void GrowPermanentHearts()
+        {
+            int gained = Keepsakes.PermanentHearts - health.Permanent;
+
+            if (gained <= 0)
+                return;
+
+            health.SetPermanent(Keepsakes.PermanentHearts);
+            health.Heal(gained);
+        }
+
         public bool TryFling(Vector2 velocity)
         {
             if (!CanBeFlung)
@@ -351,11 +375,67 @@ namespace FallingWizard.Player
             return true;
         }
 
+        public bool TryLiftStaffOff(StaffFloating floating) =>
+            CanFloatStaff && movement.IsGrounded && IsStaffFree && pole.IsRaised &&
+            pole.TryLiftOff(floating);
+
+        public void FloatStaff(float fixedDeltaTime)
+        {
+            if (!IsStaffFloating)
+                return;
+
+            pole.Fly(input.Move, fixedDeltaTime);
+            GrabBooksWithStaff();
+
+            if (!pole.IsInSight)
+            {
+                CallStaffBack();
+                return;
+            }
+
+            if (!TryFindPlantingSpot(out PlantingSpot spot))
+            {
+                pole.ForgetSpot();
+                return;
+            }
+
+            if (!pole.HasSettledOn(spot, fixedDeltaTime))
+                return;
+
+            pole.PlantAndWait(spot);
+
+            if (!TryGetOnToClimb() && TryGetOnToGoDown())
+                pole.IgnoreDownUntilLetGo();
+        }
+
+        public void CallStaffBack() => pole?.CallBack();
+
+        public void GrabBooksWithStaff()
+        {
+            if (!HasPole)
+                return;
+
+            pole.MeasureTouch(out Vector2 centre, out Vector2 size);
+            Physics2D.OverlapBox(centre, size, 0f, ContactFilter2D.noFilter, TouchedByStaff);
+
+            float halfLength = size.y * Movement.Half;
+
+            foreach (Collider2D thing in TouchedByStaff)
+            {
+                float height = Mathf.Clamp(thing.bounds.center.y, centre.y - halfLength,
+                    centre.y + halfLength);
+
+                PulledPickup.TryPull(thing, new Vector2(centre.x, height), PlayerCharacter.Instance);
+            }
+        }
+
         public void SelectStaff(int rank)
         {
             if (staves == null || staves.Length == 0 || rank == staffRank ||
                 (HasPole && pole.IsPlanted))
                 return;
+
+            pole?.CallBackAtOnce();
 
             staffRank = rank;
             carried = staves[Mathf.Clamp(rank - 1, 0, staves.Length - 1)];
@@ -368,33 +448,36 @@ namespace FallingWizard.Player
 
         public bool TryGrabVine(Vine.Hold spec)
         {
-            if (!CanGrabVine || !vine.TryGrab(spec, movement.Position, movement.Velocity))
+            if (!CanGrabVine)
                 return false;
 
+            Vector2 carriedVelocity = IsOnVine ? vine.SwingVelocity : movement.Velocity;
+
+            if (!vine.TryGrab(spec, movement.Position, carriedVelocity))
+                return false;
+
+            grabHeight = IsOnVine ? Mathf.Min(grabHeight, movement.Position.y) : movement.Position.y;
             State = PlayerState.OnVine;
-            grabHeight = movement.Position.y;
             return true;
         }
-
-        public float GrabSnapDistance(Vine.Hold spec) =>
-            Vector2.Distance(movement.Position, vine.WouldHangAt(spec, movement.Position));
 
         public void LetGoOfVine()
         {
             if (State != PlayerState.OnVine)
                 return;
 
-            float hangHeight = vine.HangPosition.y;
             Vector2 launch = vine.Release();
 
             State = PlayerState.Normal;
+            isLettingGo = false;
 
-            float fallStart = Mathf.Min(hangHeight, grabHeight);
+            float fallStart = Mathf.Min(movement.Position.y, grabHeight);
+            bool isFasterThanARun = Mathf.Abs(launch.x) > movement.runSpeed;
 
             movement.Stop();
             movement.BeginFallFrom(fallStart);
             movement.CapFallAt(fallStart);
-            movement.AddImpulse(launch, 0f);
+            movement.AddImpulse(launch, isFasterThanARun ? vine.carrySeconds : 0f);
         }
 
         public void DropFromStaff()
@@ -409,6 +492,108 @@ namespace FallingWizard.Player
             pole.Release();
             movement.BeginFallFrom(hangHeight, bonus);
             State = PlayerState.Normal;
+        }
+
+        void TendStaff()
+        {
+            if (!HasPole || !pole.IsAway)
+                return;
+
+            bool isLost = pole.IsFloating ? !CanFloatStaff : !pole.TryKeepWaiting();
+
+            if (isLost)
+                CallStaffBack();
+            else if (pole.IsWaiting)
+                GetOnWhenAsked();
+        }
+
+        void GetOnWhenAsked()
+        {
+            if (input.Lean > pole.leanThreshold)
+                TryGetOnToClimb();
+            else if (input.Lean < -pole.leanThreshold)
+                TryGetOnToGoDown();
+        }
+
+        bool TryFindPlantingSpot(out PlantingSpot spot)
+        {
+            if (input.Lean < -pole.leanThreshold && TryFindPlanksUnderStaff(out spot))
+                return true;
+
+            int ahead = pole.FloatingFacing;
+
+            return TryFindLipBeside(ahead, out spot) || TryFindLipBeside(-ahead, out spot);
+        }
+
+        bool TryFindPlanksUnderStaff(out PlantingSpot spot) =>
+            movement.TryFindPlanksAt(pole.BottomEnd, out spot, out float plankBottomY) &&
+            pole.CanHangThroughPlanks(spot.Lip.y, plankBottomY,
+                movement.FindFloorUnderPlanks(spot.Lip.x, spot.Lip.y));
+
+        bool TryFindLipBeside(int side, out PlantingSpot spot) =>
+            TryFindLipBeside(side, Movement.Half, out spot) || TryFindLipBeside(side, 1f, out spot);
+
+        bool TryFindLipBeside(int side, float howFar, out PlantingSpot spot) =>
+            movement.TryFindLipAt(pole.ReachForALip(side, howFar), pole.FloatingAt.x, side,
+                pole.HighestClimb, pole.FurthestMount, out spot);
+
+        bool CanGetOnStaff() =>
+            State == PlayerState.Normal && !IsStunned && pole.IsWaiting && pole.IsWielderBeside();
+
+        bool TryGetOnToClimb()
+        {
+            PlantingSpot spot = pole.Spot;
+
+            if (!CanGetOnStaff() || spot.IsThroughPlanks ||
+                !movement.TryFitClimb(spot, pole.HighestClimb, out Vector2 landing))
+                return false;
+
+            bool caughtInTheAir = !movement.IsGrounded;
+
+            if (!pole.TryPlantAsClimb(spot.WallSide, spot.Lip, landing))
+                return false;
+
+            if (caughtInTheAir)
+                movement.BeginFallFrom(movement.Position.y);
+
+            movement.LookTowards(spot.WallSide);
+            State = PlayerState.OnStaff;
+            return true;
+        }
+
+        bool TryGetOnToGoDown()
+        {
+            PlantingSpot spot = pole.Spot;
+
+            if (!CanGetOnStaff())
+                return false;
+
+            return spot.IsThroughPlanks ? TryGoDownPlanksAt(spot) : TryGoDownLedgeAt(spot);
+        }
+
+        bool TryGoDownLedgeAt(PlantingSpot spot)
+        {
+            if (!movement.IsStandingOn(spot) ||
+                !pole.TryPlant(StaffMode.Ladder, -spot.WallSide, spot.Lip.x))
+                return false;
+
+            movement.LookTowards(-spot.WallSide);
+            State = PlayerState.OnStaff;
+            return true;
+        }
+
+        bool TryGoDownPlanksAt(PlantingSpot spot)
+        {
+            if (!movement.TryFindPlatformUnderFeet(out _, out float plankBottomY))
+                return false;
+
+            float floorBelowY = movement.FindFloorBelowPlanks(spot.Lip.x);
+
+            if (!pole.TryPlantThroughFloor(movement.Facing, spot.Lip.x, plankBottomY, floorBelowY))
+                return false;
+
+            State = PlayerState.OnStaff;
+            return true;
         }
 
         void ApplyExternalForce(float fixedDeltaTime)
@@ -610,17 +795,25 @@ namespace FallingWizard.Player
 
         void UpdateOnVine(float fixedDeltaTime)
         {
-            if (input.WasJumpPressed || !vine.Ride(input.Move, fixedDeltaTime))
+            if (isLettingGo || !vine.Ride(input.Move, fixedDeltaTime))
                 LetGoOfVine();
         }
 
         void UpdateNormal(float fixedDeltaTime)
         {
-            movement.FixedTick(input.Command, Stats, fixedDeltaTime);
+            movement.FixedTick(IsStaffFloating ? WatchTheStaff() : input.Command, Stats,
+                fixedDeltaTime);
 
             pole?.Face(movement.Facing);
 
             CheckLanding();
+        }
+
+        Command WatchTheStaff()
+        {
+            Command command = input.Command;
+            command.Steer = Mathf.Clamp(pole.FloatingAt.x - movement.Position.x, -1f, 1f);
+            return command;
         }
 
         void HoldStillWhileAsked()
@@ -647,6 +840,8 @@ namespace FallingWizard.Player
         {
             if (State == PlayerState.OnStaff)
                 pole.Release();
+
+            CallStaffBack();
 
             if (State == PlayerState.Ragdoll)
                 ragdoll.Cancel();
@@ -688,6 +883,8 @@ namespace FallingWizard.Player
         {
             public const float MinGravityScale = 0.01f;
 
+            public const float Half = 0.5f;
+
             const int LayerCount = 32;
 
             const float MinGroundCheckWidth = 0.05f;
@@ -708,11 +905,11 @@ namespace FallingWizard.Player
             const float KineticEnergyFactor = 2f;
             const float LandingBlip = 0.1f;
 
-            const float Half = 0.5f;
             const float BothSides = 2f;
 
             const float FarthestFloorUnderPlanks = 20f;
             const float PlankSkin = 0.1f;
+            const float SameFloor = 0.15f;
 
             static readonly Vector2 MinGroundCheck =
                 new Vector2(MinGroundCheckWidth, MinGroundCheckThickness);
@@ -914,6 +1111,8 @@ namespace FallingWizard.Player
 
             public bool IsAtEdge { get; private set; }
 
+            public bool HasFooting => IsGrounded || stepAssistTimer > 0f;
+
             public float ApproachSpeed => Mathf.Abs(approachVelocityX);
 
             public int TravelDirection =>
@@ -1042,28 +1241,43 @@ namespace FallingWizard.Player
                 if (platforms.Count == 0)
                     return false;
 
-                float left = platforms[0].Left;
-                float right = platforms[0].Right;
-                plankBottomY = platforms[0].Bottom;
+                MeasurePlanks(platforms, out float left, out float right, out plankBottomY);
 
-                foreach (StaffPlatform platform in platforms)
-                {
-                    left = Mathf.Min(left, platform.Left);
-                    right = Mathf.Max(right, platform.Right);
-                    plankBottomY = Mathf.Min(plankBottomY, platform.Bottom);
-                }
-
-                descentX = FitOverThePlanks(left, right);
+                descentX = FitOverThePlanks(Position.x, left, right);
                 return true;
             }
 
-            public float FindFloorBelowPlanks(float descentX)
+            public bool TryFindPlanksAt(Vector2 staffEnd, out PlantingSpot spot,
+                out float plankBottomY)
+            {
+                spot = default;
+                plankBottomY = staffEnd.y;
+
+                if (hull == null)
+                    return false;
+
+                var underneath = new Vector2(hull.bounds.size.x, PlankSkin * BothSides);
+                List<StaffPlatform> platforms = FindPlatformsAt(staffEnd, underneath);
+
+                if (platforms.Count == 0)
+                    return false;
+
+                MeasurePlanks(platforms, out float left, out float right, out plankBottomY);
+                spot.Lip = new Vector2(FitOverThePlanks(staffEnd.x, left, right), platforms[0].Top);
+
+                bool isOnTop = Mathf.Abs(spot.Lip.y - staffEnd.y) <= PlankSkin * BothSides;
+                return isOnTop && CanReachFromAbove(spot.Lip.y);
+            }
+
+            public float FindFloorBelowPlanks(float descentX) =>
+                FindFloorUnderPlanks(descentX, hull.bounds.min.y);
+
+            public float FindFloorUnderPlanks(float descentX, float feetY)
             {
                 Bounds box = hull.bounds;
-                float feetY = box.min.y;
                 float floorY = feetY - FarthestFloorUnderPlanks;
 
-                var from = new Vector2(descentX, box.center.y);
+                var from = new Vector2(descentX, feetY + box.extents.y);
                 var size = new Vector2(box.size.x - StepClearance * BothSides, box.size.y);
                 int hits = Physics2D.BoxCast(from, size, 0f, Vector2.down, GroundFilter, Rays,
                     FarthestFloorUnderPlanks);
@@ -1077,6 +1291,24 @@ namespace FallingWizard.Player
                 return floorY;
             }
 
+            bool CanReachFromAbove(float surfaceY) =>
+                hull.bounds.min.y >= surfaceY - stepHeight;
+
+            static void MeasurePlanks(List<StaffPlatform> platforms, out float left,
+                out float right, out float bottom)
+            {
+                left = platforms[0].Left;
+                right = platforms[0].Right;
+                bottom = platforms[0].Bottom;
+
+                foreach (StaffPlatform platform in platforms)
+                {
+                    left = Mathf.Min(left, platform.Left);
+                    right = Mathf.Max(right, platform.Right);
+                    bottom = Mathf.Min(bottom, platform.Bottom);
+                }
+            }
+
             List<StaffPlatform> FindPlatformsUnderFeet()
             {
                 PlatformsUnderFeet.Clear();
@@ -1084,7 +1316,14 @@ namespace FallingWizard.Player
                 if (!IsGrounded || hull == null)
                     return PlatformsUnderFeet;
 
-                Physics2D.OverlapBox(FeetProbeCentre, FeetProbeSize, 0f, GroundFilter, Overlaps);
+                return FindPlatformsAt(FeetProbeCentre, FeetProbeSize);
+            }
+
+            List<StaffPlatform> FindPlatformsAt(Vector2 centre, Vector2 size)
+            {
+                PlatformsUnderFeet.Clear();
+
+                Physics2D.OverlapBox(centre, size, 0f, GroundFilter, Overlaps);
 
                 foreach (Collider2D floor in Overlaps)
                 {
@@ -1097,14 +1336,14 @@ namespace FallingWizard.Player
                 return PlatformsUnderFeet;
             }
 
-            float FitOverThePlanks(float left, float right)
+            float FitOverThePlanks(float wantedX, float left, float right)
             {
                 float halfWidth = hull.bounds.extents.x;
 
                 if (right - left <= halfWidth * BothSides)
                     return (left + right) * Half;
 
-                return Mathf.Clamp(Position.x, left + halfWidth, right - halfWidth);
+                return Mathf.Clamp(wantedX, left + halfWidth, right - halfWidth);
             }
 
             static bool IsPlankUnderFeet(Collider2D other, float feetY)
@@ -1265,9 +1504,7 @@ namespace FallingWizard.Player
                 if (!TryFindClimbLip(box, hook, out lip) || IsLowEnoughToStepUp())
                     return false;
 
-                var hullOnTop = new Vector2(
-                    lip.x + Facing * (box.extents.x + StepClearance),
-                    lip.y + box.extents.y + StepClearance);
+                Vector2 hullOnTop = FindHullOnTop(box, lip, Facing);
 
                 if (!HasRoomOnTop(box, hullOnTop) || !HasHeadroom(box, hullOnTop))
                     return false;
@@ -1276,6 +1513,67 @@ namespace FallingWizard.Player
                 WhyNoClimb = ClimbRefusal.None;
                 return true;
             }
+
+            public bool TryFindLipAt(Bounds reach, float staffX, int side, float highestClimb,
+                float furthestMount, out PlantingSpot spot)
+            {
+                spot = default;
+
+                if (hull == null || !TryFindTopOfWall(reach, out float lipY) ||
+                    !TryFindFaceBeside(staffX, side, lipY, Mathf.Abs(reach.center.x - staffX),
+                        out float faceX))
+                    return false;
+
+                spot = new PlantingSpot { Lip = new Vector2(faceX, lipY), WallSide = side };
+                Bounds box = hull.bounds;
+
+                if (!TryMeasureRiseTo(spot, box, 0f, out float rise) || rise <= stepHeight)
+                    return false;
+
+                if (rise > highestClimb && !CanReachFromAbove(lipY) &&
+                    !CanClimbAcrossAGap(spot, box, highestClimb, furthestMount))
+                    return false;
+
+                return HasRoomOnTop(box, FindHullOnTop(box, spot.Lip, side));
+            }
+
+            public bool TryFitClimb(PlantingSpot spot, float highestClimb, out Vector2 landing)
+            {
+                landing = Vector2.zero;
+
+                if (hull == null)
+                    return false;
+
+                Bounds box = hull.bounds;
+                ClimbRise = spot.Lip.y - box.min.y;
+
+                bool isFacingTheWall = (spot.Lip.x - box.center.x) * spot.WallSide > 0f;
+
+                if (!isFacingTheWall || ClimbRise <= StepClearance || ClimbRise > highestClimb ||
+                    IsLowEnoughToStepUp())
+                    return false;
+
+                Vector2 hullOnTop = FindHullOnTop(box, spot.Lip, spot.WallSide);
+
+                if (!HasRoomOnTop(box, hullOnTop) || !HasHeadroom(box, hullOnTop))
+                    return false;
+
+                landing = hullOnTop + (body.position - (Vector2)box.center);
+                return true;
+            }
+
+            public bool IsStandingOn(PlantingSpot spot)
+            {
+                if (hull == null || !IsGrounded)
+                    return false;
+
+                Bounds box = hull.bounds;
+                bool isOverTheWall = (box.center.x - spot.Lip.x) * spot.WallSide > -box.extents.x;
+
+                return isOverTheWall && Mathf.Abs(box.min.y - spot.Lip.y) <= SameFloor;
+            }
+
+            public void LookTowards(float way) => UpdateFacing(way);
 
             public static int GetDirectionOf(float value) => value < 0f ? -1 : 1;
 
@@ -1765,6 +2063,46 @@ namespace FallingWizard.Player
                 return hook.center.x;
             }
 
+            static Vector2 FindHullOnTop(Bounds box, Vector2 lip, int side) => new Vector2(
+                lip.x + side * (box.extents.x + StepClearance),
+                lip.y + box.extents.y + StepClearance);
+
+            bool TryFindFaceBeside(float staffX, int side, float lipY, float reach, out float faceX)
+            {
+                faceX = staffX;
+                var from = new Vector2(staffX, lipY - ClimbInset);
+
+                if (Physics2D.Raycast(from, new Vector2(side, 0f), GroundFilter, Rays, reach) <= 0 ||
+                    Rays[0].distance <= 0f)
+                    return false;
+
+                faceX = Rays[0].point.x;
+                return true;
+            }
+
+            bool CanClimbAcrossAGap(PlantingSpot spot, Bounds box, float highestClimb,
+                float furthestMount) =>
+                TryMeasureRiseTo(spot, box, furthestMount, out float rise) &&
+                rise > stepHeight && rise <= highestClimb;
+
+            bool TryMeasureRiseTo(PlantingSpot spot, Bounds box, float standingBack, out float rise)
+            {
+                rise = FarthestFloorUnderPlanks;
+
+                Vector2 hullAtTheLip = FindHullOnTop(box, spot.Lip, -spot.WallSide);
+                hullAtTheLip.x -= spot.WallSide * standingBack;
+
+                var size = new Vector2(box.size.x * HeadroomCheckWidthFactor,
+                    box.size.y - StepClearance * BothSides);
+
+                if (Physics2D.BoxCast(hullAtTheLip, size, 0f, Vector2.down, GroundFilter, Rays,
+                        FarthestFloorUnderPlanks) <= 0)
+                    return true;
+
+                rise = Rays[0].distance;
+                return rise > 0f;
+            }
+
             bool HasRoomOnTop(Bounds box, Vector2 hullOnTop)
             {
                 standBox = hullOnTop;
@@ -2240,7 +2578,11 @@ namespace FallingWizard.Player
 
             public int RoomForBonusHearts => Mathf.Max(0, maxBonusHearts - bonus);
 
-            public int Max => baseHealth + bonus;
+            public int Permanent { get; private set; }
+
+            public int Golden => bonus + Permanent;
+
+            public int Max => baseHealth + Golden;
 
             public void SetBaseHealth(int hearts)
             {
@@ -2251,6 +2593,12 @@ namespace FallingWizard.Player
             public void SetBonus(int extra)
             {
                 bonus = Mathf.Clamp(extra, 0, maxBonusHearts);
+                Current = Mathf.Min(Current, Max);
+            }
+
+            public void SetPermanent(int hearts)
+            {
+                Permanent = Mathf.Max(0, hearts);
                 Current = Mathf.Min(Current, Max);
             }
 
@@ -2297,7 +2645,23 @@ namespace FallingWizard.Player
 
             const float BlockedDistance = 0.25f;
 
+            const float BodySkin = 0.05f;
+
+            const float KnotClearance = 0.5f;
+
+            const float MinReelSeconds = 0.04f;
+
+            const float MaxReelSeconds = 0.5f;
+
             static readonly Color RopeColour = new Color(0.42f, 0.75f, 0.38f);
+
+            static readonly List<RaycastHit2D> Obstacles = new List<RaycastHit2D>();
+
+            [Header("Catching")]
+            [Tooltip("Seconds the hand takes to pull the wizard in once it has caught them. They " +
+                     "are already swinging while it does, so none of the speed they arrived with " +
+                     "is lost. Lower is a harder yank.")]
+            [Range(MinReelSeconds, MaxReelSeconds)] public float reelSeconds = 0.16f;
 
             [Header("Swinging")]
             [Tooltip("How hard the wizard hangs, against Unity's own gravity. Match it to the " +
@@ -2343,15 +2707,23 @@ namespace FallingWizard.Player
                      "would otherwise fire the wizard across the level.")]
             [Min(0f)] public float maxReleaseSpeed = 14f;
 
-            [Tooltip("Seconds before another vine can be caught. Stops one press re-grabbing the " +
-                     "vine you just left.")]
-            [Min(0f)] public float regrabDelay = 0.35f;
+            [Tooltip("Seconds after the swing stops dead at its limit that letting go still throws " +
+                     "you with the speed you reached it at. Without it the top of the swing, where " +
+                     "everyone lets go, is the one place that throws you nowhere.")]
+            [Min(0f)] public float lateReleaseSeconds = 0.15f;
+
+            [Tooltip("Seconds after letting go that the throw keeps its sideways speed before the " +
+                     "stick takes over again. Only used when the throw is faster than a run: " +
+                     "steering would otherwise brake it to running speed at once.")]
+            [Min(0f)] public float carrySeconds = 0.25f;
 
             [Tooltip("Let go the moment the vine runs out under you, rather than hanging on at " +
                      "the very end.")]
             public bool letGoAtTheEnd = false;
 
             [NonSerialized] Rigidbody2D body;
+            [NonSerialized] Collider2D hull;
+            [NonSerialized] LayerMask solidLayers;
             [NonSerialized] float gravityToRestore;
 
             [NonSerialized] bool isRiding;
@@ -2362,49 +2734,75 @@ namespace FallingWizard.Player
             [NonSerialized] float angle;
             [NonSerialized] float spin;
             [NonSerialized] float climbSpeedInPlay;
-            [NonSerialized] float readyAt;
+
+            [NonSerialized] Vector2 slack;
+            [NonSerialized] Vector2 slackWhenCaught;
+            [NonSerialized] float reelLeft;
+            [NonSerialized] bool isReeling;
+
+            [NonSerialized] float spinAtLimit;
+            [NonSerialized] float spinAtLimitUntil;
+
+            [NonSerialized] Vector2 leftAnchor;
+            [NonSerialized] float leftAt;
 
             [NonSerialized] Vector2 haulTarget;
             [NonSerialized] bool hasSteered;
 
-            public bool CanGrab => body != null && Time.time >= readyAt;
-
             public Vector2 Anchor => anchor;
 
-            public Vector2 HangPosition => FindHangPosition(anchor, angle, depth);
+            public Vector2 SwingVelocity => ArcDirection * (ThrowingSpin * depth);
 
-            public float Lean => angle * Mathf.Rad2Deg;
+            Vector2 HangPosition => FindHangPosition(anchor, angle, depth);
 
             Vector2 ArcDirection => new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
 
-            public void Attach(Rigidbody2D wizardBody)
+            float ThrowingSpin => Time.time < spinAtLimitUntil ? spinAtLimit : spin;
+
+            ContactFilter2D SolidFilter => Layers.MakeSolidOnlyFilter(solidLayers);
+
+            public void Attach(Rigidbody2D wizardBody, Collider2D wizardHull, LayerMask solid)
             {
                 body = wizardBody;
+                hull = wizardHull;
+                solidLayers = solid;
 
                 if (body != null)
                     gravityToRestore = body.gravityScale;
 
                 isRiding = false;
-                readyAt = 0f;
+                leftAt = float.NegativeInfinity;
             }
 
-            public Vector2 WouldHangAt(Hold spec, Vector2 from)
+            public bool HasJustLeft(Vector2 knot, float seconds) =>
+                Time.time < leftAt + seconds && (knot - leftAnchor).sqrMagnitude < Epsilon;
+
+            public float DistanceToSwing(Hold spec, Vector2 from) =>
+                Vector2.Distance(from, FindNearestHang(spec, from));
+
+            public float FindWidestLean(Hold spec) => FindSwingLimit(spec) * Mathf.Rad2Deg;
+
+            public bool TryFindHang(Hold spec, Vector2 from, out Vector2 hang)
             {
-                Vector2 reach = from - spec.Anchor;
+                hang = FindNearestHang(spec, from);
 
-                float hangDepth = Mathf.Clamp(reach.magnitude, minDepth, spec.Length);
-                float lean = MeasureLean(reach, FindSwingLimit(spec));
+                if (IsOpenWay(spec, from, hang))
+                    return true;
 
-                return FindHangPosition(spec.Anchor, lean, hangDepth);
+                hang = FindLevelHang(spec, from);
+                return IsOpenWay(spec, from, hang);
             }
 
             public bool TryGrab(Hold spec, Vector2 from, Vector2 carriedVelocity)
             {
-                if (body == null || isRiding || spec.Length <= minDepth)
+                if (body == null || spec.Length <= minDepth ||
+                    !TryFindHang(spec, from, out Vector2 hang))
                     return false;
 
-                if (Vector2.Distance(from, WouldHangAt(spec, from)) > spec.SnapLimit)
-                    return false;
+                if (isRiding)
+                    RememberLeaving();
+                else
+                    TakeOverBody();
 
                 anchor = spec.Anchor;
                 length = spec.Length;
@@ -2412,8 +2810,8 @@ namespace FallingWizard.Player
 
                 climbSpeedInPlay = Mathf.Min(climbSpeed, Mathf.Max(0f, spec.ClimbSpeed));
 
-                StartSwingFrom(from, carriedVelocity);
-                TakeOverBody();
+                StartSwingFrom(hang, carriedVelocity);
+                StartReeling(from - hang);
 
                 hasSteered = false;
                 isRiding = true;
@@ -2427,6 +2825,10 @@ namespace FallingWizard.Player
 
                 StopSwingIfBlocked();
                 CatchUpWithBody();
+
+                if (!TryReelIn(fixedDeltaTime))
+                    return false;
+
                 Climb(stick, fixedDeltaTime);
                 Swing(stick, fixedDeltaTime);
                 HaulBodyToRope(fixedDeltaTime);
@@ -2437,16 +2839,15 @@ namespace FallingWizard.Player
             public Vector2 Release()
             {
                 RestoreGravity();
+                RememberLeaving();
 
                 isRiding = false;
-                readyAt = Time.time + regrabDelay;
 
-                float speed = Mathf.Clamp(spin * depth * releaseBoost,
-                    -maxReleaseSpeed, maxReleaseSpeed);
+                Vector2 thrown = Vector2.ClampMagnitude(SwingVelocity * releaseBoost, maxReleaseSpeed);
 
                 spin = 0f;
 
-                return ArcDirection * speed + Vector2.up * releaseLift;
+                return thrown + Vector2.up * releaseLift;
             }
 
             public void Cancel()
@@ -2456,11 +2857,12 @@ namespace FallingWizard.Player
                 isRiding = false;
                 spin = 0f;
                 hasSteered = false;
-                readyAt = 0f;
+                leftAt = float.NegativeInfinity;
             }
 
             public void Validate()
             {
+                reelSeconds = Mathf.Clamp(reelSeconds, MinReelSeconds, MaxReelSeconds);
                 weight = Mathf.Max(0f, weight);
                 swingPush = Mathf.Max(0f, swingPush);
                 damping = Mathf.Clamp(damping, 0f, MaxDamping);
@@ -2470,7 +2872,8 @@ namespace FallingWizard.Player
                 releaseBoost = Mathf.Max(0f, releaseBoost);
                 releaseLift = Mathf.Max(0f, releaseLift);
                 maxReleaseSpeed = Mathf.Max(0f, maxReleaseSpeed);
-                regrabDelay = Mathf.Max(0f, regrabDelay);
+                lateReleaseSeconds = Mathf.Max(0f, lateReleaseSeconds);
+                carrySeconds = Mathf.Max(0f, carrySeconds);
             }
 
             public void DrawGizmos()
@@ -2497,13 +2900,82 @@ namespace FallingWizard.Player
             static Vector2 FindHangPosition(Vector2 anchorPoint, float lean, float distance) =>
                 anchorPoint + new Vector2(Mathf.Sin(lean), -Mathf.Cos(lean)) * distance;
 
-            void StartSwingFrom(Vector2 from, Vector2 carriedVelocity)
+            Vector2 FindNearestHang(Hold spec, Vector2 from)
             {
-                Vector2 reach = from - anchor;
+                Vector2 reach = from - spec.Anchor;
+                float lean = MeasureLean(reach, FindSwingLimit(spec));
+                float along = Vector2.Dot(reach, FindHangPosition(Vector2.zero, lean, 1f));
+
+                return FindHangPosition(spec.Anchor, lean, Mathf.Clamp(along, minDepth, spec.Length));
+            }
+
+            Vector2 FindLevelHang(Hold spec, Vector2 from)
+            {
+                float lean = MeasureLean(from - spec.Anchor, FindSwingLimit(spec));
+                float along = (spec.Anchor.y - from.y) / Mathf.Cos(lean);
+
+                return FindHangPosition(spec.Anchor, lean, Mathf.Clamp(along, minDepth, spec.Length));
+            }
+
+            bool IsOpenWay(Hold spec, Vector2 from, Vector2 hang) =>
+                Vector2.Distance(from, hang) <= spec.Reach &&
+                CanBodyMove(from, hang) &&
+                CanRopeReach(spec.Anchor, hang);
+
+            bool CanBodyMove(Vector2 from, Vector2 to)
+            {
+                if (hull == null)
+                    return true;
+
+                Vector2 middle = from + (Vector2)hull.bounds.center - body.position;
+                Vector2 size = (Vector2)hull.bounds.size - Vector2.one * BodySkin;
+                Vector2 way = to - from;
+
+                return Physics2D.BoxCast(middle, size, 0f, way, SolidFilter, Obstacles,
+                    way.magnitude) <= 0;
+            }
+
+            bool CanRopeReach(Vector2 knot, Vector2 hang)
+            {
+                if (Physics2D.Linecast(hang, knot, SolidFilter, Obstacles) <= 0)
+                    return true;
+
+                return Vector2.Distance(Obstacles[0].point, knot) <= KnotClearance;
+            }
+
+            void RememberLeaving()
+            {
+                leftAnchor = anchor;
+                leftAt = Time.time;
+            }
+
+            void StartSwingFrom(Vector2 hang, Vector2 carriedVelocity)
+            {
+                Vector2 reach = hang - anchor;
 
                 depth = Mathf.Clamp(reach.magnitude, minDepth, length);
                 angle = MeasureLean(reach, swingLimit);
-                spin = depth <= Epsilon ? 0f : Vector2.Dot(carriedVelocity, ArcDirection) / depth;
+                spin = FindCarriedSpeed(carriedVelocity) / depth;
+                spinAtLimitUntil = 0f;
+            }
+
+            float FindCarriedSpeed(Vector2 velocity)
+            {
+                float alongTheArc = Vector2.Dot(velocity, ArcDirection);
+                bool isTurnedBack = velocity.x * alongTheArc < 0f;
+
+                if (isTurnedBack)
+                    return velocity.y > 0f ? velocity.x : alongTheArc;
+
+                return Mathf.Abs(velocity.x) > Mathf.Abs(alongTheArc) ? velocity.x : alongTheArc;
+            }
+
+            void StartReeling(Vector2 gap)
+            {
+                slack = gap;
+                slackWhenCaught = gap;
+                reelLeft = reelSeconds;
+                isReeling = true;
             }
 
             void TakeOverBody()
@@ -2517,18 +2989,37 @@ namespace FallingWizard.Player
             {
                 if (hasSteered &&
                     (body.position - haulTarget).sqrMagnitude > BlockedDistance * BlockedDistance)
+                {
                     spin = 0f;
+                    spinAtLimitUntil = 0f;
+                }
             }
 
             void CatchUpWithBody()
             {
-                Vector2 reach = body.position - anchor;
+                Vector2 reach = body.position - slack - anchor;
 
                 if (reach.sqrMagnitude > Epsilon)
                 {
                     depth = Mathf.Clamp(reach.magnitude, minDepth, length);
                     angle = MeasureLean(reach, swingLimit);
                 }
+            }
+
+            bool TryReelIn(float fixedDeltaTime)
+            {
+                if (!isReeling)
+                    return true;
+
+                if (reelLeft <= 0f)
+                {
+                    isReeling = false;
+                    return Vector2.Distance(body.position, HangPosition) <= BlockedDistance;
+                }
+
+                reelLeft -= fixedDeltaTime;
+                slack = slackWhenCaught * Mathf.SmoothStep(0f, 1f, reelLeft / reelSeconds);
+                return true;
             }
 
             void Climb(Vector2 stick, float fixedDeltaTime)
@@ -2560,13 +3051,24 @@ namespace FallingWizard.Player
                     angle = Mathf.Clamp(angle, -swingLimit, swingLimit);
 
                     if (spin * angle > 0f)
-                        spin = 0f;
+                        StopDeadAtLimit();
                 }
+            }
+
+            void StopDeadAtLimit()
+            {
+                if (Time.time >= spinAtLimitUntil || Mathf.Abs(spin) > Mathf.Abs(spinAtLimit))
+                {
+                    spinAtLimit = spin;
+                    spinAtLimitUntil = Time.time + lateReleaseSeconds;
+                }
+
+                spin = 0f;
             }
 
             void HaulBodyToRope(float fixedDeltaTime)
             {
-                haulTarget = HangPosition;
+                haulTarget = HangPosition + slack;
                 hasSteered = true;
 
                 Vector2 haul = (haulTarget - body.position) / fixedDeltaTime;
@@ -2586,7 +3088,7 @@ namespace FallingWizard.Player
                 public float Length;
                 public float MaxSwingDegrees;
                 public float ClimbSpeed;
-                public float SnapLimit;
+                public float Reach;
             }
         }
 

@@ -3,7 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using FallingWizard.Core;
 using FallingWizard.UI;
+using FallingWizard.World;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace FallingWizard.Menus
@@ -38,15 +42,32 @@ namespace FallingWizard.Menus
                  "is a longer journey.")]
         [Min(0f)] public float secondsPerDot = 0.03f;
 
+        [Header("What Is Left To Find")]
+        [Tooltip("The panel beside the tower that says what has been found in the level under the " +
+                 "mouse, or the one selected with the keys or a controller. Leave it empty for " +
+                 "none.")]
+        public LevelFindings findings;
+
         [NonSerialized] bool isTravelling;
+        [NonSerialized] LevelCatalogue catalogue;
+        [NonSerialized] Level shown;
 
         void OnEnable() => Cheats.Toggled += OpenTheLevels;
 
         void Start()
         {
+            catalogue = Resources.Load<LevelCatalogue>(LevelCatalogue.ResourcePath);
             DrawTheDottedLine();
             WireThePips();
             OpenTheLevels();
+        }
+
+        void Update()
+        {
+            Level pointedAt = FindLevelPointedAt();
+
+            if (pointedAt != null && pointedAt != shown)
+                ShowFindingsOf(pointedAt);
         }
 
         void OnDisable() => Cheats.Toggled -= OpenTheLevels;
@@ -156,7 +177,7 @@ namespace FallingWizard.Menus
 
         void OpenTheLevels()
         {
-            GameObject deepestOpenPip = null;
+            Level deepestOpen = null;
             string sceneBefore = null;
 
             foreach (World world in worlds)
@@ -164,13 +185,67 @@ namespace FallingWizard.Menus
                 foreach (Level level in world.levels)
                 {
                     if (TryOpen(level, sceneBefore))
-                        deepestOpenPip = level.pip.gameObject;
+                        deepestOpen = level;
 
                     sceneBefore = level.sceneName;
                 }
             }
 
-            Controls.Focus(deepestOpenPip);
+            Controls.Focus(deepestOpen != null ? deepestOpen.pip.gameObject : null);
+            MarkTheFinishedLevels();
+            ShowFindingsOf(shown ?? deepestOpen);
+        }
+
+        void MarkTheFinishedLevels()
+        {
+            foreach (World world in worlds)
+            {
+                foreach (Level level in world.levels)
+                {
+                    LevelCatalogue.Level contents = ContentsOf(level);
+
+                    if (level.everythingFoundLook != null)
+                        level.everythingFoundLook.SetActive(level.pip.interactable && contents != null &&
+                                                            contents.IsEverythingFound);
+                }
+            }
+        }
+
+        void ShowFindingsOf(Level level)
+        {
+            if (findings == null || level == null)
+                return;
+
+            shown = level;
+            findings.Show(level.pip.GetComponentInChildren<TMP_Text>().text, ContentsOf(level),
+                          level.pip.interactable);
+        }
+
+        LevelCatalogue.Level ContentsOf(Level level) =>
+            catalogue != null ? catalogue.Find(level.sceneName) : null;
+
+        Level FindLevelPointedAt()
+        {
+            foreach (World world in worlds)
+            {
+                foreach (Level level in world.levels)
+                {
+                    if (IsPointedAt((RectTransform)level.pip.transform))
+                        return level;
+                }
+            }
+
+            return null;
+        }
+
+        static bool IsPointedAt(RectTransform pip)
+        {
+            if (Controls.IsUsingKeys)
+                return EventSystem.current != null &&
+                       EventSystem.current.currentSelectedGameObject == pip.gameObject;
+
+            return Pointer.current != null && RectTransformUtility.RectangleContainsScreenPoint(
+                pip, Pointer.current.position.ReadValue());
         }
 
         static bool TryOpen(Level level, string sceneBefore)
@@ -221,6 +296,10 @@ namespace FallingWizard.Menus
                      "to see. Each pip starts with a dark cover here; swap in a padlock or your " +
                      "own art. Leave it empty for none.")]
             public GameObject lockedLook;
+
+            [Tooltip("A child object shown once everything there is to find in this level has been " +
+                     "found. It stays hidden while the level is locked. Leave it empty for none.")]
+            public GameObject everythingFoundLook;
         }
     }
 }

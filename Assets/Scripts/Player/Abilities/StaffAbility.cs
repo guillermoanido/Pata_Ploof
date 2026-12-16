@@ -9,53 +9,62 @@ namespace FallingWizard.Player
         [Tooltip("A press shorter than this locks the staff looking down, or unlocks it. While " +
                  "it is locked, the wizard climbs down it at the next ledge they reach - or, " +
                  "stood on a Wooden Platform, straight down through the planks where they stand, " +
-                 "exactly like a ledge. Hold it longer and the staff raises instead.")]
+                 "exactly like a ledge. Hold it longer and the staff lifts off and floats " +
+                 "instead. A tap while the staff stands planted on its own calls it back.")]
         [Min(0.01f)] public float tapSeconds = 0.2f;
 
         [Tooltip("Shown in the HUD slot while the staff is looking down. Empty keeps the normal icon.")]
         public Sprite lookingDownIcon;
 
+        [Header("Floating")]
+        [Tooltip("How the staff flies while the button is held, and how it plants itself. The same " +
+                 "at every rank: a longer staff only climbs higher and hangs lower.")]
+        public StaffFloating floating = new StaffFloating();
+
         public override Sprite IconFor(PlayerLogic wizard) =>
             wizard.IsStaffLookingDown && lookingDownIcon != null ? lookingDownIcon : icon;
 
-        public override void ModifyStats(PlayerLogic wizard, PlayerLogic.Modifiers stats) =>
+        public override void ModifyStats(PlayerLogic wizard, PlayerLogic.Modifiers stats)
+        {
             wizard.SelectStaff(wizard.spellbook.RankOf(this));
 
+            if (wizard.IsStaffFloating)
+                stats.IsRooted = true;
+        }
+
         public override bool CanCast(PlayerLogic wizard) =>
-            wizard.IsOnStaff || wizard.IsStaffLookingDown ||
-            (wizard.IsStaffFree && (wizard.movement.IsAtEdge || wizard.CanClimbHere ||
-                                     wizard.IsOnStaffPlatform));
+            wizard.IsOnStaff || wizard.IsStaffLookingDown || wizard.IsStaffFloating ||
+            wizard.IsStaffWaiting ||
+            (wizard.IsStaffFree && (wizard.movement.IsGrounded || wizard.CanClimbHere));
 
         public override void OnHeld(PlayerLogic wizard, float heldSeconds, float fixedDeltaTime)
         {
             Aim aim = wizard.spellbook.StateOf<Aim>(this);
 
             if (!aim.isPressed)
-            {
-                aim.isPressed = true;
-                aim.hasLetGoOfTheStaff = wizard.IsOnStaff;
+                StartPress(wizard, aim);
 
-                if (aim.hasLetGoOfTheStaff)
-                    wizard.DropFromStaff();
-            }
+            if (wizard.IsOnStaff || wizard.IsStaffWaiting)
+                aim.hasPlantedTheStaff = true;
 
-            if (aim.hasLetGoOfTheStaff || heldSeconds < tapSeconds || !wizard.IsStaffFree)
+            if (aim.hasLetGoOfTheStaff || heldSeconds < tapSeconds)
                 return;
 
-            if (wizard.IsStaffLookingDown)
-                wizard.AimStaffDown(false);
-
-            wizard.RaiseStaff();
-            wizard.TryClimbStaff();
+            if (wizard.IsStaffFloating)
+                wizard.FloatStaff(fixedDeltaTime);
+            else if (wizard.IsStaffFree)
+                RaiseThenLiftOff(wizard, aim);
         }
 
         public override void OnReleased(PlayerLogic wizard, float heldSeconds)
         {
             Aim aim = wizard.spellbook.StateOf<Aim>(this);
 
-            bool tapped = heldSeconds <= tapSeconds && !aim.hasLetGoOfTheStaff;
+            bool tapped = heldSeconds <= tapSeconds && !aim.hasLetGoOfTheStaff &&
+                          !aim.hasCalledTheStaffBack;
 
             aim.Clear();
+            BringBackIfFloating(wizard);
 
             if (tapped)
             {
@@ -71,6 +80,7 @@ namespace FallingWizard.Player
             Aim aim = wizard.spellbook.StateOf<Aim>(this);
 
             aim.Clear();
+            BringBackIfFloating(wizard);
             LowerStaffUnlessLookingDown(wizard);
         }
 
@@ -96,6 +106,45 @@ namespace FallingWizard.Player
                 return "the drop here is too shallow for the staff to reach down into";
 
             return ExplainWhyNoClimb(wizard.movement);
+        }
+
+        protected override void Validate() => floating.Validate();
+
+        protected override void CleanUp(PlayerLogic wizard)
+        {
+            wizard.spellbook.StateOf<Aim>(this).Clear();
+            wizard.CallStaffBack();
+        }
+
+        static void StartPress(PlayerLogic wizard, Aim aim)
+        {
+            aim.isPressed = true;
+            aim.hasLetGoOfTheStaff = wizard.IsOnStaff;
+            aim.hasCalledTheStaffBack = wizard.IsStaffWaiting;
+
+            if (aim.hasLetGoOfTheStaff)
+                wizard.DropFromStaff();
+
+            if (aim.hasCalledTheStaffBack)
+                wizard.CallStaffBack();
+        }
+
+        void RaiseThenLiftOff(PlayerLogic wizard, Aim aim)
+        {
+            if (wizard.IsStaffLookingDown)
+                wizard.AimStaffDown(false);
+
+            wizard.RaiseStaff();
+            wizard.GrabBooksWithStaff();
+
+            if (!wizard.TryClimbStaff() && !aim.hasPlantedTheStaff)
+                wizard.TryLiftStaffOff(floating);
+        }
+
+        static void BringBackIfFloating(PlayerLogic wizard)
+        {
+            if (wizard.IsStaffFloating)
+                wizard.CallStaffBack();
         }
 
         static void LowerStaffUnlessLookingDown(PlayerLogic wizard)
@@ -146,11 +195,15 @@ namespace FallingWizard.Player
         {
             public bool isPressed;
             public bool hasLetGoOfTheStaff;
+            public bool hasCalledTheStaffBack;
+            public bool hasPlantedTheStaff;
 
             public void Clear()
             {
                 isPressed = false;
                 hasLetGoOfTheStaff = false;
+                hasCalledTheStaffBack = false;
+                hasPlantedTheStaff = false;
             }
         }
     }

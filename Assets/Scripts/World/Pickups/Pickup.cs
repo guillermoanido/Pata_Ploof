@@ -9,12 +9,11 @@ namespace FallingWizard.World
 {
     public class Pickup : Item
     {
-        const float KeySteps = 4f;
-
         const float FullCircle = Mathf.PI * 2f;
 
         const string ScrapPrefix = "scrap";
         const string HeartPrefix = "heart";
+        const string PotionPrefix = "potion";
 
         [Header("Identity")]
         [Tooltip("Leave empty and this pickup is remembered by where it stands, which survives " +
@@ -39,10 +38,13 @@ namespace FallingWizard.World
         [Tooltip("What the wizard gets here. Knowledge goes straight into the purse, to be " +
                  "spent at a shop stop. A Heart is added to their health. Either way the pickup " +
                  "stays taken, even after quitting, until the wizard dies - death wipes " +
-                 "everything, and it is back.")]
+                 "everything, and it is back. A Potion is kept for good, deaths included, and " +
+                 "finding every one gives a golden heart forever. Use the Potion prefab, and " +
+                 "give each one its own Id.")]
         public Gift gives = Gift.Knowledge;
 
-        [Tooltip("How many. For Knowledge, how much goes into the purse. For a Heart, the " +
+        [Tooltip("How many, for Knowledge and Hearts; a Potion is always one. For Knowledge, how " +
+                 "much goes into the purse. For a Heart, the " +
                  "hearts added to the wizard's health, so the hat takes longer to wear down. " +
                  "They are healed on the spot.")]
         [FormerlySerializedAs("hearts")]
@@ -54,25 +56,40 @@ namespace FallingWizard.World
         [Min(0)] public int knowledgeIfFull = 3;
 
         [NonSerialized] string key;
+        [NonSerialized] bool isCollected;
         [NonSerialized] Transform visual;
         [NonSerialized] Vector3 restingPoint;
 
-        string Key
+        public string Key
         {
             get
             {
                 if (key == null)
-                    key = BuildKey();
+                    key = KeyIn(SceneManager.GetActiveScene().name);
 
                 return key;
             }
         }
 
-        string Prefix => gives == Gift.Heart ? HeartPrefix : ScrapPrefix;
+        string Prefix
+        {
+            get
+            {
+                switch (gives)
+                {
+                    case Gift.Heart:
+                        return HeartPrefix;
+                    case Gift.Potion:
+                        return PotionPrefix;
+                    default:
+                        return ScrapPrefix;
+                }
+            }
+        }
 
         void Awake()
         {
-            if (Progress.IsTaken(Key))
+            if (IsCollected(Key))
             {
                 Destroy(gameObject);
                 return;
@@ -90,33 +107,31 @@ namespace FallingWizard.World
             visual.localPosition = restingPoint + new Vector3(0f, rise, 0f);
         }
 
-        protected override void OnPlayerEntered(PlayerCharacter wizard)
+        public static bool IsCollected(string key) =>
+            Progress.IsTaken(key) || Keepsakes.HasPotion(key);
+
+        public string KeyIn(string scene) =>
+            string.IsNullOrEmpty(id)
+                ? SaveKey.For(Prefix, scene, transform.position)
+                : SaveKey.For(Prefix, scene, id);
+
+        public bool TryCollect(PlayerCharacter wizard)
         {
-            if (!wizard.Logic.health.IsAlive)
-                return;
+            if (isCollected || wizard == null || !wizard.Logic.health.IsAlive)
+                return false;
+
+            isCollected = true;
 
             Give(wizard);
-            Progress.MarkTaken(Key);
 
             if (collectedEffect != null)
                 Instantiate(collectedEffect, transform.position, Quaternion.identity);
 
             Destroy(gameObject);
+            return true;
         }
 
-        string BuildKey()
-        {
-            string scene = SceneManager.GetActiveScene().name;
-
-            if (!string.IsNullOrEmpty(id))
-                return $"{Prefix}{scene}:{id}";
-
-            Vector2 point = transform.position;
-
-            return $"{Prefix}{scene}:" +
-                   $"{Mathf.RoundToInt(point.x * KeySteps)}," +
-                   $"{Mathf.RoundToInt(point.y * KeySteps)}";
-        }
+        protected override void OnPlayerEntered(PlayerCharacter wizard) => TryCollect(wizard);
 
         void FindArtToBob()
         {
@@ -135,9 +150,14 @@ namespace FallingWizard.World
             {
                 case Gift.Heart:
                     GiveHeart(wizard);
+                    Progress.MarkTaken(Key);
+                    break;
+                case Gift.Potion:
+                    GivePotion(wizard);
                     break;
                 default:
                     Progress.AddScrap(amount);
+                    Progress.MarkTaken(Key);
                     break;
             }
         }
@@ -148,10 +168,17 @@ namespace FallingWizard.World
                 Progress.AddScrap(knowledgeIfFull);
         }
 
+        void GivePotion(PlayerCharacter wizard)
+        {
+            Keepsakes.KeepPotion(Key);
+            wizard.Logic.GrowPermanentHearts();
+        }
+
         public enum Gift
         {
             Knowledge,
             Heart,
+            Potion,
         }
     }
 }

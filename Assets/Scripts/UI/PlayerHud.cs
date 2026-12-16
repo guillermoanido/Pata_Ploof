@@ -29,6 +29,12 @@ namespace FallingWizard.UI
                  "same digit art as the timed reward clock.")]
         public DigitRow knowledgeDigits = new DigitRow();
 
+        [Header("Potions")]
+        [Tooltip("The potion counter under the Knowledge one. It is switched off while there is " +
+                 "no wizard, and fills itself in through its own Potion Counter component. Leave " +
+                 "it empty for no counter.")]
+        public GameObject potionCounter;
+
         [Header("Spells")]
         [Tooltip("Draw a dimmed slot for an empty button, so the bar never shifts around and the " +
                  "player can see there is room for more.")]
@@ -57,6 +63,12 @@ namespace FallingWizard.UI
                  "stays switched off. Leave it empty for no health bar.")]
         public Image blipTemplate;
 
+        [Tooltip("The same for a golden heart: one gained on top of Starting Health, from a Heart " +
+                 "Upgrade or from finding every potion. Place it after the ordinary blip, so the " +
+                 "golden ones come last. It stays switched off too. Leave it empty and they look " +
+                 "like the others.")]
+        public Image goldenBlipTemplate;
+
         [Tooltip("Colour of a blip for a heart already lost. Hearts still held show the sprite " +
                  "exactly as drawn.")]
         public Color lostTint = new Color(0.35f, 0.18f, 0.28f, 1f);
@@ -66,6 +78,7 @@ namespace FallingWizard.UI
 
         PlayerCharacter boundWizard;
         int builtVersion = NotBuilt;
+        int goldenBlips;
 
         void Awake()
         {
@@ -74,6 +87,9 @@ namespace FallingWizard.UI
 
             if (blipTemplate != null)
                 blipTemplate.gameObject.SetActive(false);
+
+            if (goldenBlipTemplate != null)
+                goldenBlipTemplate.gameObject.SetActive(false);
 
             if (spellBar == null || slotTemplate == null)
                 Debug.LogError("The HUD is missing part of its rig. It wants a spell bar with one " +
@@ -90,6 +106,7 @@ namespace FallingWizard.UI
                 spellBar.gameObject.SetActive(showing);
 
             ShowKnowledge(showing);
+            ShowPotions(showing);
             ShowHealthBar(showing);
 
             if (!showing)
@@ -118,6 +135,12 @@ namespace FallingWizard.UI
 
             if (showing)
                 knowledgeDigits.Show(Progress.Scrap);
+        }
+
+        void ShowPotions(bool showing)
+        {
+            if (potionCounter != null)
+                potionCounter.SetActive(showing && PotionHunt.Total > 0);
         }
 
         void ShowHealthBar(bool showing)
@@ -179,27 +202,29 @@ namespace FallingWizard.UI
             if (blipTemplate == null)
                 return;
 
-            if (blips.Count != health.Max)
-                BuildBlips(health.Max);
+            if (blips.Count != health.Max || goldenBlips != health.Golden)
+                BuildBlips(health.Max - health.Golden, health.Golden);
 
             for (int i = 0; i < blips.Count; i++)
                 blips[i].color = i < health.Current ? Color.white : lostTint;
         }
 
-        void BuildBlips(int count)
+        void BuildBlips(int ordinary, int golden)
         {
             foreach (Image blip in blips)
                 Destroy(blip.gameObject);
 
             blips.Clear();
+            goldenBlips = golden;
 
+            AddBlips(blipTemplate, ordinary);
+            AddBlips(goldenBlipTemplate != null ? goldenBlipTemplate : blipTemplate, golden);
+        }
+
+        void AddBlips(Image template, int count)
+        {
             for (int i = 0; i < count; i++)
-            {
-                Image blip = Instantiate(blipTemplate, blipTemplate.transform.parent);
-                blip.transform.SetSiblingIndex(blipTemplate.transform.GetSiblingIndex());
-                blip.gameObject.SetActive(true);
-                blips.Add(blip);
-            }
+                blips.Add(Ui.CopyOf(template.gameObject).GetComponent<Image>());
         }
     }
 }

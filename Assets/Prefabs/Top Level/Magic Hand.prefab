@@ -51,11 +51,12 @@ MonoBehaviour:
   knotOffset: {x: 0, y: 0}
   length: 5
   maxSwing: 70
-  grabRange: 2.5
   glowLook: {fileID: 1800000103}
   shownOnceLearned: {fileID: 11400000, guid: 31b9fdde0c515f66baed76d98608061c, type: 2}
   rope: {fileID: 1400390127}
-  unrollTime: 0.25
+  ropeStart: 0.2
+  unrollTime: 0.08
+  settleTime: 0.35
   staysDown: 1
   knotLook: {fileID: 1400390117}
   calledLook: {fileID: 1400390140}

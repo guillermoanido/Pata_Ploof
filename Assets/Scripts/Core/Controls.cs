@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.UI;
 
 namespace FallingWizard.Core
@@ -21,6 +22,7 @@ namespace FallingWizard.Core
         const string SubmitPath = "UI/Submit";
 
         const float SmallestMouseMove = 2f;
+        const float SmallestMenuTilt = 0.5f;
         const int NoReveal = -1;
 
         static readonly HashSet<InputAction> WatchedActions = new HashSet<InputAction>();
@@ -46,6 +48,8 @@ namespace FallingWizard.Core
         public static bool WasSkipPressed => skip != null && skip.WasPressedThisFrame();
 
         public static bool WasCancelPressed => cancel != null && cancel.WasPressedThisFrame();
+
+        public static bool WasSubmitPressed => submit != null && submit.WasPressedThisFrame();
 
         public static bool WasLoadoutPressed => loadout != null && loadout.WasPressedThisFrame();
 
@@ -107,6 +111,25 @@ namespace FallingWizard.Core
             InputActionAsset actions = InputSystem.actions;
             return actions != null ? actions.FindAction(path) : null;
         }
+
+        public static Vector2Int ReadMenuStep()
+        {
+            if (navigate == null || IsLetterKey(navigate.activeControl))
+                return Vector2Int.zero;
+
+            Vector2 tilt = navigate.ReadValue<Vector2>();
+
+            if (tilt.magnitude < SmallestMenuTilt)
+                return Vector2Int.zero;
+
+            if (Mathf.Abs(tilt.x) > Mathf.Abs(tilt.y))
+                return tilt.x > 0f ? Vector2Int.right : Vector2Int.left;
+
+            return tilt.y > 0f ? Vector2Int.up : Vector2Int.down;
+        }
+
+        static bool IsLetterKey(InputControl control) =>
+            control is KeyControl key && key.keyCode >= Key.A && key.keyCode <= Key.Z;
 
         static InputAction FindAndWatch(string path)
         {

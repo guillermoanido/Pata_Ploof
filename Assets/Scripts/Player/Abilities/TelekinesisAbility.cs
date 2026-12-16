@@ -15,7 +15,8 @@ namespace FallingWizard.Player
         [Header("Reach")]
         [Tooltip("How far the push of magic reaches, in boxes, all round the wizard. A mage is " +
                  "one box. It is the same at every rank: upgrades make things stay stopped " +
-                 "longer, never reach further.")]
+                 "longer, never reach further. Doors, hazards and moving platforms answer through " +
+                 "walls; books only come when nothing solid is in the way.")]
         [Min(ShortestReach)] public float reach = 4f;
 
         [Header("Ranks")]
@@ -31,8 +32,9 @@ namespace FallingWizard.Player
                 return $"you are {wizard.State} and cannot reach for anything";
 
             if (CountThingsToMove(wizard) == 0)
-                return $"nothing within {reach} boxes of you to open or stop: no shut Magic Door, " +
-                       "and no moving platform, trap or hazard with Can Sleep ticked that is awake";
+                return $"nothing within {reach} boxes of you to open, stop or fetch: no shut " +
+                       "Magic Door, no moving platform, trap or hazard with Can Sleep ticked that " +
+                       "is awake, and no Knowledge without a wall or a shut door in the way";
 
             return null;
         }
@@ -40,9 +42,10 @@ namespace FallingWizard.Player
         public override bool OnCast(PlayerLogic wizard)
         {
             float seconds = PickTier(tiers, wizard).sleepSeconds;
-            int moved = 0;
+            List<Collider2D> things = FindEverythingInReach(wizard);
+            int moved = PullBooks(wizard, things);
 
-            foreach (Collider2D thing in FindEverythingInReach(wizard))
+            foreach (Collider2D thing in things)
             {
                 if (TryOpenDoor(thing) || TryPutToSleep(thing, seconds))
                     moved++;
@@ -62,11 +65,25 @@ namespace FallingWizard.Player
             int count = 0;
 
             foreach (Collider2D thing in FindEverythingInReach(wizard))
-                if (IsShutDoor(thing) || IsAwake(thing))
+                if (IsShutDoor(thing) || IsAwake(thing) ||
+                    PulledPickup.CanPull(thing, EyeOf(wizard)))
                     count++;
 
             return count;
         }
+
+        static int PullBooks(PlayerLogic wizard, List<Collider2D> things)
+        {
+            int pulled = 0;
+
+            foreach (Collider2D thing in things)
+                if (PulledPickup.TryPull(thing, EyeOf(wizard), PlayerCharacter.Instance))
+                    pulled++;
+
+            return pulled;
+        }
+
+        static Vector2 EyeOf(PlayerLogic wizard) => wizard.movement.HitboxBounds.center;
 
         List<Collider2D> FindEverythingInReach(PlayerLogic wizard)
         {

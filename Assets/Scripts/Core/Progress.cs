@@ -28,6 +28,8 @@ namespace FallingWizard.Core
         static readonly HashSet<string> taken = new HashSet<string>();
         static readonly HashSet<string> completedLevels = new HashSet<string>();
 
+        static string runId = string.Empty;
+
         static bool isSaveFileUnreadable;
         static bool hasWarnedAboutUnreadable;
 
@@ -36,6 +38,9 @@ namespace FallingWizard.Core
         public static int BonusHearts { get; private set; }
 
         public static bool IsSpendingFree { get; set; }
+
+        public static bool HasAnythingToLose =>
+            Scrap > 0 || BonusHearts > 0 || taken.Count > 0 || completedLevels.Count > 0;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay() => Clear();
@@ -200,6 +205,32 @@ namespace FallingWizard.Core
             DeleteLegacyPlayerPrefs();
         }
 
+        public static void EraseEverything()
+        {
+            ResetSave();
+            Checkpoints.EraseAll();
+            Keepsakes.EraseAll();
+        }
+
+        public static string NameThisRun()
+        {
+            if (string.IsNullOrEmpty(runId))
+            {
+                runId = Guid.NewGuid().ToString();
+                Save();
+            }
+
+            return runId;
+        }
+
+        public static SaveData TakeSnapshot() => Pack();
+
+        public static void Restore(SaveData snapshot)
+        {
+            Unpack(snapshot);
+            Save();
+        }
+
         static void PayScrap(int cost)
         {
             if (!IsSpendingFree)
@@ -251,6 +282,7 @@ namespace FallingWizard.Core
             var data = new SaveData
             {
                 version = FormatVersion,
+                runId = runId,
                 scrap = Scrap,
                 bonusHearts = BonusHearts,
                 loadout = new string[SlotCount],
@@ -316,6 +348,7 @@ namespace FallingWizard.Core
             if (data == null)
                 data = new SaveData();
 
+            runId = data.runId ?? string.Empty;
             Scrap = Mathf.Max(0, data.scrap);
             BonusHearts = Mathf.Max(0, data.bonusHearts);
 
@@ -438,14 +471,16 @@ namespace FallingWizard.Core
             for (int i = 0; i < SlotCount; i++)
                 equipped[i] = string.Empty;
 
+            runId = string.Empty;
             Scrap = 0;
             BonusHearts = 0;
         }
 
         [Serializable]
-        class SaveData
+        public class SaveData
         {
             public int version;
+            public string runId;
             public int scrap;
             public int bonusHearts;
             public string[] loadout;
@@ -455,7 +490,7 @@ namespace FallingWizard.Core
         }
 
         [Serializable]
-        class RankEntry
+        public class RankEntry
         {
             public string key;
             public int rank;

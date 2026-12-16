@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: vine
   displayName: Mage Hand
-  description: Call down a spectral hand to swing on, press the button again to let go.
+  description: Call down a spectral hand to swing on. Press again to swing to the next one, or to let go.
   icon: {fileID: 1752313724658198474, guid: a6eef8dc9ca01b04891d8738ca935b7b, type: 3}
   cost: 1
   locked: 0
@@ -27,12 +27,13 @@ MonoBehaviour:
   - cost: 3
     title: Climbing hand
     description: Climb up and down your spectral hand.
-  pressBuffer: 0.12
+  pressBuffer: 0.2
   activeDuration: 0
   usesPerRun: 0
   cooldown: 0
   collectedEffect: {fileID: 0}
-  graspRange: 1
+  graspRange: 3.25
+  headingPull: 2
   pressAgainToLetGo: 1
   tiers:
   - maxSwing: 30

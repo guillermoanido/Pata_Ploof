@@ -74,11 +74,8 @@ MonoBehaviour:
     english: Reset save?
     spanish: "\xBFBorrar la partida?"
   - key: settings.resetSave.blurb
-    english: Every spell, all the Knowledge and every heart you have earned is erased,
-      and the run starts again from the beginning. This cannot be undone.
-    spanish: Se borran todos los hechizos, todo el conocimiento y todos los corazones
-      que has ganado, y la bajada empieza otra vez desde el principio. Esto no se
-      puede deshacer.
+    english: Every spell, potion, heart and crystal ball code and all the Knowledge you have earned is erased, and the run starts again from the beginning. This cannot be undone.
+    spanish: "Se borran todos los hechizos, pociones, corazones, c\xF3digos de las bolas de cristal y conocimiento que has ganado, y la bajada empieza otra vez desde el principio. Esto no se puede deshacer."
   - key: settings.resetSave.status
     english: You have {0} Knowledge.
     spanish: Tienes {0} de Conocimiento.
@@ -137,16 +134,47 @@ MonoBehaviour:
     english: You fell
     spanish: "Te ca\xEDste"
   - key: death.blurb
-    english: 'Everything you carried down is gone: your Knowledge, your spells and
-      your hearts.'
-    spanish: "Todo lo que llevabas se perdi\xF3: tu Conocimiento, tus hechizos y
-      tus corazones."
+    english: 'Everything you carried down is gone: your Knowledge, your spells and your hearts. Only a crystal ball''s code can bring them back.'
+    spanish: "Todo lo que llevabas se perdi\xF3: tu Conocimiento, tus hechizos y tus corazones. Solo el c\xF3digo de una bola de cristal puede devolv\xE9rtelos."
   - key: death.startAgain
     english: Start again
     spanish: Empezar de nuevo
   - key: death.mainMenu
     english: Main menu
     spanish: "Men\xFA principal"
+  - key: code.enter
+    english: Enter code
+    spanish: "Usar c\xF3digo"
+  - key: code.title
+    english: Enter your code
+    spanish: "Escribe tu c\xF3digo"
+  - key: code.blurb
+    english: The five letters a crystal ball gave you. Type them, or change each one with up and down.
+    spanish: "Las cinco letras que te dio una bola de cristal. Escr\xEDbelas, o cambia cada una con arriba y abajo."
+  - key: code.wrong
+    english: No crystal ball knows that code. Try again.
+    spanish: "Ninguna bola de cristal conoce ese c\xF3digo. Prueba otra vez."
+  - key: code.confirm
+    english: Continue
+    spanish: Continuar
+  - key: code.cancel
+    english: Back
+    spanish: Volver
+  - key: code.replace.title
+    english: Leave this run?
+    spanish: "\xBFDejar esta partida?"
+  - key: code.replace.blurb
+    english: The code takes you back to the run it was given in. The one you are in now is lost, unless you remember a code from it.
+    spanish: "El c\xF3digo te lleva a la partida en la que te lo dieron. La que tienes ahora se pierde, a menos que recuerdes un c\xF3digo suyo."
+  - key: code.replace.confirm
+    english: Use the code
+    spanish: "Usar el c\xF3digo"
+  - key: code.replace.cancel
+    english: Keep this run
+    spanish: Seguir con esta
+  - key: checkpoint.remember
+    english: 'Remember:'
+    spanish: 'Recuerda:'
   - key: ability.fling.name
     english: Fling
     spanish: Impulso
@@ -208,10 +236,10 @@ MonoBehaviour:
     english: Mage Hand
     spanish: Mano de mago
   - key: ability.vine.desc
-    english: Call down a spectral hand to swing on, press the button again to let
-      go.
-    spanish: "Haz bajar una mano espectral para columpiarte, presiona otra vez el
-      bot\xF3n para soltarte."
+    english: Call down a spectral hand to swing on. Press again to swing to the next
+      one, or to let go.
+    spanish: "Cu\xE9lgate de una mano espectral. Presiona otra vez para pasar a la
+      siguiente, o para soltarte."
   - key: ability.vine.upgrade.0.title
     english: Wider swing
     spanish: "Vaiv\xE9n m\xE1s amplio"
@@ -228,8 +256,9 @@ MonoBehaviour:
     english: Staff
     spanish: "Bast\xF3n"
   - key: ability.staff.desc
-    english: A magical wooden staff that allows you to climb up or down.
-    spanish: "Un bast\xF3n m\xE1gico que te permite trepar o descender por las superficies."
+    english: Climb up or down. Hold to float it around, plant it and grab books.
+    spanish: "Trepa o desciende. Mant\xE9n para moverlo flotando, plantarlo y agarrar
+      libros."
   - key: ability.staff.upgrade.0.title
     english: Longer staff
     spanish: "Bast\xF3n m\xE1s largo"
@@ -246,10 +275,10 @@ MonoBehaviour:
     english: Telekinesis
     spanish: Telequinesis
   - key: ability.hand.desc
-    english: A wave of magic that opens magic doors and holds still the moving things
-      around you.
-    spanish: "Una onda de magia que abre las puertas m\xE1gicas y detiene las cosas
-      que se mueven a tu alrededor."
+    english: A wave of magic that opens magic doors, stops moving things and pulls books
+      to you.
+    spanish: "Una onda de magia que abre puertas m\xE1gicas, detiene lo que se mueve y
+      atrae libros."
   - key: ability.hand.upgrade.0.title
     english: Deeper sleep
     spanish: "Sue\xF1o profundo"
@@ -301,6 +330,9 @@ MonoBehaviour:
   - key: controls.spell
     english: Spell {0}
     spanish: Hechizo {0}
+  - key: controls.reset
+    english: Reset level (hold)
+    spanish: "Reiniciar (mant\xE9n)"
   - key: controls.loadout
     english: Spellbook
     spanish: Grimorio
@@ -358,6 +390,43 @@ MonoBehaviour:
   - key: levels.level9
     english: 9
     spanish: 9
+  - key: levels.findings
+    english: Level {0}
+    spanish: Nivel {0}
+  - key: levels.hearts
+    english: Heart Upgrades
+    spanish: Mejoras de vida
+  - key: levels.secrets
+    english: Secrets
+    spanish: Secretos
+  - key: levels.knowledge
+    english: Knowledge
+    spanish: Conocimiento
+  - key: levels.potions
+    english: Potions
+    spanish: Pociones
+  - key: levels.timed
+    english: Timed Rewards
+    spanish: Contrarreloj
+  - key: levels.locked
+    english: Finish the level before this one to see what it hides.
+    spanish: "Termina el nivel anterior para ver qu\xE9 esconde este."
+  - key: hud.potions
+    english: Potions
+    spanish: Pociones
+  - key: hud.reset
+    english: Hold to reset
+    spanish: "Mant\xE9n para reiniciar"
+  - key: potions.title
+    english: Every potion found!
+    spanish: "\xA1Todas las pociones!"
+  - key: potions.blurb
+    english: You gain a golden heart, for good. Not even falling can take it from you.
+    spanish: "Ganas un coraz\xF3n dorado para siempre. Ni una ca\xEDda te lo puede
+      quitar."
+  - key: potions.carryOn
+    english: Carry on
+    spanish: Seguir
   - key: end.title
     english: You managed to descend the tower!
     spanish: "\xA1Lograste descender la torre!"
@@ -377,5 +446,5 @@ MonoBehaviour:
     english: (toggle)
     spanish: (presionar)
   - key: hint.staff.hold
-    english: Hold to climb
-    spanish: "Mant\xE9n para trepar"
+    english: Hold to float and climb
+    spanish: "Mant\xE9n para flotar y trepar"

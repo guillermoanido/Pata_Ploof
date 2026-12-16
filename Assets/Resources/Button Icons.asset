@@ -89,6 +89,8 @@ MonoBehaviour:
     icon: {fileID: 21300000, guid: e5c8ce03ab7d49e18282a6a477264f27, type: 3}
   - control: '<Gamepad>/leftStickPress'
     icon: {fileID: 21300000, guid: cf85bd47ebdd4db5a4477d2ac2225c45, type: 3}
+  - control: '<Gamepad>/rightStickPress'
+    icon: {fileID: 21300000, guid: 199de76977d92334694914a96183d6f4, type: 3}
   - control: '<Gamepad>/dpad'
     icon: {fileID: 21300000, guid: 09826c90ce5542be8783db62f195c434, type: 3}
   - control: '<Gamepad>/dpad/left'

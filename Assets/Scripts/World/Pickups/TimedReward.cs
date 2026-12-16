@@ -64,7 +64,7 @@ namespace FallingWizard.World
         {
             foreach (Reward reward in rewards)
             {
-                if (reward.pickup == null)
+                if (reward.pickup == null || IsOnItsWayToTheWizard(reward.pickup))
                     continue;
 
                 reward.pickup.SetActive(false);
@@ -73,6 +73,9 @@ namespace FallingWizard.World
                     reward.fadedLook.SetActive(true);
             }
         }
+
+        static bool IsOnItsWayToTheWizard(GameObject pickup) =>
+            pickup.GetComponent<PulledPickup>() != null;
 
         bool IsAnyRewardLeft()
         {
