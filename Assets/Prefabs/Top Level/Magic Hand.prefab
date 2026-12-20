@@ -33,7 +33,7 @@ Transform:
   - {fileID: 1400390141}
   - {fileID: 1400390119}
   - {fileID: 1400390125}
-  - {fileID: 1800000102}
+  - {fileID: 236594023}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1400390129
@@ -51,13 +51,16 @@ MonoBehaviour:
   knotOffset: {x: 0, y: 0}
   length: 5
   maxSwing: 70
-  grabRange: 2.5
-  glowLook: {fileID: 1800000103}
-  rope: {fileID: 1400390127}
-  unrollTime: 0.25
-  staysDown: 1
+  graspRange: 1.5
+  glowLook: {fileID: 236594020}
+  shownOnceLearned: {fileID: 11400000, guid: 31b9fdde0c515f66baed76d98608061c, type: 2}
   knotLook: {fileID: 1400390117}
   calledLook: {fileID: 1400390140}
+  rope: {fileID: 1400390127}
+  ropeStart: 0.2
+  unrollTime: 0.08
+  settleTime: 0.35
+  staysDown: 1
 --- !u!1 &1400390117
 GameObject:
   m_ObjectHideFlags: 0
@@ -349,7 +352,7 @@ Animator:
   m_LinearVelocityBlending: 0
   m_StabilizeFeet: 0
   m_AnimatePhysics: 0
-  m_WarningMessage:
+  m_WarningMessage: 
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
@@ -371,18 +374,6 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1700000002, guid: dd5265d9f056438db21535386216bff5, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1700000002, guid: dd5265d9f056438db21535386216bff5, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1700000002, guid: dd5265d9f056438db21535386216bff5, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1700000002, guid: dd5265d9f056438db21535386216bff5, type: 3}
       propertyPath: m_LocalScale.x
       value: 1.2
       objectReference: {fileID: 0}
@@ -393,6 +384,18 @@ PrefabInstance:
     - target: {fileID: 1700000002, guid: dd5265d9f056438db21535386216bff5, type: 3}
       propertyPath: m_LocalScale.z
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1700000002, guid: dd5265d9f056438db21535386216bff5, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1700000002, guid: dd5265d9f056438db21535386216bff5, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1700000002, guid: dd5265d9f056438db21535386216bff5, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1700000002, guid: dd5265d9f056438db21535386216bff5, type: 3}
       propertyPath: m_LocalRotation.w
@@ -427,13 +430,13 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: dd5265d9f056438db21535386216bff5, type: 3}
---- !u!4 &1800000102 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1700000002, guid: dd5265d9f056438db21535386216bff5, type: 3}
-  m_PrefabInstance: {fileID: 1800000101}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &1800000103 stripped
+--- !u!1 &236594020 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1700000001, guid: dd5265d9f056438db21535386216bff5, type: 3}
+  m_PrefabInstance: {fileID: 1800000101}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &236594023 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1700000002, guid: dd5265d9f056438db21535386216bff5, type: 3}
   m_PrefabInstance: {fileID: 1800000101}
   m_PrefabAsset: {fileID: 0}

@@ -3,7 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using FallingWizard.Core;
 using FallingWizard.UI;
+using FallingWizard.World;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace FallingWizard.Menus
@@ -13,8 +17,7 @@ namespace FallingWizard.Menus
         [Tooltip("The worlds on the tower map, from the top of the tower to the bottom. The first " +
                  "level of the first world is always open, and each level after it opens once " +
                  "the level before it has been completed, so finishing a world's last level " +
-                 "opens the next world. A level ticked Is Optional, like the tutorial, sits " +
-                 "outside that chain. With cheats on, every level is open. The dotted line joins " +
+                 "opens the next world. With cheats on, every level is open. The dotted line joins " +
                  "the levels' numbers in this same order, from the first level to the last.")]
         public World[] worlds = new World[0];
 
@@ -39,16 +42,32 @@ namespace FallingWizard.Menus
                  "is a longer journey.")]
         [Min(0f)] public float secondsPerDot = 0.03f;
 
+        [Header("What Is Left To Find")]
+        [Tooltip("The panel beside the tower that says what has been found in the level under the " +
+                 "mouse, or the one selected with the keys or a controller. Leave it empty for " +
+                 "none.")]
+        public LevelFindings findings;
+
         [NonSerialized] bool isTravelling;
+        [NonSerialized] LevelCatalogue catalogue;
+        [NonSerialized] Level shown;
 
         void OnEnable() => Cheats.Toggled += OpenTheLevels;
 
         void Start()
         {
+            catalogue = Resources.Load<LevelCatalogue>(LevelCatalogue.ResourcePath);
             DrawTheDottedLine();
             WireThePips();
             OpenTheLevels();
-            ShowTheTallies();
+        }
+
+        void Update()
+        {
+            Level pointedAt = FindLevelPointedAt();
+
+            if (pointedAt != null && pointedAt != shown)
+                ShowFindingsOf(pointedAt);
         }
 
         void OnDisable() => Cheats.Toggled -= OpenTheLevels;
@@ -158,7 +177,7 @@ namespace FallingWizard.Menus
 
         void OpenTheLevels()
         {
-            GameObject deepestOpenPip = null;
+            Level deepestOpen = null;
             string sceneBefore = null;
 
             foreach (World world in worlds)
@@ -166,19 +185,72 @@ namespace FallingWizard.Menus
                 foreach (Level level in world.levels)
                 {
                     if (TryOpen(level, sceneBefore))
-                        deepestOpenPip = level.pip.gameObject;
+                        deepestOpen = level;
 
-                    if (!level.isOptional)
-                        sceneBefore = level.sceneName;
+                    sceneBefore = level.sceneName;
                 }
             }
 
-            Controls.Focus(deepestOpenPip);
+            Controls.Focus(deepestOpen != null ? deepestOpen.pip.gameObject : null);
+            MarkTheFinishedLevels();
+            ShowFindingsOf(shown ?? deepestOpen);
+        }
+
+        void MarkTheFinishedLevels()
+        {
+            foreach (World world in worlds)
+            {
+                foreach (Level level in world.levels)
+                {
+                    LevelCatalogue.Level contents = ContentsOf(level);
+
+                    if (level.everythingFoundLook != null)
+                        level.everythingFoundLook.SetActive(level.pip.interactable && contents != null &&
+                                                            contents.IsEverythingFound);
+                }
+            }
+        }
+
+        void ShowFindingsOf(Level level)
+        {
+            if (findings == null || level == null)
+                return;
+
+            shown = level;
+            findings.Show(level.pip.GetComponentInChildren<TMP_Text>().text, ContentsOf(level),
+                          level.pip.interactable);
+        }
+
+        LevelCatalogue.Level ContentsOf(Level level) =>
+            catalogue != null ? catalogue.Find(level.sceneName) : null;
+
+        Level FindLevelPointedAt()
+        {
+            foreach (World world in worlds)
+            {
+                foreach (Level level in world.levels)
+                {
+                    if (IsPointedAt((RectTransform)level.pip.transform))
+                        return level;
+                }
+            }
+
+            return null;
+        }
+
+        static bool IsPointedAt(RectTransform pip)
+        {
+            if (Controls.IsUsingKeys)
+                return EventSystem.current != null &&
+                       EventSystem.current.currentSelectedGameObject == pip.gameObject;
+
+            return Pointer.current != null && RectTransformUtility.RectangleContainsScreenPoint(
+                pip, Pointer.current.position.ReadValue());
         }
 
         static bool TryOpen(Level level, string sceneBefore)
         {
-            bool isOpen = (level.isOptional || IsUnlocked(sceneBefore)) && IsInTheBuild(level);
+            bool isOpen = IsUnlocked(sceneBefore) && IsInTheBuild(level);
 
             level.pip.interactable = isOpen;
 
@@ -200,18 +272,6 @@ namespace FallingWizard.Menus
                                  "so its pip stays locked.");
 
             return isBuilt;
-        }
-
-        void ShowTheTallies()
-        {
-            foreach (World world in worlds)
-            {
-                foreach (Level level in world.levels)
-                {
-                    if (level.tally != null)
-                        level.tally.Show(level.sceneName);
-                }
-            }
         }
 
         [Serializable]
@@ -237,14 +297,9 @@ namespace FallingWizard.Menus
                      "own art. Leave it empty for none.")]
             public GameObject lockedLook;
 
-            [Tooltip("The counts shown beside this level: how many of its rewards, secrets, " +
-                     "timed rewards and potions have been found, out of how many it holds. A " +
-                     "Level Tally prefab placed on the map. Leave it empty for none.")]
-            public LevelTally tally;
-
-            [Tooltip("An extra level, like the tutorial. It is always open, and the level after " +
-                     "it does not wait for it to be finished.")]
-            public bool isOptional;
+            [Tooltip("A child object shown once everything there is to find in this level has been " +
+                     "found. It stays hidden while the level is locked. Leave it empty for none.")]
+            public GameObject everythingFoundLook;
         }
     }
 }

@@ -68,7 +68,7 @@ namespace FallingWizard.UI
         void ResetAndLeave()
         {
             Close();
-            Progress.ResetSave();
+            Progress.EraseEverything();
             Game.LoadMainMenu();
         }
 

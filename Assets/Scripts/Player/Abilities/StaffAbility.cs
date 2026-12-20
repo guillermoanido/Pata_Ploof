@@ -5,74 +5,46 @@ namespace FallingWizard.Player
     [CreateAssetMenu(menuName = "Falling Wizard/Abilities/Staff", fileName = "Staff")]
     public class StaffAbility : Ability
     {
-        [Header("Controls")]
-        [Tooltip("A press shorter than this locks the staff looking down, or unlocks it. While " +
-                 "it is locked, the wizard climbs down it at the next ledge they reach - or, " +
-                 "stood on a Wooden Platform, straight down through the planks where they stand, " +
-                 "exactly like a ledge. Hold it longer and the staff raises instead.")]
-        [Min(0.01f)] public float tapSeconds = 0.2f;
+        [Header("Floating")]
+        [Tooltip("How the staff flies while the button is held, and how it plants itself. The same " +
+                 "at every rank: a longer staff only climbs higher and hangs lower.")]
+        public StaffFloating floating = new StaffFloating();
 
-        [Tooltip("Shown in the HUD slot while the staff is looking down. Empty keeps the normal icon.")]
-        public Sprite lookingDownIcon;
-
-        public override Sprite IconFor(PlayerLogic wizard) =>
-            wizard.IsStaffLookingDown && lookingDownIcon != null ? lookingDownIcon : icon;
-
-        public override void ModifyStats(PlayerLogic wizard, PlayerLogic.Modifiers stats) =>
+        public override void ModifyStats(PlayerLogic wizard, PlayerLogic.Modifiers stats)
+        {
             wizard.SelectStaff(wizard.spellbook.RankOf(this));
 
+            if (wizard.IsStaffFloating)
+                stats.IsRooted = true;
+        }
+
         public override bool CanCast(PlayerLogic wizard) =>
-            wizard.IsOnStaff || wizard.IsStaffLookingDown ||
-            (wizard.IsStaffFree && (wizard.movement.IsAtEdge || wizard.CanClimbHere ||
-                                     wizard.IsOnStaffPlatform));
+            wizard.IsOnStaff || wizard.IsStaffFloating || wizard.IsStaffWaiting ||
+            (wizard.IsStaffFree &&
+             (wizard.movement.IsGrounded || wizard.CanCatchLedge(floating, out _)));
 
         public override void OnHeld(PlayerLogic wizard, float heldSeconds, float fixedDeltaTime)
         {
             Aim aim = wizard.spellbook.StateOf<Aim>(this);
 
             if (!aim.isPressed)
-            {
-                aim.isPressed = true;
-                aim.hasLetGoOfTheStaff = wizard.IsOnStaff;
+                StartPress(wizard, aim);
 
-                if (aim.hasLetGoOfTheStaff)
-                    wizard.DropFromStaff();
-            }
+            if (wizard.IsOnStaff || wizard.IsStaffWaiting)
+                aim.hasPlantedTheStaff = true;
 
-            if (aim.hasLetGoOfTheStaff || heldSeconds < tapSeconds || !wizard.IsStaffFree)
+            if (aim.hasLetGoOfTheStaff)
                 return;
 
-            if (wizard.IsStaffLookingDown)
-                wizard.AimStaffDown(false);
-
-            wizard.RaiseStaff();
-            wizard.TryClimbStaff();
+            if (wizard.IsStaffFloating)
+                wizard.FloatStaff(fixedDeltaTime);
+            else if (wizard.IsStaffFree)
+                SendTheStaffOut(wizard, aim);
         }
 
-        public override void OnReleased(PlayerLogic wizard, float heldSeconds)
-        {
-            Aim aim = wizard.spellbook.StateOf<Aim>(this);
+        public override void OnReleased(PlayerLogic wizard, float heldSeconds) => EndPress(wizard);
 
-            bool tapped = heldSeconds <= tapSeconds && !aim.hasLetGoOfTheStaff;
-
-            aim.Clear();
-
-            if (tapped)
-            {
-                wizard.AimStaffDown(!wizard.IsStaffLookingDown);
-                return;
-            }
-
-            LowerStaffUnlessLookingDown(wizard);
-        }
-
-        public override void OnChargeLost(PlayerLogic wizard)
-        {
-            Aim aim = wizard.spellbook.StateOf<Aim>(this);
-
-            aim.Clear();
-            LowerStaffUnlessLookingDown(wizard);
-        }
+        public override void OnChargeLost(PlayerLogic wizard) => EndPress(wizard);
 
         public override string WhyNot(PlayerLogic wizard)
         {
@@ -92,51 +64,81 @@ namespace FallingWizard.Player
                 return "the staff is still being brought back to hand, " +
                        $"{wizard.Pole.CooldownLeft:0.00}s to go";
 
-            if (wizard.movement.TryFindLedgeEdge(out _))
-                return "the drop here is too shallow for the staff to reach down into";
-
             return ExplainWhyNoClimb(wizard.movement);
         }
 
-        static void LowerStaffUnlessLookingDown(PlayerLogic wizard)
+        protected override void Validate() => floating.Validate();
+
+        protected override void CleanUp(PlayerLogic wizard)
         {
-            if (!wizard.IsStaffLookingDown)
+            wizard.spellbook.StateOf<Aim>(this).Clear();
+            wizard.CallStaffBack();
+        }
+
+        static void StartPress(PlayerLogic wizard, Aim aim)
+        {
+            aim.isPressed = true;
+            aim.hasLetGoOfTheStaff = wizard.IsOnStaff;
+
+            if (wizard.IsOnStaff)
+                wizard.DropFromStaff();
+            else if (wizard.IsStaffWaiting)
+                wizard.CallStaffBack();
+        }
+
+        void EndPress(PlayerLogic wizard)
+        {
+            wizard.spellbook.StateOf<Aim>(this).Clear();
+
+            if (wizard.IsStaffFloating)
+                wizard.CallStaffBack();
+
+            wizard.LowerStaff();
+        }
+
+        void SendTheStaffOut(PlayerLogic wizard, Aim aim)
+        {
+            if (aim.hasPlantedTheStaff && wizard.movement.IsGrounded)
+            {
                 wizard.LowerStaff();
+                return;
+            }
+
+            wizard.RaiseStaff();
+            wizard.GrabBooksWithStaff();
+
+            if (!wizard.TryCatchLedge(floating))
+                wizard.TryLiftStaffOff(floating);
         }
 
         static string ExplainWhyNoClimb(PlayerLogic.Movement movement)
         {
             switch (movement.WhyNoClimb)
             {
-                case PlayerLogic.Movement.ClimbRefusal.NotStanding:
-                    return movement.catchLedgesInTheAir
-                        ? "there is nothing here to raise the staff against"
-                        : "you are not stood on anything to raise the staff from";
+                case PlayerLogic.Movement.ClimbRefusal.NotLooking:
+                    return "Catch Ledges In The Air is off, and you are not standing on anything " +
+                           "to float the staff from";
 
-                case PlayerLogic.Movement.ClimbRefusal.NoWall:
-                    return "the staff's hook is not touching anything - walk closer, or move " +
-                           "the Climb Check collider so it reaches further out";
+                case PlayerLogic.Movement.ClimbRefusal.NoLedge:
+                    return "there is no ledge within the staff's reach - get closer to one";
 
-                case PlayerLogic.Movement.ClimbRefusal.NothingOnTop:
-                    return "the hook is touching something, but there is no surface inside the " +
-                           "hook itself to catch on - it is against a face, not a lip";
+                case PlayerLogic.Movement.ClimbRefusal.TooFar:
+                    return "there is a ledge within the staff's reach, but it is too far from the " +
+                           "wizard to get on - see Mount Reach on the Staff asset";
 
-                case PlayerLogic.Movement.ClimbRefusal.LowEnoughToStepUp:
-                    return $"the top is only {movement.ClimbRise:0.00} boxes up, low enough to " +
-                           "walk up without the staff";
-
-                case PlayerLogic.Movement.ClimbRefusal.TooTall:
-                    return $"what the hook caught carries on above it, so there is no top to " +
-                           $"climb onto - the hook reaches {movement.ClimbReach:0.00} boxes up";
+                case PlayerLogic.Movement.ClimbRefusal.TooHigh:
+                    return $"the ledge is {movement.ClimbRise:0.00} boxes above the feet, higher " +
+                           "than this staff can climb";
 
                 case PlayerLogic.Movement.ClimbRefusal.NoRoomOnTop:
-                    return $"the top is {movement.ClimbRise:0.00} boxes up, which the staff can " +
-                           "reach, but the wizard does not fit standing on it - something is in " +
-                           "the way just past the lip";
+                    return $"the ledge is {movement.ClimbRise:0.00} boxes above the feet, which " +
+                           "the staff can reach, but the wizard does not fit standing on it - " +
+                           "something is in the way just past the lip";
 
                 case PlayerLogic.Movement.ClimbRefusal.NoHeadroom:
-                    return $"the top is {movement.ClimbRise:0.00} boxes up, which the staff can " +
-                           "reach, but something is in the way directly above the wizard's head";
+                    return $"the ledge is {movement.ClimbRise:0.00} boxes above the feet, which " +
+                           "the staff can reach, but something is in the way directly above the " +
+                           "wizard's head";
             }
 
             return null;
@@ -146,11 +148,13 @@ namespace FallingWizard.Player
         {
             public bool isPressed;
             public bool hasLetGoOfTheStaff;
+            public bool hasPlantedTheStaff;
 
             public void Clear()
             {
                 isPressed = false;
                 hasLetGoOfTheStaff = false;
+                hasPlantedTheStaff = false;
             }
         }
     }

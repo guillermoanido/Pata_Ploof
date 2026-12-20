@@ -30,10 +30,10 @@ namespace FallingWizard.Player
 
         [Header("Death")]
         [Tooltip("Seconds to wait once the wizard runs out of hearts, so the death can be seen, " +
-                 "before the message saying so comes up. The message offers to start again or " +
-                 "go back to the main menu. Dying wipes everything: Knowledge, spells, " +
-                 "upgrades, the loadout, bonus hearts, finished levels and taken pickups. " +
-                 "Settings are kept.")]
+                 "before the message saying so comes up. The message offers to start again, " +
+                 "enter a checkpoint code or go back to the main menu. Dying wipes everything: " +
+                 "Knowledge, spells, upgrades, the loadout, bonus hearts, finished levels and " +
+                 "taken pickups. Settings and checkpoint codes are kept.")]
         [Min(0f)] public float secondsBeforeDeathMessage = 2.5f;
 
         [Tooltip("Seconds the wizard hangs frozen in the air the moment they die, before the hop. " +
@@ -188,10 +188,13 @@ namespace FallingWizard.Player
                 return;
 
             screen.Choice(Loc.Get(Loc.Keys.DeathStartAgain), () => screen.CloseThen(StartAgain));
+            screen.Choice(Loc.Get(Loc.Keys.CodeEnter), () => screen.CloseThen(EnterCode));
             screen.Choice(Loc.Get(Loc.Keys.DeathMainMenu), () => screen.CloseThen(Game.LoadMainMenu));
         }
 
         static void StartAgain() => SkillScreen.Open(Game.LoadFirstLevel);
+
+        void EnterCode() => CodeScreen.Open(ShowDeathMessage);
 
         void OnDrawGizmosSelected() => logic.DrawGizmos(transform.position);
 

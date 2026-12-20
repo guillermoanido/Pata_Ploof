@@ -1,0 +1,266 @@
+using System;
+using System.Collections.Generic;
+using FallingWizard.Core;
+using UnityEngine;
+
+namespace FallingWizard.Player
+{
+    [Serializable]
+    public class StaffFloating
+    {
+        const float ShortestLeash = 0.5f;
+
+        [Tooltip("How far from the wizard the staff can float, in boxes, measured to the middle of " +
+                 "the staff.")]
+        [Min(ShortestLeash)] public float leash = 2f;
+
+        [Tooltip("How fast it floats at full tilt, in boxes per second.")]
+        [Min(0.1f)] public float speed = 5f;
+
+        [Tooltip("How quickly it gets going and stops, in boxes per second squared. Lower is " +
+                 "floatier; too low and it is hard to stop at a ledge.")]
+        [Min(1f)] public float acceleration = 30f;
+
+        [Header("Finding a Place")]
+        [Tooltip("How far to either side of the staff it can catch a ledge, in boxes. At 0.85, " +
+                 "holding the button at the edge of a drop and pushing down is enough to hang it " +
+                 "there, even with the wizard's toes over the edge.")]
+        [Min(0.1f)] public float catchDistance = 0.85f;
+
+        [Tooltip("Seconds a ledge has to stay in reach before the staff plants itself there. This " +
+                 "is what lets the player fly past a ledge they do not want. 0 takes the first " +
+                 "one it touches.")]
+        [Min(0f)] public float settleSeconds = 0.15f;
+
+        [Tooltip("Seconds the staff takes to swing into the place it found.")]
+        [Min(0f)] public float placeSeconds = 0.18f;
+
+        [Header("Planted and Waiting")]
+        [Tooltip("Widest gap between the wizard and the planted staff at which they can get on it, " +
+                 "in boxes. If they are already this close when it plants itself, they get on at " +
+                 "once, and a wizard falling past it this close grabs hold of it.")]
+        [Min(0f)] public float mountReach = 0.5f;
+
+        [Tooltip("A planted staff comes back on its own once the wizard is further than this from " +
+                 "it, in boxes. Keep it above Leash.")]
+        [Min(1f)] public float waitDistance = 4f;
+
+        [Tooltip("Seconds the staff takes to fly back to the wizard's hand.")]
+        [Min(0f)] public float returnSeconds = 0.2f;
+
+        [Header("Hover")]
+        [Tooltip("How far the staff's art bobs up and down while it floats, in boxes. Only the look.")]
+        [Min(0f)] public float bobHeight = 0.06f;
+
+        [Tooltip("Bobs per second.")]
+        [Min(0f)] public float bobSpeed = 1f;
+
+        public void Validate()
+        {
+            leash = Mathf.Max(ShortestLeash, leash);
+            waitDistance = Mathf.Max(leash, waitDistance);
+        }
+    }
+
+    public struct PlantingSpot
+    {
+        const float SameSpot = 0.2f;
+
+        public Vector2 Lip;
+        public int WallSide;
+
+        public bool IsThroughPlanks => WallSide == 0;
+
+        public bool IsSameAs(PlantingSpot other) =>
+            WallSide == other.WallSide && Vector2.Distance(Lip, other.Lip) <= SameSpot;
+    }
+
+    public class StaffFlight
+    {
+        const float Half = 0.5f;
+        const float BothSides = 2f;
+
+        const float Skin = 0.02f;
+
+        const float CoreHeight = 0.9f;
+
+        const float SteerDeadzone = 0.2f;
+
+        const int FacingLeft = -1;
+        const int FacingRight = 1;
+
+        static readonly List<Collider2D> Overlaps = new List<Collider2D>();
+        static readonly List<RaycastHit2D> Rays = new List<RaycastHit2D>();
+
+        readonly StaffFloating rules;
+        readonly Rigidbody2D wielder;
+        readonly Collider2D wielderHitbox;
+        readonly ContactFilter2D solid;
+        readonly Vector2 fullSize;
+        readonly float baseHeight;
+
+        Vector2 positionBefore;
+        Vector2 wielderBefore;
+        Vector2 velocity;
+
+        PlantingSpot spotInReach;
+        float secondsInReach;
+
+        public Vector2 Position { get; private set; }
+
+        public int Facing { get; private set; }
+
+        public bool IsInSight => CanSee(Position);
+
+        public Vector2 DrawnPosition
+        {
+            get
+            {
+                float sinceStep = (Time.time - Time.fixedTime) / Time.fixedDeltaTime;
+                return Vector2.Lerp(positionBefore, Position, sinceStep);
+            }
+        }
+
+        Vector2 Eye => wielderHitbox.bounds.center;
+
+        public StaffFlight(StaffFloating floating, Rigidbody2D body, Collider2D bodyHitbox,
+            ContactFilter2D solidGround, Vector2 poleCentre, Vector2 poleSize)
+        {
+            rules = floating;
+            wielder = body;
+            wielderHitbox = bodyHitbox;
+            solid = solidGround;
+            fullSize = poleSize;
+            baseHeight = poleCentre.y - poleSize.y * Half;
+        }
+
+        public void Begin(Vector2 from, int facing)
+        {
+            Position = from;
+            positionBefore = from;
+            wielderBefore = wielder.position;
+            velocity = Vector2.zero;
+            Facing = facing;
+        }
+
+        public void Fly(Vector2 steer, float fixedDeltaTime)
+        {
+            positionBefore = Position;
+
+            Vector2 wielderShift = wielder.position - wielderBefore;
+            wielderBefore = wielder.position;
+
+            TurnTowards(steer.x);
+
+            velocity = Vector2.MoveTowards(velocity, Vector2.ClampMagnitude(steer, 1f) * rules.speed,
+                rules.acceleration * fixedDeltaTime);
+
+            if (!IsFree(MakeShape(CoreHeight)))
+            {
+                PullFreeOfTheWall(fixedDeltaTime);
+                return;
+            }
+
+            Vector2 wanted = KeepOnTheLeash(Position + wielderShift + velocity * fixedDeltaTime);
+            Vector2 move = wanted - Position;
+
+            if (move.x != 0f && !CanSee(Position + new Vector2(move.x, 0f)))
+                move.y = FindWayBackIntoSight(fixedDeltaTime);
+
+            if (!TrySlide(new Vector2(0f, move.y)))
+                velocity.y = 0f;
+
+            if (!TrySlide(new Vector2(move.x, 0f)))
+                velocity.x = 0f;
+        }
+
+        public bool HasSettledOn(PlantingSpot spot, float fixedDeltaTime)
+        {
+            if (!spot.IsSameAs(spotInReach))
+                secondsInReach = 0f;
+
+            spotInReach = spot;
+            secondsInReach += fixedDeltaTime;
+
+            return secondsInReach >= rules.settleSeconds;
+        }
+
+        public void ForgetSpot() => secondsInReach = 0f;
+
+        void TurnTowards(float steer)
+        {
+            if (Mathf.Abs(steer) > SteerDeadzone)
+                Facing = steer < 0f ? FacingLeft : FacingRight;
+        }
+
+        Vector2 MakeShape(float height) =>
+            new Vector2(fullSize.x, Mathf.Min(height, fullSize.y)) - Vector2.one * (Skin * BothSides);
+
+        Vector2 CentreOf(Vector2 shape, Vector2 at) =>
+            new Vector2(at.x, at.y + baseHeight + Skin + shape.y * Half);
+
+        bool IsFree(Vector2 shape) =>
+            Physics2D.OverlapBox(CentreOf(shape, Position), shape, 0f, solid, Overlaps) == 0;
+
+        void PullFreeOfTheWall(float fixedDeltaTime)
+        {
+            velocity = Vector2.zero;
+            Position = Vector2.MoveTowards(Position, wielder.position, rules.speed * fixedDeltaTime);
+        }
+
+        Vector2 KeepOnTheLeash(Vector2 wanted)
+        {
+            var toMiddle = new Vector2(0f, baseHeight + fullSize.y * Half);
+            Vector2 fromEye = wanted + toMiddle - Eye;
+
+            return Eye + Vector2.ClampMagnitude(fromEye, rules.leash) - toMiddle;
+        }
+
+        float FindWayBackIntoSight(float fixedDeltaTime)
+        {
+            float middle = Position.y + baseHeight + fullSize.y * Half;
+            return Mathf.Clamp(Eye.y - middle, -rules.speed * fixedDeltaTime,
+                rules.speed * fixedDeltaTime);
+        }
+
+        bool TrySlide(Vector2 move)
+        {
+            float distance = move.magnitude;
+
+            if (distance <= 0f)
+                return true;
+
+            Vector2 way = move / distance;
+            float clear = MeasureClearWay(way, distance);
+            Vector2 next = Position + way * clear;
+
+            if (!CanSee(next))
+                return false;
+
+            Position = next;
+            return clear >= distance;
+        }
+
+        float MeasureClearWay(Vector2 way, float distance)
+        {
+            Vector2 whole = MakeShape(fullSize.y);
+            Vector2 shape = IsFree(whole) ? whole : MakeShape(CoreHeight);
+
+            if (Physics2D.BoxCast(CentreOf(shape, Position), shape, 0f, way, solid, Rays,
+                    distance + Skin) == 0)
+                return distance;
+
+            return Mathf.Clamp(Rays[0].distance - Skin, 0f, distance);
+        }
+
+        bool CanSee(Vector2 at)
+        {
+            var foot = new Vector2(at.x, at.y + baseHeight + Skin);
+            var top = new Vector2(foot.x, at.y + baseHeight + fullSize.y - Skin);
+
+            return IsClearTo(top) || IsClearTo((foot + top) * Half) || IsClearTo(foot);
+        }
+
+        bool IsClearTo(Vector2 point) => Physics2D.Linecast(Eye, point, solid, Rays) == 0;
+    }
+}

@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: hand
   displayName: Telekinesis
-  description: A wave of magic that opens magic doors and holds still the moving
-    things around you.
+  description: A wave of magic that opens magic doors, stops moving things and pulls
+    books to you.
   icon: {fileID: 8685077388864575728, guid: a6eef8dc9ca01b04891d8738ca935b7b, type: 3}
   cost: 5
   locked: 0

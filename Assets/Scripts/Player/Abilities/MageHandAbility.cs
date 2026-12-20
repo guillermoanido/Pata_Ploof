@@ -6,10 +6,38 @@ namespace FallingWizard.Player
     [CreateAssetMenu(menuName = "Falling Wizard/Abilities/Mage Hand", fileName = "Mage Hand")]
     public class MageHandAbility : Ability
     {
+        const float ShortestGrasp = 0.5f;
+
+        public const float LongestGrasp = 6f;
+
         const float WidestSwing = 89f;
 
+        const float StrongestPull = 6f;
+
+        const float LeastSteer = 0.3f;
+
+        const float LeastSpeed = 1f;
+
+        const float LeastAhead = 0.25f;
+
+        const float Half = 0.5f;
+
         [Header("Grasp")]
-        [Tooltip("Pressing again while hanging lets go. Off means only Jump lets go, which frees " +
+        [Tooltip("How far away a hand can still catch you, in boxes, measured to the nearest point " +
+                 "of the swing it would give you. One box is one mage. The glow, the press and the " +
+                 "outline drawn around every hand with Gizmos on all come from this one number, " +
+                 "except on a hand that sets its own Grasp Range. A floor, a wall or a shut " +
+                 "Magic Door in between always blocks it.")]
+        [Range(ShortestGrasp, LongestGrasp)] public float graspRange = 3.25f;
+
+        [Tooltip("How much the way you are heading counts when two hands are in reach, in boxes: a " +
+                 "hand straight ahead counts as this much nearer, one straight behind as this much " +
+                 "further. The stick decides the heading, or your flight with the stick let go. 0 " +
+                 "always takes the nearest.")]
+        [Range(0f, StrongestPull)] public float headingPull = 2f;
+
+        [Tooltip("Pressing again while hanging lets go, unless another hand is in reach ahead of " +
+                 "you: then it swings you straight over to that one. Off means only Jump lets go, which frees " +
                  "the button up but makes a mistimed grab harder to undo.")]
         public bool pressAgainToLetGo = true;
 
@@ -17,141 +45,174 @@ namespace FallingWizard.Player
         [Tooltip("One block per rank. Element 0 is what learning it gives you.")]
         public Tier[] tiers = { new Tier() };
 
-        public override void ModifyStats(PlayerLogic wizard, PlayerLogic.Modifiers stats)
-        {
-            if (!wizard.spellbook.IsReadyToCast(this))
-                return;
-
-            MagicHand vine = FindHandToGrab(wizard);
-
-            if (vine != null)
-                vine.GlowThisStep();
-        }
-
         public override bool CanCast(PlayerLogic wizard) =>
-            wizard.IsOnVine ? pressAgainToLetGo : FindHandToGrab(wizard) != null;
+            (wizard.IsOnVine && pressAgainToLetGo) || FindHandToGrab(wizard) != null;
 
         public override string WhyNot(PlayerLogic wizard)
         {
             if (wizard.IsOnVine)
-                return "'press again to let go' is switched off on this spell";
-
-            if (wizard.State != PlayerState.Normal)
-                return $"you are {wizard.State} and cannot reach for anything";
+                return "no other hand is in reach ahead, and 'press again to let go' is switched off on this spell";
 
             if (!wizard.CanGrabVine)
-                return "you only just let go of one";
+                return $"you are {wizard.State} and cannot reach for anything";
 
-            return WhyNoVineIsInReach(wizard);
+            return WhyNoHandIsInReach(wizard);
         }
 
         public override bool OnCast(PlayerLogic wizard)
         {
-            if (wizard.IsOnVine)
-            {
-                LetGo(wizard);
-                return true;
-            }
+            MagicHand next = FindHandToGrab(wizard);
 
-            MagicHand vine = FindHandToGrab(wizard);
+            if (next != null)
+                return wizard.TryGrabVine(DescribeHold(next, wizard));
 
-            if (vine == null || !wizard.TryGrabVine(DescribeHold(wizard, vine)))
+            if (!wizard.IsOnVine || !pressAgainToLetGo)
                 return false;
 
-            vine.CallDown();
-
-            wizard.spellbook.StateOf<Grip>(this).held = vine;
+            wizard.LetGoOfVine();
             return true;
         }
 
-        protected override void Validate() => ValidateTiers(tiers);
+        public MagicHand FindHandToShow(PlayerLogic wizard)
+        {
+            Tell tell = wizard.spellbook.StateOf<Tell>(this);
 
-        protected override void CleanUp(PlayerLogic wizard) => LetGo(wizard);
+            if (tell.frame != Time.frameCount)
+            {
+                tell.frame = Time.frameCount;
+                tell.hand = IsReadyInASlot(wizard) ? FindHandToGrab(wizard) : null;
+            }
+
+            return tell.hand;
+        }
+
+        public bool CanTake(PlayerLogic wizard, MagicHand hand) =>
+            !IsHeldOrResting(wizard, hand) &&
+            wizard.vine.TryFindHang(DescribeHold(hand, wizard), wizard.movement.Position, out _);
+
+        public PlayerLogic.Vine.Hold DescribeHold(MagicHand hand, int rank)
+        {
+            Tier tier = TierAt(tiers, rank);
+
+            return new PlayerLogic.Vine.Hold
+            {
+                Anchor = hand.Knot,
+                Length = hand.length,
+
+                MaxSwingDegrees = Mathf.Min(hand.maxSwing, tier.maxSwing),
+                ClimbSpeed = tier.climbSpeed,
+                Reach = ReachOf(hand),
+            };
+        }
+
+        protected override void Validate()
+        {
+            graspRange = Mathf.Clamp(graspRange, ShortestGrasp, LongestGrasp);
+            headingPull = Mathf.Clamp(headingPull, 0f, StrongestPull);
+
+            ValidateTiers(tiers);
+        }
+
+        protected override void CleanUp(PlayerLogic wizard) => wizard.LetGoOfVine();
 
         MagicHand FindHandToGrab(PlayerLogic wizard)
         {
             if (!wizard.CanGrabVine)
                 return null;
 
-            MagicHand resting = FindRestingHand(wizard);
-            MagicHand closest = null;
-            float closestGap = float.MaxValue;
+            Vector2 heading = FindHeading(wizard);
+            MagicHand best = null;
+            float shortest = float.MaxValue;
 
-            foreach (MagicHand vine in MagicHand.All)
+            foreach (MagicHand hand in MagicHand.All)
             {
-                float gap = vine.DistanceTo(wizard.movement.Position);
+                float ahead = Vector2.Dot(heading, FindWayTo(wizard, hand));
 
-                if (vine == resting || gap > vine.grabRange || gap >= closestGap)
+                if (wizard.IsOnVine && ahead < LeastAhead)
                     continue;
 
-                if (!wizard.CanHoldVine(DescribeHold(wizard, vine)))
+                float distance = DistanceTo(wizard, hand);
+
+                if (distance > ReachOf(hand) || distance - ahead * headingPull >= shortest ||
+                    !CanTake(wizard, hand))
                     continue;
 
-                closestGap = gap;
-                closest = vine;
+                shortest = distance - ahead * headingPull;
+                best = hand;
             }
 
-            return closest;
+            return best;
         }
 
-        MagicHand FindRestingHand(PlayerLogic wizard)
+        float ReachOf(MagicHand hand) =>
+            hand.graspRange > 0f ? Mathf.Max(ShortestGrasp, hand.graspRange) : graspRange;
+
+        static Vector2 FindHeading(PlayerLogic wizard)
         {
-            Grip grip = wizard.spellbook.StateOf<Grip>(this);
+            Vector2 stick = wizard.Steering.Move;
 
-            return Time.time < grip.freeAgainAt ? grip.letGoOf : null;
+            if (stick.magnitude > LeastSteer)
+                return stick.normalized;
+
+            Vector2 velocity = wizard.IsOnVine
+                ? wizard.vine.SwingVelocity
+                : wizard.movement.Velocity;
+
+            return velocity.magnitude > LeastSpeed ? velocity.normalized : Vector2.zero;
         }
 
-        PlayerLogic.Vine.Hold DescribeHold(PlayerLogic wizard, MagicHand vine)
+        static Vector2 FindWayTo(PlayerLogic wizard, MagicHand hand)
         {
-            Tier tier = PickTier(tiers, wizard);
+            Vector2 middle = hand.Knot + Vector2.down * (hand.length * Half);
 
-            return new PlayerLogic.Vine.Hold
-            {
-                Anchor = vine.Knot,
-                Length = vine.length,
-
-                MaxSwingDegrees = Mathf.Min(vine.maxSwing, tier.maxSwing),
-                ClimbSpeed = tier.climbSpeed,
-                SnapLimit = vine.grabRange,
-            };
+            return (middle - wizard.movement.Position).normalized;
         }
 
-        string WhyNoVineIsInReach(PlayerLogic wizard)
+        float DistanceTo(PlayerLogic wizard, MagicHand hand) =>
+            wizard.vine.DistanceToSwing(DescribeHold(hand, wizard), wizard.movement.Position);
+
+        PlayerLogic.Vine.Hold DescribeHold(MagicHand hand, PlayerLogic wizard) =>
+            DescribeHold(hand, wizard.spellbook.RankOf(this));
+
+        bool IsHeldOrResting(PlayerLogic wizard, MagicHand hand) =>
+            hand.IsBeingRidden || IsResting(wizard, hand);
+
+        bool IsResting(PlayerLogic wizard, MagicHand hand) =>
+            wizard.vine.HasJustLeft(hand.Knot, PickTier(tiers, wizard).sameHandCooldown);
+
+        bool IsReadyInASlot(PlayerLogic wizard)
+        {
+            if (wizard.IsStunned)
+                return false;
+
+            foreach (PlayerLogic.Spellbook.Slot slot in wizard.spellbook.Slots)
+                if (slot.Ability == this)
+                    return wizard.spellbook.IsReadyToCast(slot);
+
+            return false;
+        }
+
+        string WhyNoHandIsInReach(PlayerLogic wizard)
         {
             if (MagicHand.All.Count == 0)
                 return "there is not a single Magic Hand in this scene";
 
-            MagicHand vine = MagicHand.Nearest(wizard.movement.Position, FindRestingHand(wizard));
+            bool isOneBlocked = false;
 
-            if (vine == null)
-                return "no Magic Hand is close enough that you did not just let go of - look " +
-                       "for one that has started glowing";
-
-            float snap = wizard.GrabSnapDistance(DescribeHold(wizard, vine));
-
-            if (snap > vine.grabRange)
-                return $"the hand would have to drag you {snap:0.0} boxes to reach it, further " +
-                       $"than its Grab Range of {vine.grabRange:0.0} - get level with the rope " +
-                       "rather than standing over where it is tied";
-
-            return "the ground is in the way: the rope cannot hang through anything solid, and " +
-                   "the hand cannot pull you through it either";
-        }
-
-        void LetGo(PlayerLogic wizard)
-        {
-            Grip grip = wizard.spellbook.StateOf<Grip>(this);
-
-            if (grip.held != null)
+            foreach (MagicHand hand in MagicHand.All)
             {
-                grip.held.RollUp();
-                grip.letGoOf = grip.held;
-                grip.freeAgainAt = Time.time + PickTier(tiers, wizard).sameHandCooldown;
-                grip.held = null;
+                if (DistanceTo(wizard, hand) > ReachOf(hand))
+                    continue;
+
+                if (IsResting(wizard, hand))
+                    return "you only just let go of that hand";
+
+                isOneBlocked |= !CanTake(wizard, hand);
             }
 
-            if (wizard.IsOnVine)
-                wizard.LetGoOfVine();
+            return isOneBlocked
+                ? "there is a wall, a floor or a shut door between you and the hand"
+                : "no Magic Hand is close enough - look for one that has started glowing";
         }
 
         [System.Serializable]
@@ -178,11 +239,10 @@ namespace FallingWizard.Player
             }
         }
 
-        class Grip
+        class Tell
         {
-            public MagicHand held;
-            public MagicHand letGoOf;
-            public float freeAgainAt;
+            public int frame;
+            public MagicHand hand;
         }
     }
 }

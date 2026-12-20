@@ -1,0 +1,8 @@
+{
+    "version": 1,
+    "potions": [
+        "potion1-1:potion"
+    ],
+    "hasReward": false,
+    "isRewardNews": false
+}

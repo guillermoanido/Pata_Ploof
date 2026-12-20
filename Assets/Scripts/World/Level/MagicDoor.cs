@@ -19,14 +19,6 @@ namespace FallingWizard.World
                  "switches off.")]
         public GameObject openLook;
 
-        [Header("Secret")]
-        [Tooltip("Ticked, this door hides a secret: opening it is counted beside its level on " +
-                 "the Level Select, and it is remembered the way a pickup is - it stays open, " +
-                 "even after quitting, until the wizard dies. Unticked, it is a plain door that " +
-                 "is shut again every time the level is played. It is remembered by where it " +
-                 "stands, so moving it makes it a new secret.")]
-        public bool countsAsSecret = true;
-
         Collider2D[] solidParts;
         string key;
 
@@ -34,24 +26,26 @@ namespace FallingWizard.World
 
         void Awake()
         {
+            key = KeyIn(SceneManager.GetActiveScene().name);
             ShowOpen(false);
             solidParts = GetComponentsInChildren<Collider2D>();
-            key = Progress.SpotKey(KeyPrefix, SceneManager.GetActiveScene().name, transform.position);
-
-            if (countsAsSecret && Progress.IsTaken(key))
-                Open();
         }
+
+        public string KeyIn(string scene) =>
+            SaveKey.For(KeyPrefix, scene, transform.position);
 
         public bool TryOpen()
         {
             if (IsOpen)
                 return false;
 
-            Open();
+            IsOpen = true;
 
-            if (countsAsSecret)
-                Progress.MarkFound(key, SceneManager.GetActiveScene().name, Find.Secret);
+            foreach (Collider2D part in solidParts)
+                part.enabled = false;
 
+            ShowOpen(true);
+            Progress.MarkTaken(key);
             return true;
         }
 
@@ -62,16 +56,6 @@ namespace FallingWizard.World
 
             if (openLook != null)
                 openLook.SetActive(isOpen);
-        }
-
-        void Open()
-        {
-            IsOpen = true;
-
-            foreach (Collider2D part in solidParts)
-                part.enabled = false;
-
-            ShowOpen(true);
         }
     }
 }

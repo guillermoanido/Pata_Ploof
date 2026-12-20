@@ -29,6 +29,12 @@ namespace FallingWizard.UI
                  "same digit art as the timed reward clock.")]
         public DigitRow knowledgeDigits = new DigitRow();
 
+        [Header("Potions")]
+        [Tooltip("The potion counter under the Knowledge one. It is switched off while there is " +
+                 "no wizard, and fills itself in through its own Potion Counter component. Leave " +
+                 "it empty for no counter.")]
+        public GameObject potionCounter;
+
         [Header("Spells")]
         [Tooltip("Draw a dimmed slot for an empty button, so the bar never shifts around and the " +
                  "player can see there is room for more.")]
@@ -57,38 +63,22 @@ namespace FallingWizard.UI
                  "stays switched off. Leave it empty for no health bar.")]
         public Image blipTemplate;
 
-        [Tooltip("The blip for a heart earned from a Heart Upgrade, copied once per earned heart " +
-                 "and placed where this template sits, after the ordinary blips - so the player " +
-                 "can see at a glance which hearts are extra. They are the first to be lost. Its " +
-                 "sprite and colour are its own: this is where the gold comes from. The template " +
-                 "itself stays switched off. Leave it empty and earned hearts look like the rest.")]
-        public Image bonusBlipTemplate;
+        [Tooltip("The same for a golden heart: one gained on top of Starting Health, from a Heart " +
+                 "Upgrade or from finding every potion. Place it after the ordinary blip, so the " +
+                 "golden ones come last. It stays switched off too. Leave it empty and they look " +
+                 "like the others.")]
+        public Image goldenBlipTemplate;
 
-        [Tooltip("Colour of a blip for a heart already lost. Hearts still held keep the colour " +
-                 "their template has.")]
+        [Tooltip("Colour of a blip for a heart already lost. Hearts still held show the sprite " +
+                 "exactly as drawn.")]
         public Color lostTint = new Color(0.35f, 0.18f, 0.28f, 1f);
-
-        [Header("Pace")]
-        [Tooltip("The pace sign: the boot, and anything shown with it like the Walk button, " +
-                 "under one object. It is switched off while there is no wizard. Leave it empty " +
-                 "for no sign.")]
-        public GameObject paceSign;
-
-        [Tooltip("A child of the pace sign shown while the wizard runs, which is how they start. " +
-                 "Your own art - a boot with speed lines, say.")]
-        public GameObject runningLook;
-
-        [Tooltip("A child of the pace sign shown instead while walk mode is on. Your own art - " +
-                 "the same boot standing still, say.")]
-        public GameObject walkingLook;
 
         readonly List<HudSlot> slots = new List<HudSlot>();
         readonly List<Image> blips = new List<Image>();
-        readonly List<Color> heldColours = new List<Color>();
 
         PlayerCharacter boundWizard;
         int builtVersion = NotBuilt;
-        int builtBonusHearts = NotBuilt;
+        int goldenBlips;
 
         void Awake()
         {
@@ -98,8 +88,8 @@ namespace FallingWizard.UI
             if (blipTemplate != null)
                 blipTemplate.gameObject.SetActive(false);
 
-            if (bonusBlipTemplate != null)
-                bonusBlipTemplate.gameObject.SetActive(false);
+            if (goldenBlipTemplate != null)
+                goldenBlipTemplate.gameObject.SetActive(false);
 
             if (spellBar == null || slotTemplate == null)
                 Debug.LogError("The HUD is missing part of its rig. It wants a spell bar with one " +
@@ -116,8 +106,8 @@ namespace FallingWizard.UI
                 spellBar.gameObject.SetActive(showing);
 
             ShowKnowledge(showing);
+            ShowPotions(showing);
             ShowHealthBar(showing);
-            ShowPace(showing);
 
             if (!showing)
                 return;
@@ -147,25 +137,16 @@ namespace FallingWizard.UI
                 knowledgeDigits.Show(Progress.Scrap);
         }
 
+        void ShowPotions(bool showing)
+        {
+            if (potionCounter != null)
+                potionCounter.SetActive(showing && PotionHunt.Total > 0);
+        }
+
         void ShowHealthBar(bool showing)
         {
             if (blipTemplate != null)
                 blipTemplate.transform.parent.gameObject.SetActive(showing);
-        }
-
-        void ShowPace(bool showing)
-        {
-            bool isWalking = showing && boundWizard.Logic.Steering.IsWalking;
-
-            Show(paceSign, showing);
-            Show(runningLook, showing && !isWalking);
-            Show(walkingLook, isWalking);
-        }
-
-        static void Show(GameObject look, bool isShown)
-        {
-            if (look != null && look.activeSelf != isShown)
-                look.SetActive(isShown);
         }
 
         void RebuildSpellBarIfChanged()
@@ -221,36 +202,29 @@ namespace FallingWizard.UI
             if (blipTemplate == null)
                 return;
 
-            if (blips.Count != health.Max || builtBonusHearts != health.Bonus)
-                BuildBlips(health);
+            if (blips.Count != health.Max || goldenBlips != health.Golden)
+                BuildBlips(health.Max - health.Golden, health.Golden);
 
             for (int i = 0; i < blips.Count; i++)
-                blips[i].color = i < health.Current ? heldColours[i] : lostTint;
+                blips[i].color = i < health.Current ? Color.white : lostTint;
         }
 
-        void BuildBlips(PlayerLogic.Health health)
+        void BuildBlips(int ordinary, int golden)
         {
             foreach (Image blip in blips)
                 Destroy(blip.gameObject);
 
             blips.Clear();
-            heldColours.Clear();
-            builtBonusHearts = health.Bonus;
+            goldenBlips = golden;
 
-            AddBlips(blipTemplate, health.Max - health.Bonus);
-            AddBlips(bonusBlipTemplate != null ? bonusBlipTemplate : blipTemplate, health.Bonus);
+            AddBlips(blipTemplate, ordinary);
+            AddBlips(goldenBlipTemplate != null ? goldenBlipTemplate : blipTemplate, golden);
         }
 
         void AddBlips(Image template, int count)
         {
             for (int i = 0; i < count; i++)
-            {
-                Image blip = Instantiate(template, template.transform.parent);
-                blip.transform.SetSiblingIndex(template.transform.GetSiblingIndex());
-                blip.gameObject.SetActive(true);
-                blips.Add(blip);
-                heldColours.Add(template.color);
-            }
+                blips.Add(Ui.CopyOf(template.gameObject).GetComponent<Image>());
         }
     }
 }

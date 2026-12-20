@@ -446,6 +446,34 @@ levels.level9
   EN: 9
   ES: 9
 
+levels.findings
+  EN: Level {0}
+  ES: Nivel {0}
+
+levels.hearts
+  EN: Heart Upgrades
+  ES: Mejoras de vida
+
+levels.secrets
+  EN: Secrets
+  ES: Secretos
+
+levels.knowledge
+  EN: Knowledge
+  ES: Conocimiento
+
+levels.potions
+  EN: Potions
+  ES: Pociones
+
+levels.timed
+  EN: Timed Rewards
+  ES: Contrarreloj
+
+levels.locked
+  EN: Finish the level before this one to see what it hides.
+  ES: Termina el nivel anterior para ver qué esconde este.
+
 end.title
   EN: You managed to descend the tower!
   ES: ¡Lograste descender la torre!

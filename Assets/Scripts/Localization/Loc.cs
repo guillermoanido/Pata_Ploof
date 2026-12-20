@@ -172,6 +172,19 @@ namespace FallingWizard.Localization
             public const string DeathStartAgain = "death.startAgain";
             public const string DeathMainMenu = "death.mainMenu";
 
+            public const string LevelsFindings = "levels.findings";
+
+            public const string CodeEnter = "code.enter";
+            public const string CodeWrong = "code.wrong";
+            public const string CodeReplaceTitle = "code.replace.title";
+            public const string CodeReplaceBlurb = "code.replace.blurb";
+            public const string CodeReplaceConfirm = "code.replace.confirm";
+            public const string CodeReplaceCancel = "code.replace.cancel";
+
+            public const string PotionsTitle = "potions.title";
+            public const string PotionsBlurb = "potions.blurb";
+            public const string PotionsCarryOn = "potions.carryOn";
+
             public const string EndTitle = "end.title";
             public const string EndBlurb = "end.blurb";
             public const string EndLevelSelect = "end.levelSelect";

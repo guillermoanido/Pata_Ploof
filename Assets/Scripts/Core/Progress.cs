@@ -22,17 +22,13 @@ namespace FallingWizard.Core
         const char LegacyListSeparator = ';';
         const char LegacyRankSeparator = ':';
 
-        const char FindSeparator = '|';
-
-        const float SpotKeySteps = 4f;
-
         static readonly Dictionary<string, int> ranks = new Dictionary<string, int>();
         static readonly string[] equipped = new string[SlotCount];
 
         static readonly HashSet<string> taken = new HashSet<string>();
         static readonly HashSet<string> completedLevels = new HashSet<string>();
 
-        static readonly Dictionary<string, int> finds = new Dictionary<string, int>();
+        static string runId = string.Empty;
 
         static bool isSaveFileUnreadable;
         static bool hasWarnedAboutUnreadable;
@@ -42,6 +38,9 @@ namespace FallingWizard.Core
         public static int BonusHearts { get; private set; }
 
         public static bool IsSpendingFree { get; set; }
+
+        public static bool HasAnythingToLose =>
+            Scrap > 0 || BonusHearts > 0 || taken.Count > 0 || completedLevels.Count > 0;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay() => Clear();
@@ -158,23 +157,15 @@ namespace FallingWizard.Core
             return true;
         }
 
-        public static string SpotKey(string prefix, string sceneName, Vector2 spot) =>
-            $"{prefix}{sceneName}:" +
-            $"{Mathf.RoundToInt(spot.x * SpotKeySteps)},{Mathf.RoundToInt(spot.y * SpotKeySteps)}";
-
         public static bool IsTaken(string id) => !string.IsNullOrEmpty(id) && taken.Contains(id);
 
-        public static void MarkFound(string id, string sceneName, Find kind)
+        public static void MarkTaken(string id)
         {
             if (string.IsNullOrEmpty(id) || !taken.Add(id))
                 return;
 
-            finds[FindKey(sceneName, kind)] = FoundIn(sceneName, kind) + 1;
             Save();
         }
-
-        public static int FoundIn(string sceneName, Find kind) =>
-            finds.TryGetValue(FindKey(sceneName, kind), out int count) ? count : 0;
 
         public static void AddScrap(int amount)
         {
@@ -214,6 +205,32 @@ namespace FallingWizard.Core
             DeleteLegacyPlayerPrefs();
         }
 
+        public static void EraseEverything()
+        {
+            ResetSave();
+            Checkpoints.EraseAll();
+            Keepsakes.EraseAll();
+        }
+
+        public static string NameThisRun()
+        {
+            if (string.IsNullOrEmpty(runId))
+            {
+                runId = Guid.NewGuid().ToString();
+                Save();
+            }
+
+            return runId;
+        }
+
+        public static SaveData TakeSnapshot() => Pack();
+
+        public static void Restore(SaveData snapshot)
+        {
+            Unpack(snapshot);
+            Save();
+        }
+
         static void PayScrap(int cost)
         {
             if (!IsSpendingFree)
@@ -235,8 +252,6 @@ namespace FallingWizard.Core
             equipped[first] = equipped[second];
             equipped[second] = firstKey;
         }
-
-        static string FindKey(string sceneName, Find kind) => $"{sceneName}{FindSeparator}{kind}";
 
         static void Save()
         {
@@ -267,6 +282,7 @@ namespace FallingWizard.Core
             var data = new SaveData
             {
                 version = FormatVersion,
+                runId = runId,
                 scrap = Scrap,
                 bonusHearts = BonusHearts,
                 loadout = new string[SlotCount],
@@ -278,7 +294,6 @@ namespace FallingWizard.Core
             data.ranks = PackRanks();
             data.taken = MakeSortedCopy(taken);
             data.completedLevels = MakeSortedCopy(completedLevels);
-            data.finds = PackFinds();
 
             return data;
         }
@@ -299,17 +314,6 @@ namespace FallingWizard.Core
             var sorted = new List<string>(values);
             sorted.Sort(StringComparer.Ordinal);
             return sorted;
-        }
-
-        static List<FindEntry> PackFinds()
-        {
-            List<string> keys = MakeSortedCopy(finds.Keys);
-            var entries = new List<FindEntry>(keys.Count);
-
-            foreach (string key in keys)
-                entries.Add(new FindEntry { key = key, count = finds[key] });
-
-            return entries;
         }
 
         static void Load()
@@ -344,6 +348,7 @@ namespace FallingWizard.Core
             if (data == null)
                 data = new SaveData();
 
+            runId = data.runId ?? string.Empty;
             Scrap = Mathf.Max(0, data.scrap);
             BonusHearts = Mathf.Max(0, data.bonusHearts);
 
@@ -351,7 +356,6 @@ namespace FallingWizard.Core
             FillLoadout(data.loadout);
             Refill(taken, data.taken);
             Refill(completedLevels, data.completedLevels);
-            UnpackFinds(data.finds);
         }
 
         static void UnpackRanks(List<RankEntry> entries)
@@ -388,20 +392,6 @@ namespace FallingWizard.Core
             foreach (string value in values)
                 if (!string.IsNullOrEmpty(value))
                     target.Add(value);
-        }
-
-        static void UnpackFinds(List<FindEntry> entries)
-        {
-            finds.Clear();
-
-            if (entries == null)
-                return;
-
-            foreach (FindEntry entry in entries)
-            {
-                if (entry != null && !string.IsNullOrEmpty(entry.key))
-                    finds[entry.key] = Mathf.Max(0, entry.count);
-            }
         }
 
         static bool TryImportLegacyPlayerPrefs()
@@ -477,40 +467,33 @@ namespace FallingWizard.Core
             ranks.Clear();
             taken.Clear();
             completedLevels.Clear();
-            finds.Clear();
 
             for (int i = 0; i < SlotCount; i++)
                 equipped[i] = string.Empty;
 
+            runId = string.Empty;
             Scrap = 0;
             BonusHearts = 0;
         }
 
         [Serializable]
-        class SaveData
+        public class SaveData
         {
             public int version;
+            public string runId;
             public int scrap;
             public int bonusHearts;
             public string[] loadout;
             public List<RankEntry> ranks;
             public List<string> taken;
             public List<string> completedLevels;
-            public List<FindEntry> finds;
         }
 
         [Serializable]
-        class RankEntry
+        public class RankEntry
         {
             public string key;
             public int rank;
-        }
-
-        [Serializable]
-        class FindEntry
-        {
-            public string key;
-            public int count;
         }
     }
 }

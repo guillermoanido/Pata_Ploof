@@ -3,18 +3,19 @@ using UnityEngine.Rendering.Universal;
 
 namespace FallingWizard.World
 {
-    [RequireComponent(typeof(Camera))]
+    [RequireComponent(typeof(Camera), typeof(PixelPerfectCamera))]
     public class IntroZoom : MonoBehaviour
     {
-        [Tooltip("How close the camera starts when the level begins, as a camera Size. 5.625 is " +
-                 "what the Pixel Perfect Camera shows in every other level on a 1080p screen. " +
-                 "It then eases out to the size this camera's own Pixel Perfect Camera asks for, " +
-                 "so that component still decides where the level ends up - give it a bigger " +
-                 "Reference Resolution for a wider view. Pixels are only whole-sized again once " +
-                 "the pull back is over.")]
-        [Min(0.1f)] public float startSize = 5.625f;
+        const float Half = 0.5f;
 
-        [Tooltip("Seconds the camera holds the start size before it begins to pull back.")]
+        [Tooltip("How close the camera starts when the level begins, written like the Reference " +
+                 "Resolution on the Pixel Perfect Camera beside this: the art pixels on screen. " +
+                 "640 x 360 is the usual close-up, the one every other level uses. It then eases " +
+                 "out to the Reference Resolution of that Pixel Perfect Camera, so that is still " +
+                 "where the level ends up.")]
+        public Vector2Int startView = new Vector2Int(640, 360);
+
+        [Tooltip("Seconds the camera holds the start view before it begins to pull back.")]
         [Min(0f)] public float holdSeconds = 0.3f;
 
         [Tooltip("Seconds the pull back takes. It eases in and out, so it never jolts.")]
@@ -22,26 +23,19 @@ namespace FallingWizard.World
 
         Camera view;
         PixelPerfectCamera pixelPerfect;
-        float endSize;
         float elapsed;
+
+        void OnValidate()
+        {
+            startView = Vector2Int.Max(startView, Vector2Int.one);
+        }
 
         void Awake()
         {
             view = GetComponent<Camera>();
             pixelPerfect = GetComponent<PixelPerfectCamera>();
-        }
-
-        void Start()
-        {
-            endSize = view.orthographicSize;
-
-            if (pixelPerfect != null)
-            {
-                endSize = pixelPerfect.orthographicSize;
-                pixelPerfect.enabled = false;
-            }
-
-            view.orthographicSize = startSize;
+            pixelPerfect.enabled = false;
+            view.orthographicSize = FindWholeZoomSize(startView);
         }
 
         void Update()
@@ -49,17 +43,29 @@ namespace FallingWizard.World
             elapsed += Time.deltaTime;
 
             float progress = zoomSeconds <= 0f ? 1f : Mathf.Clamp01((elapsed - holdSeconds) / zoomSeconds);
-            view.orthographicSize = Mathf.Lerp(startSize, endSize, Mathf.SmoothStep(0f, 1f, progress));
+            ShowZoom(Mathf.SmoothStep(0f, 1f, progress));
 
             if (progress >= 1f)
-                HandBackToPixelPerfect();
+                HandOver();
         }
 
-        void HandBackToPixelPerfect()
+        void ShowZoom(float pulledBack)
         {
-            if (pixelPerfect != null)
-                pixelPerfect.enabled = true;
+            var endView = new Vector2Int(pixelPerfect.refResolutionX, pixelPerfect.refResolutionY);
 
+            view.orthographicSize = Mathf.Lerp(FindWholeZoomSize(startView),
+                FindWholeZoomSize(endView), pulledBack);
+        }
+
+        float FindWholeZoomSize(Vector2Int reference)
+        {
+            int zoom = Mathf.Min(view.pixelWidth / reference.x, view.pixelHeight / reference.y);
+            return view.pixelHeight * Half / (Mathf.Max(zoom, 1) * pixelPerfect.assetsPPU);
+        }
+
+        void HandOver()
+        {
+            pixelPerfect.enabled = true;
             enabled = false;
         }
     }
