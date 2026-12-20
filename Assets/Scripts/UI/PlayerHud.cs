@@ -73,6 +73,19 @@ namespace FallingWizard.UI
                  "exactly as drawn.")]
         public Color lostTint = new Color(0.35f, 0.18f, 0.28f, 1f);
 
+        [Header("Pace")]
+        [Tooltip("The pace sign: the boot and the Walk button under it, in one object. It is " +
+                 "switched off while there is no wizard. Leave it empty for no sign.")]
+        public GameObject paceSign;
+
+        [Tooltip("A child of the pace sign shown while the wizard runs, which is how they start. " +
+                 "Your own art - a boot with speed lines, say.")]
+        public GameObject runningLook;
+
+        [Tooltip("A child of the pace sign shown instead while walk mode is on. Your own art - " +
+                 "the same boot standing still, say.")]
+        public GameObject walkingLook;
+
         readonly List<HudSlot> slots = new List<HudSlot>();
         readonly List<Image> blips = new List<Image>();
 
@@ -108,6 +121,7 @@ namespace FallingWizard.UI
             ShowKnowledge(showing);
             ShowPotions(showing);
             ShowHealthBar(showing);
+            ShowPace(showing);
 
             if (!showing)
                 return;
@@ -147,6 +161,21 @@ namespace FallingWizard.UI
         {
             if (blipTemplate != null)
                 blipTemplate.transform.parent.gameObject.SetActive(showing);
+        }
+
+        void ShowPace(bool showing)
+        {
+            bool isWalking = showing && boundWizard.Logic.Steering.IsWalking;
+
+            Show(paceSign, showing);
+            Show(runningLook, showing && !isWalking);
+            Show(walkingLook, isWalking);
+        }
+
+        static void Show(GameObject look, bool isShown)
+        {
+            if (look != null && look.activeSelf != isShown)
+                look.SetActive(isShown);
         }
 
         void RebuildSpellBarIfChanged()

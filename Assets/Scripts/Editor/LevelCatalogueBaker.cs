@@ -106,6 +106,8 @@ namespace FallingWizard.EditorTools
                     return Findable.Heart;
                 case Pickup.Gift.Potion:
                     return Findable.Potion;
+                case Pickup.Gift.Spell:
+                    return Findable.Spell;
                 default:
                     return Findable.Knowledge;
             }

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using FallingWizard.Core;
+using FallingWizard.Localization;
 using FallingWizard.UI;
 using FallingWizard.World;
 using TMPro;
@@ -93,7 +94,10 @@ namespace FallingWizard.Menus
             foreach (World world in worlds)
             {
                 foreach (Level level in world.levels)
-                    stops.Add((RectTransform)level.pip.transform);
+                {
+                    if (!level.isOptional)
+                        stops.Add((RectTransform)level.pip.transform);
+                }
             }
 
             return stops;
@@ -187,7 +191,8 @@ namespace FallingWizard.Menus
                     if (TryOpen(level, sceneBefore))
                         deepestOpen = level;
 
-                    sceneBefore = level.sceneName;
+                    if (!level.isOptional)
+                        sceneBefore = level.sceneName;
                 }
             }
 
@@ -217,9 +222,13 @@ namespace FallingWizard.Menus
                 return;
 
             shown = level;
-            findings.Show(level.pip.GetComponentInChildren<TMP_Text>().text, ContentsOf(level),
-                          level.pip.interactable);
+            findings.Show(TitleOf(level), ContentsOf(level), level.pip.interactable);
         }
+
+        static string TitleOf(Level level) =>
+            string.IsNullOrEmpty(level.titleKey)
+                ? Loc.Format(Loc.Keys.LevelsFindings, level.pip.GetComponentInChildren<TMP_Text>().text)
+                : Loc.Get(level.titleKey);
 
         LevelCatalogue.Level ContentsOf(Level level) =>
             catalogue != null ? catalogue.Find(level.sceneName) : null;
@@ -250,7 +259,7 @@ namespace FallingWizard.Menus
 
         static bool TryOpen(Level level, string sceneBefore)
         {
-            bool isOpen = IsUnlocked(sceneBefore) && IsInTheBuild(level);
+            bool isOpen = (level.isOptional || IsUnlocked(sceneBefore)) && IsInTheBuild(level);
 
             level.pip.interactable = isOpen;
 
@@ -300,6 +309,14 @@ namespace FallingWizard.Menus
             [Tooltip("A child object shown once everything there is to find in this level has been " +
                      "found. It stays hidden while the level is locked. Leave it empty for none.")]
             public GameObject everythingFoundLook;
+
+            [Tooltip("An extra level, like the tutorial. It is always open, the level after it " +
+                     "does not wait for it, and the dotted line leaves it out.")]
+            public bool isOptional;
+
+            [Tooltip("The Game Text key of the name the findings panel shows for this level. Leave " +
+                     "it empty for 'Level' and the number on its button.")]
+            public string titleKey;
         }
     }
 }

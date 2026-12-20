@@ -1,3 +1,4 @@
+using FallingWizard.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -11,21 +12,41 @@ namespace FallingWizard.Core
 
         const string MainMenuScene = "Main Menu";
 
-        public static bool IsPaused { get; private set; }
+        static bool isPausedByAScreen;
+        static bool isHoldingTheWizard;
+        static bool isChangingScene;
+        static bool isLeavingTheScene;
+
+        public static bool IsPaused => isPausedByAScreen || isHoldingTheWizard || isChangingScene;
 
         static bool ShouldStartWithTutorial =>
             !GameSettings.HasFinishedTutorial && Application.CanStreamedLevelBeLoaded(TutorialScene);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetOnPlay() => ClearPause();
+        static void ResetOnPlay()
+        {
+            isHoldingTheWizard = false;
+            isChangingScene = false;
+            isLeavingTheScene = false;
+            ClearPause();
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void FadeInTheFirstScene()
+        {
+            HoldTheWorld();
+            ScreenTransition.Uncover(LetTheWorldGo);
+        }
 
         public static void SetPaused(bool paused)
         {
-            if (IsPaused == paused)
+            if (isPausedByAScreen == paused)
                 return;
 
             ApplyPause(paused);
         }
+
+        public static void HoldTheWizard() => isHoldingTheWizard = true;
 
         public static void LoadMainMenu() => Load(MainMenuScene);
 
@@ -56,9 +77,38 @@ namespace FallingWizard.Core
 #endif
         }
 
+        static void HoldTheWorld()
+        {
+            isChangingScene = true;
+            RunOrStopTheClock();
+        }
+
+        static void LetTheWorldGo()
+        {
+            isChangingScene = false;
+            RunOrStopTheClock();
+        }
+
+        static void RunOrStopTheClock() =>
+            Time.timeScale = isPausedByAScreen || isChangingScene ? 0f : 1f;
+
         static void Load(string sceneName)
         {
+            if (isLeavingTheScene)
+                return;
+
+            isLeavingTheScene = true;
             ClearPause();
+            HoldTheWorld();
+            Ui.ClaimScreen();
+            ScreenTransition.Cover(() => Swap(sceneName), LetTheWorldGo);
+        }
+
+        static void Swap(string sceneName)
+        {
+            isLeavingTheScene = false;
+            isHoldingTheWizard = false;
+            Ui.ReleaseScreen();
             SceneManager.LoadScene(sceneName);
         }
 
@@ -66,9 +116,9 @@ namespace FallingWizard.Core
 
         static void ApplyPause(bool paused)
         {
-            IsPaused = paused;
-            Time.timeScale = paused ? 0f : 1f;
+            isPausedByAScreen = paused;
             AudioListener.pause = paused;
+            RunOrStopTheClock();
         }
     }
 }

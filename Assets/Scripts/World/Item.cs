@@ -41,9 +41,6 @@ namespace FallingWizard.World
 
         protected virtual void OnPlayerInside(PlayerCharacter wizard, float fixedDeltaTime) { }
 
-        protected virtual bool IsTouchedBy(Collider2D other, PlayerCharacter wizard) =>
-            other == wizard.Hurtbox;
-
         protected static void ShowLook(GameObject look, bool isShown)
         {
             if (look != null)
@@ -80,14 +77,14 @@ namespace FallingWizard.World
             return wizard;
         }
 
-        PlayerCharacter FindTheWizard(Collider2D other)
+        static PlayerCharacter FindTheWizard(Collider2D other)
         {
             Rigidbody2D body = other.attachedRigidbody;
             if (body == null)
                 return null;
 
             var wizard = body.GetComponent<PlayerCharacter>();
-            return wizard != null && IsTouchedBy(other, wizard) ? wizard : null;
+            return wizard != null && other == wizard.Hurtbox ? wizard : null;
         }
     }
 }

@@ -19,6 +19,8 @@ namespace FallingWizard.Core
 
         static readonly List<Checkpoint> saved = new List<Checkpoint>();
 
+        static Checkpoint dueBack;
+
         static bool isFileUnreadable;
         static bool hasWarnedAboutUnreadable;
 
@@ -39,17 +41,45 @@ namespace FallingWizard.Core
 
         public static string Save(string level)
         {
-            string run = Progress.NameThisRun();
-            Checkpoint checkpoint = TakeOut(run, level) ??
-                                    new Checkpoint { code = MakeUnusedCode(), level = level };
+            Checkpoint checkpoint = Keep(level);
 
-            checkpoint.progress = Progress.TakeSnapshot();
-            saved.Add(checkpoint);
-
-            DropTheOldestIn(level);
             Write();
-
             return checkpoint.code;
+        }
+
+        public static string SaveAt(string level, Vector2 spot)
+        {
+            Checkpoint checkpoint = Keep(level);
+
+            checkpoint.hasSpot = true;
+            checkpoint.x = spot.x;
+            checkpoint.y = spot.y;
+
+            Write();
+            return checkpoint.code;
+        }
+
+        public static bool TryGoBack(out string level)
+        {
+            dueBack = saved.FindLast(checkpoint =>
+                checkpoint.hasSpot && Progress.IsThisRun(checkpoint.progress.runId));
+
+            level = dueBack != null ? dueBack.level : string.Empty;
+
+            if (dueBack != null)
+                Progress.Restore(dueBack.progress);
+
+            return dueBack != null;
+        }
+
+        public static bool TryTakeSpot(string level, out Vector2 spot)
+        {
+            Checkpoint due = dueBack;
+
+            dueBack = null;
+            spot = due != null ? new Vector2(due.x, due.y) : Vector2.zero;
+
+            return due != null && due.level == level;
         }
 
         public static bool TryFind(string code, out Checkpoint found)
@@ -69,6 +99,7 @@ namespace FallingWizard.Core
         static void Forget()
         {
             saved.Clear();
+            dueBack = null;
             isFileUnreadable = false;
             hasWarnedAboutUnreadable = false;
         }
@@ -76,6 +107,19 @@ namespace FallingWizard.Core
         static bool IsWhole(Checkpoint checkpoint) =>
             checkpoint != null && checkpoint.progress != null && checkpoint.progress.version > 0 &&
             !string.IsNullOrEmpty(checkpoint.code) && !string.IsNullOrEmpty(checkpoint.level);
+
+        static Checkpoint Keep(string level)
+        {
+            string run = Progress.NameThisRun();
+            Checkpoint checkpoint = TakeOut(run, level) ??
+                                    new Checkpoint { code = MakeUnusedCode(), level = level };
+
+            checkpoint.progress = Progress.TakeSnapshot();
+            saved.Add(checkpoint);
+
+            DropTheOldestIn(level);
+            return checkpoint;
+        }
 
         static Checkpoint TakeOut(string run, string level)
         {
@@ -147,6 +191,9 @@ namespace FallingWizard.Core
         {
             public string code;
             public string level;
+            public bool hasSpot;
+            public float x;
+            public float y;
             public Progress.SaveData progress;
         }
 

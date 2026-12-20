@@ -116,14 +116,14 @@ MonoBehaviour:
     english: '{0}: press a spell button to put it there.'
     spanish: "{0}: presiona un bot\xF3n de hechizo para ponerlo ah\xED."
   - key: skill.hint.locked
-    english: '{0} is not learned yet.'
-    spanish: "A\xFAn no lo aprendiste {0}."
+    english: '{0} is still hidden somewhere in the tower.'
+    spanish: "{0} sigue escondido en alg\xFAn lugar de la torre."
   - key: skill.next
     english: 'Next level: {0}'
     spanish: 'Siguiente nivel: {0}'
-  - key: skill.learn
-    english: Learn - {0}
-    spanish: Aprender - {0}
+  - key: skill.find
+    english: Find it in the tower
+    spanish: "B\xFAscalo en la torre"
   - key: skill.mastered
     english: Mastered
     spanish: Perfeccionado
@@ -390,6 +390,12 @@ MonoBehaviour:
   - key: levels.level9
     english: 9
     spanish: 9
+  - key: levels.tutorial
+    english: Tutorial
+    spanish: Tutorial
+  - key: levels.levelTutorial
+    english: T
+    spanish: T
   - key: levels.findings
     english: Level {0}
     spanish: Nivel {0}
@@ -405,6 +411,9 @@ MonoBehaviour:
   - key: levels.potions
     english: Potions
     spanish: Pociones
+  - key: levels.spells
+    english: Spells
+    spanish: Hechizos
   - key: levels.timed
     english: Timed Rewards
     spanish: Contrarreloj
@@ -439,6 +448,18 @@ MonoBehaviour:
   - key: end.mainMenu
     english: Main menu
     spanish: "Men\xFA principal"
+  - key: title.pressAnyButton
+    english: Press any button
+    spanish: "Presiona cualquier bot\xF3n"
+  - key: complete.title
+    english: Level complete!
+    spanish: "\xA1Nivel completado!"
+  - key: complete.found
+    english: You found
+    spanish: Encontraste
+  - key: complete.continue
+    english: Continue
+    spanish: Continuar
   - key: hint.walk.safe
     english: Walk over hazards without tripping.
     spanish: Camina sobre los peligros sin tropezar.

@@ -20,6 +20,13 @@ namespace FallingWizard.World
                  "else: remembering it is up to the player.")]
         public TMP_Text code;
 
+        [Header("Coming Back")]
+        [Tooltip("Where the wizard stands when a death brings them back here: a child of this " +
+                 "object, to move as you like. With a spot, dying after touching this no longer " +
+                 "wipes the run: the wizard comes back here with everything as it was at the " +
+                 "touch. Leave it empty and this only gives a code, and death wipes the run.")]
+        public Transform wizardSpot;
+
         void Awake() => ShowTheRightLook(false);
 
         protected override void OnPlayerEntered(PlayerCharacter wizard)
@@ -27,7 +34,10 @@ namespace FallingWizard.World
             if (!wizard.Logic.health.IsAlive)
                 return;
 
-            string letters = Checkpoints.Save(SceneManager.GetActiveScene().name);
+            string level = SceneManager.GetActiveScene().name;
+            string letters = wizardSpot != null
+                ? Checkpoints.SaveAt(level, wizardSpot.position)
+                : Checkpoints.Save(level);
 
             if (code != null)
                 code.text = letters;

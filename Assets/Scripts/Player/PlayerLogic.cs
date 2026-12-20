@@ -3223,6 +3223,12 @@ namespace FallingWizard.Player
             public bool IsReadyToCast(Slot slot) =>
                 slot.IsCooledDown && (slot.HasUsesLeft || !slot.Ability.IsCountedCast(owner));
 
+            public bool IsReadyToCast(Ability spell)
+            {
+                Slot slot = SlotOf(spell);
+                return slot != null && IsReadyToCast(slot);
+            }
+
             public bool HasUsesLeft(Ability spell)
             {
                 Slot slot = SlotOf(spell);

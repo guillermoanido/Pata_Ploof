@@ -11,6 +11,7 @@ namespace FallingWizard.World
         Knowledge,
         Potion,
         Timed,
+        Spell,
     }
 
     public class LevelCatalogue : ScriptableObject

@@ -14,6 +14,7 @@ namespace FallingWizard.World
         const string ScrapPrefix = "scrap";
         const string HeartPrefix = "heart";
         const string PotionPrefix = "potion";
+        const string SpellPrefix = "spell";
 
         [Header("Identity")]
         [Tooltip("Leave empty and this pickup is remembered by where it stands, which survives " +
@@ -40,8 +41,15 @@ namespace FallingWizard.World
                  "stays taken, even after quitting, until the wizard dies - death wipes " +
                  "everything, and it is back. A Potion is kept for good, deaths included, and " +
                  "finding every one gives a golden heart forever. Use the Potion prefab, and " +
-                 "give each one its own Id.")]
+                 "give each one its own Id. A Spell teaches the spell below and puts it on the " +
+                 "first free button; it is the only way to learn one. Use the Spell Pickup " +
+                 "prefab.")]
         public Gift gives = Gift.Knowledge;
+
+        [Tooltip("Spells only. The spell this teaches: drag it in from Assets/Abilities. In " +
+                 "the editor, choosing one puts that spell's icon on the Art child's Sprite " +
+                 "Renderer, where you can still swap it for any sprite you like.")]
+        public Ability spell;
 
         [Tooltip("How many, for Knowledge and Hearts; a Potion is always one. For Knowledge, how " +
                  "much goes into the purse. For a Heart, the " +
@@ -50,8 +58,9 @@ namespace FallingWizard.World
         [FormerlySerializedAs("hearts")]
         [Min(1)] public int amount = 1;
 
-        [Tooltip("Hearts only. Knowledge given instead when the wizard already has as many " +
-                 "hearts as they can ever get. Never leave a player standing over dead loot.")]
+        [Tooltip("Hearts and Spells. Knowledge given instead when the wizard already has as many " +
+                 "hearts as they can ever get, or already knows the spell. Never leave a player " +
+                 "standing over dead loot.")]
         [FormerlySerializedAs("scrapIfFull")]
         [Min(0)] public int knowledgeIfFull = 3;
 
@@ -81,10 +90,20 @@ namespace FallingWizard.World
                         return HeartPrefix;
                     case Gift.Potion:
                         return PotionPrefix;
+                    case Gift.Spell:
+                        return SpellPrefix;
                     default:
                         return ScrapPrefix;
                 }
             }
+        }
+
+        void OnValidate()
+        {
+            var art = GetComponentInChildren<SpriteRenderer>(true);
+
+            if (gives == Gift.Spell && spell != null && spell.icon != null && art != null)
+                art.sprite = spell.icon;
         }
 
         void Awake()
@@ -155,6 +174,10 @@ namespace FallingWizard.World
                 case Gift.Potion:
                     GivePotion(wizard);
                     break;
+                case Gift.Spell:
+                    GiveSpell(wizard);
+                    Progress.MarkTaken(Key);
+                    break;
                 default:
                     Progress.AddScrap(amount);
                     Progress.MarkTaken(Key);
@@ -174,11 +197,35 @@ namespace FallingWizard.World
             wizard.Logic.GrowPermanentHearts();
         }
 
+        void GiveSpell(PlayerCharacter wizard)
+        {
+            if (spell == null)
+            {
+                Debug.LogWarning($"'{name}' gives a Spell but its Spell slot is empty, so it " +
+                                 "gave nothing. Drag a spell in from Assets/Abilities.", this);
+                return;
+            }
+
+            if (Progress.Owns(spell.Key))
+            {
+                Progress.AddScrap(knowledgeIfFull);
+                return;
+            }
+
+            Progress.Grant(spell.Key);
+
+            if (!spell.locked && Progress.FirstEmptySlot() != Progress.NoSlot)
+                Progress.Equip(Progress.FirstEmptySlot(), spell.Key);
+
+            wizard.Logic.spellbook.Reload();
+        }
+
         public enum Gift
         {
             Knowledge,
             Heart,
             Potion,
+            Spell,
         }
     }
 }

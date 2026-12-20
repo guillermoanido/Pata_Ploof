@@ -4,6 +4,7 @@ using FallingWizard.Localization;
 using FallingWizard.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace FallingWizard.Player
 {
@@ -33,7 +34,9 @@ namespace FallingWizard.Player
                  "before the message saying so comes up. The message offers to start again, " +
                  "enter a checkpoint code or go back to the main menu. Dying wipes everything: " +
                  "Knowledge, spells, upgrades, the loadout, bonus hearts, finished levels and " +
-                 "taken pickups. Settings and checkpoint codes are kept.")]
+                 "taken pickups. Settings and checkpoint codes are kept. After touching a " +
+                 "Checkpoint the wizard comes back to it instead, this long after dying, with " +
+                 "everything as it was at the touch.")]
         [Min(0f)] public float secondsBeforeDeathMessage = 2.5f;
 
         [Tooltip("Seconds the wizard hangs frozen in the air the moment they die, before the hop. " +
@@ -62,8 +65,11 @@ namespace FallingWizard.Player
         static PlayerCharacter instance;
 
         Controls controls;
+        string checkpointLevel;
 
         public static PlayerCharacter Instance => instance;
+
+        public bool HasComeBack { get; private set; }
 
         public PlayerLogic Logic => logic;
 
@@ -101,6 +107,8 @@ namespace FallingWizard.Player
             controls = new Controls();
 
             logic.health.SetBaseHealth(startingHealth);
+            StandOnTheCheckpoint();
+
             logic.Attach(GetComponent<Rigidbody2D>(), FindArt(), Hitbox, staves);
             logic.Died += OnDied;
         }
@@ -131,6 +139,16 @@ namespace FallingWizard.Player
             return true;
         }
 
+        void StandOnTheCheckpoint()
+        {
+            if (!Checkpoints.TryTakeSpot(SceneManager.GetActiveScene().name, out Vector2 spot))
+                return;
+
+            transform.position = spot;
+            GetComponent<Rigidbody2D>().position = spot;
+            HasComeBack = true;
+        }
+
         Collider2D FindHurtbox()
         {
             Transform child = transform.Find(HurtboxObjectName);
@@ -159,10 +177,17 @@ namespace FallingWizard.Player
 
         void OnDied()
         {
-            Progress.ResetSave();
+            bool isComingBack = Checkpoints.TryGoBack(out checkpointLevel);
+
+            if (!isComingBack)
+                Progress.ResetSave();
+
             StartCoroutine(HopOffTheScreen());
-            Invoke(nameof(ShowDeathMessage), secondsBeforeDeathMessage);
+            Invoke(isComingBack ? nameof(GoBackToTheCheckpoint) : nameof(ShowDeathMessage),
+                secondsBeforeDeathMessage);
         }
+
+        void GoBackToTheCheckpoint() => Game.LoadLevel(checkpointLevel);
 
         IEnumerator HopOffTheScreen()
         {
@@ -192,7 +217,7 @@ namespace FallingWizard.Player
             screen.Choice(Loc.Get(Loc.Keys.DeathMainMenu), () => screen.CloseThen(Game.LoadMainMenu));
         }
 
-        static void StartAgain() => SkillScreen.Open(Game.LoadFirstLevel);
+        static void StartAgain() => Game.LoadFirstLevel();
 
         void EnterCode() => CodeScreen.Open(ShowDeathMessage);
 

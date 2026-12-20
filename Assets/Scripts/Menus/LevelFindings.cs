@@ -1,5 +1,4 @@
 using System;
-using FallingWizard.Localization;
 using FallingWizard.World;
 using TMPro;
 using UnityEngine;
@@ -9,7 +8,8 @@ namespace FallingWizard.Menus
     public class LevelFindings : MonoBehaviour
     {
         [Tooltip("The level's name at the top. The words are 'levels.findings' in Game Text, where " +
-                 "{0} is the number on the level's button.")]
+                 "{0} is the number on the level's button, unless the level has a Title Key of its " +
+                 "own in the Worlds list.")]
         public TMP_Text title;
 
         [Tooltip("Shown instead of the rows while the level is locked, so it does not give away " +
@@ -22,7 +22,7 @@ namespace FallingWizard.Menus
 
         public void Show(string levelName, LevelCatalogue.Level level, bool isOpen)
         {
-            title.text = Loc.Format(Loc.Keys.LevelsFindings, levelName);
+            title.text = levelName;
 
             if (lockedNote != null)
                 lockedNote.SetActive(!isOpen);

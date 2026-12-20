@@ -51,6 +51,18 @@ namespace FallingWizard.World
             smoothPosition = transform.position;
         }
 
+        void Start()
+        {
+            PlayerCharacter target = PlayerCharacter.Instance;
+
+            if (target == null || !target.HasComeBack)
+                return;
+
+            smoothPosition = new Vector3(target.transform.position.x + offset.x,
+                target.transform.position.y + offset.y, transform.position.z);
+            transform.position = smoothPosition;
+        }
+
         void LateUpdate()
         {
             PlayerCharacter target = PlayerCharacter.Instance;

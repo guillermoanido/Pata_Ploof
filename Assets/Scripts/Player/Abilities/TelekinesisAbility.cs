@@ -7,6 +7,9 @@ namespace FallingWizard.Player
     [CreateAssetMenu(menuName = "Falling Wizard/Abilities/Telekinesis", fileName = "Telekinesis")]
     public class TelekinesisAbility : Ability
     {
+        const string AuraName = "Telekinesis Aura";
+        const string ReachName = "Telekinesis Reach";
+
         const float ShortestReach = 1f;
         const float ShortestSleep = 0.5f;
 
@@ -16,12 +19,25 @@ namespace FallingWizard.Player
         [Tooltip("How far the push of magic reaches, in boxes, all round the wizard. A mage is " +
                  "one box. It is the same at every rank: upgrades make things stay stopped " +
                  "longer, never reach further. Doors, hazards and moving platforms answer through " +
-                 "walls; books only come when nothing solid is in the way.")]
+                 "walls; books only come when nothing solid is in the way. While the spell is " +
+                 "ready and has something to act on, the wizard's 'Telekinesis Aura' and " +
+                 "'Telekinesis Reach' children are switched on, and the particle circle of the " +
+                 "second is sized to this number, so it draws the edge of the reach.")]
         [Min(ShortestReach)] public float reach = 4f;
 
         [Header("Ranks")]
         [Tooltip("One block per rank. Element 0 is what learning it gives you.")]
         public Tier[] tiers = { new Tier() };
+
+        public override void OnEquipped(PlayerLogic wizard) => ShowAura(wizard, false);
+
+        public override void ModifyStats(PlayerLogic wizard, PlayerLogic.Modifiers stats)
+        {
+            bool isAvailable = wizard.spellbook.IsReadyToCast(this) && CanCast(wizard);
+
+            if (isAvailable != wizard.spellbook.StateOf<Aura>(this).isShown)
+                ShowAura(wizard, isAvailable);
+        }
 
         public override bool CanCast(PlayerLogic wizard) =>
             wizard.State == PlayerState.Normal && CountThingsToMove(wizard) > 0;
@@ -58,6 +74,29 @@ namespace FallingWizard.Player
         {
             reach = Mathf.Max(ShortestReach, reach);
             ValidateTiers(tiers);
+        }
+
+        protected override void CleanUp(PlayerLogic wizard) => ShowAura(wizard, false);
+
+        void ShowAura(PlayerLogic wizard, bool isShown)
+        {
+            Aura aura = wizard.spellbook.StateOf<Aura>(this);
+
+            aura.isShown = isShown;
+            aura.glow.Show(wizard, this, isShown);
+            aura.area.Show(wizard, this, isShown);
+
+            if (isShown)
+                FitToReach(aura.area.Find(wizard, this));
+        }
+
+        void FitToReach(GameObject area)
+        {
+            if (area == null || !area.TryGetComponent(out ParticleSystem particles))
+                return;
+
+            ParticleSystem.ShapeModule shape = particles.shape;
+            shape.radius = reach;
         }
 
         int CountThingsToMove(PlayerLogic wizard)
@@ -125,6 +164,13 @@ namespace FallingWizard.Player
             [Min(ShortestSleep)] public float sleepSeconds = 3f;
 
             public void Validate() => sleepSeconds = Mathf.Max(ShortestSleep, sleepSeconds);
+        }
+
+        class Aura
+        {
+            public readonly WizardEffect glow = new WizardEffect(AuraName);
+            public readonly WizardEffect area = new WizardEffect(ReachName);
+            public bool isShown;
         }
     }
 }

@@ -163,7 +163,7 @@ namespace FallingWizard.Localization
             public const string SkillHintMove = "skill.hint.move";
             public const string SkillHintLocked = "skill.hint.locked";
             public const string SkillNext = "skill.next";
-            public const string SkillLearn = "skill.learn";
+            public const string SkillFind = "skill.find";
             public const string SkillMastered = "skill.mastered";
             public const string SkillLearned = "skill.learned";
 
@@ -189,6 +189,8 @@ namespace FallingWizard.Localization
             public const string EndBlurb = "end.blurb";
             public const string EndLevelSelect = "end.levelSelect";
             public const string EndMainMenu = "end.mainMenu";
+
+            public const string CompleteFound = "complete.found";
         }
     }
 }

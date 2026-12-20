@@ -221,8 +221,8 @@ namespace FallingWizard.UI
             {
                 if (spell != null && !cards.Exists(card => card.spell == spell))
                     Debug.LogWarning($"{spell.displayName} is in the Spellbook but has no card on " +
-                                     "the Skill Screen, so it cannot be bought. Drag a Spell Card " +
-                                     "prefab into Cards and set its Spell.", this);
+                                     "the Skill Screen, so it cannot be upgraded. Drag a Spell " +
+                                     "Card prefab into Cards and set its Spell.", this);
             }
         }
 
@@ -330,21 +330,29 @@ namespace FallingWizard.UI
 
         void ShowAction(SpellCard card, Ability spell, bool owned, int rank)
         {
-            Ability.Upgrade nextUpgrade = owned ? spell.NextUpgrade(rank) : null;
+            if (!owned)
+            {
+                card.action.interactable = Progress.IsSpendingFree;
+                Ui.Retext(card.action, Loc.Get(Loc.Keys.SkillFind));
+                return;
+            }
 
-            if (owned && nextUpgrade == null)
+            Ability.Upgrade nextUpgrade = spell.NextUpgrade(rank);
+
+            if (nextUpgrade == null)
             {
                 card.action.interactable = false;
                 Ui.Retext(card.action, Loc.Get(spell.HasUpgrades ? Loc.Keys.SkillMastered : Loc.Keys.SkillLearned));
                 return;
             }
 
-            int cost = owned ? nextUpgrade.cost : spell.cost;
+            int cost = nextUpgrade.cost;
             bool canAfford = Progress.CanAfford(cost);
-            string offer = owned ? $"{spell.UpgradeTitle(rank)} - {cost}" : Loc.Format(Loc.Keys.SkillLearn, cost);
 
             card.action.interactable = canAfford;
-            Ui.Retext(card.action, canAfford ? offer : Loc.Format(Loc.Keys.SkillPrice, cost));
+            Ui.Retext(card.action, canAfford
+                ? $"{spell.UpgradeTitle(rank)} - {cost}"
+                : Loc.Format(Loc.Keys.SkillPrice, cost));
         }
 
         string WriteHint()
@@ -384,7 +392,7 @@ namespace FallingWizard.UI
         {
             if (!Progress.Owns(spell.Key))
             {
-                LearnSpell(spell);
+                LearnWithCheats(spell);
                 return;
             }
 
@@ -394,10 +402,12 @@ namespace FallingWizard.UI
                 ApplyChanges(spell);
         }
 
-        void LearnSpell(Ability spell)
+        void LearnWithCheats(Ability spell)
         {
-            if (!Progress.TryBuy(spell.Key, spell.cost))
+            if (!Progress.IsSpendingFree)
                 return;
+
+            Progress.Grant(spell.Key);
 
             int freeSlot = Progress.FirstEmptySlot();
 

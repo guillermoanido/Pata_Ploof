@@ -15,8 +15,7 @@ namespace FallingWizard.World
         [Min(1f)] public float secondsAllowed = 60f;
 
         [Tooltip("Each pickup, with the faded copy that replaces it when time runs out. A pickup " +
-                 "already taken shows no faded copy. The pickups listed here are the ones the " +
-                 "Level Select counts as this level's timed rewards.")]
+                 "already taken shows no faded copy.")]
         public Reward[] rewards = new Reward[0];
 
         [Header("Timer")]
@@ -40,31 +39,6 @@ namespace FallingWizard.World
 
             if (timer != null)
                 timer.SetActive(IsAnyRewardLeft());
-        }
-
-        public static bool Holds(GameObject pickup)
-        {
-            TimedReward[] everyTimer =
-                FindObjectsByType<TimedReward>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-
-            foreach (TimedReward timed in everyTimer)
-            {
-                if (timed.Lists(pickup))
-                    return true;
-            }
-
-            return false;
-        }
-
-        bool Lists(GameObject pickup)
-        {
-            foreach (Reward reward in rewards)
-            {
-                if (reward.pickup == pickup)
-                    return true;
-            }
-
-            return false;
         }
 
         void RunTheClock()

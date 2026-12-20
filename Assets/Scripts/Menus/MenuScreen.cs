@@ -27,8 +27,6 @@ namespace FallingWizard.Menus
 
             if (Controls.WasPausePressed)
                 GoBack();
-            else if (Controls.WasRestartPressed)
-                OnRestartPressed();
         }
 
         void OnDestroy() => settingsPanel.Closed -= CloseSettings;
@@ -36,10 +34,6 @@ namespace FallingWizard.Menus
         protected abstract void WireButtons();
 
         protected virtual void OnBackPressed()
-        {
-        }
-
-        protected virtual void OnRestartPressed()
         {
         }
 

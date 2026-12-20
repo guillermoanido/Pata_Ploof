@@ -53,6 +53,10 @@ namespace FallingWizard.Core
 
         public static bool WasLoadoutPressed => loadout != null && loadout.WasPressedThisFrame();
 
+        public static bool WasAnyButtonPressed =>
+            WasAButtonPressedOn(Keyboard.current) || WasAButtonPressedOn(Mouse.current) ||
+            WasAButtonPressedOn(Gamepad.current);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
         {
@@ -130,6 +134,20 @@ namespace FallingWizard.Core
 
         static bool IsLetterKey(InputControl control) =>
             control is KeyControl key && key.keyCode >= Key.A && key.keyCode <= Key.Z;
+
+        static bool WasAButtonPressedOn(InputDevice device)
+        {
+            if (device == null)
+                return false;
+
+            foreach (InputControl control in device.allControls)
+            {
+                if (control is ButtonControl button && !button.synthetic && button.wasPressedThisFrame)
+                    return true;
+            }
+
+            return false;
+        }
 
         static InputAction FindAndWatch(string path)
         {

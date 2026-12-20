@@ -33,10 +33,7 @@ namespace FallingWizard.Player
                  "point filter.")]
         public Sprite icon;
 
-        [Header("Learning")]
-        [Tooltip("Knowledge spent to learn this at the skill screen.")]
-        [Min(0)] public int cost = 1;
-
+        [Header("Slot")]
         [Tooltip("Cannot be moved out of its slot at the skill screen. Only the Staff wants this.")]
         public bool locked = false;
 
@@ -102,8 +99,6 @@ namespace FallingWizard.Player
 
         void OnValidate()
         {
-            cost = Mathf.Max(0, cost);
-
             if (upgrades != null)
                 foreach (Upgrade step in upgrades)
                     step?.Validate();

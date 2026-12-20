@@ -37,6 +37,8 @@ namespace FallingWizard.Core
 
         public static int BonusHearts { get; private set; }
 
+        public static int TimeOfDay { get; private set; }
+
         public static bool IsSpendingFree { get; set; }
 
         public static bool HasAnythingToLose =>
@@ -71,16 +73,6 @@ namespace FallingWizard.Core
         }
 
         public static bool CanAfford(int cost) => IsSpendingFree || Scrap >= cost;
-
-        public static bool TryBuy(string key, int cost)
-        {
-            if (string.IsNullOrEmpty(key) || Owns(key) || !CanAfford(cost))
-                return false;
-
-            PayScrap(cost);
-            Grant(key);
-            return true;
-        }
 
         public static string EquippedIn(int slot) =>
             IsValidSlot(slot) ? equipped[slot] : string.Empty;
@@ -195,6 +187,15 @@ namespace FallingWizard.Core
             Save();
         }
 
+        public static void SetTimeOfDay(int time)
+        {
+            if (TimeOfDay == time)
+                return;
+
+            TimeOfDay = time;
+            Save();
+        }
+
         public static void ResetSave()
         {
             Clear();
@@ -222,6 +223,8 @@ namespace FallingWizard.Core
 
             return runId;
         }
+
+        public static bool IsThisRun(string run) => !string.IsNullOrEmpty(run) && run == runId;
 
         public static SaveData TakeSnapshot() => Pack();
 
@@ -285,6 +288,7 @@ namespace FallingWizard.Core
                 runId = runId,
                 scrap = Scrap,
                 bonusHearts = BonusHearts,
+                timeOfDay = TimeOfDay,
                 loadout = new string[SlotCount],
             };
 
@@ -351,12 +355,14 @@ namespace FallingWizard.Core
             runId = data.runId ?? string.Empty;
             Scrap = Mathf.Max(0, data.scrap);
             BonusHearts = Mathf.Max(0, data.bonusHearts);
+            TimeOfDay = Mathf.Max(0, data.timeOfDay);
 
             UnpackRanks(data.ranks);
             FillLoadout(data.loadout);
             Refill(taken, data.taken);
             Refill(completedLevels, data.completedLevels);
         }
+
 
         static void UnpackRanks(List<RankEntry> entries)
         {
@@ -474,6 +480,7 @@ namespace FallingWizard.Core
             runId = string.Empty;
             Scrap = 0;
             BonusHearts = 0;
+            TimeOfDay = 0;
         }
 
         [Serializable]
@@ -483,6 +490,7 @@ namespace FallingWizard.Core
             public string runId;
             public int scrap;
             public int bonusHearts;
+            public int timeOfDay;
             public string[] loadout;
             public List<RankEntry> ranks;
             public List<string> taken;
