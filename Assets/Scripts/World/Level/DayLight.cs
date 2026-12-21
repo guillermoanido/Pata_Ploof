@@ -27,9 +27,10 @@ namespace FallingWizard.World
         {
             Pick now = pick != Pick.Random ? pick : FindTheTimeOfThisRun();
 
-            Show(earlyDay, now == Pick.EarlyDay);
-            Show(midday, now == Pick.Midday);
-            Show(lateDay, now == Pick.LateDay);
+            Show(earlyDay, false);
+            Show(midday, false);
+            Show(lateDay, false);
+            Show(LookOf(now), true);
         }
 
         static Pick FindTheTimeOfThisRun()
@@ -57,6 +58,14 @@ namespace FallingWizard.World
         {
             if (look != null)
                 look.SetActive(isShown);
+        }
+
+        GameObject LookOf(Pick time)
+        {
+            if (time == Pick.EarlyDay)
+                return earlyDay;
+
+            return time == Pick.LateDay ? lateDay : midday;
         }
 
         public enum Pick

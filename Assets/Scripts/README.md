@@ -700,7 +700,9 @@ their button pictures.
 frame and all, by part of the Text Size: **Share** 0.5 (the default) makes it 25% bigger at 150%.
 It never grows past what fits on screen (keeping **Screen Margin**, 16, clear of every edge), so
 on a short or narrow screen it grows less or not at all, and it multiplies whatever Scale you gave
-the object. It sits on the `Page` of the Settings Panel and of the Pause Menu, on the `Panel` of
+the object. It works it out again whenever its box changes size, so a panel that shows more rows
+for one level than another (the Level Select's findings) stays on screen. It sits on the `Page` of
+the Settings Panel and of the Pause Menu, on the `Panel` of
 the Choice, Controls, Code and Reset Save screens, and on each of the five Main Menu buttons. Put one on
 the outermost box of any new menu. The Skill Screen has none: it already fills the screen, so there
 its words grow only inside the room the cards have.
@@ -1347,8 +1349,9 @@ Every change of scene goes through `Game.Load`, and that plays
 
 Reaching a `Level Exit` ends the level in three steps:
 
-1. **The ending.** The level is marked completed, the wizard's controls are taken away, nothing
-   can hurt them, and the exit's **Ending Look** is switched on: a copy of Star Sparkles to start
+1. **The ending.** The level is marked completed, the wizard's controls are taken away, the wizard
+   stops where they touched the exit (in the air too, so a fall never carries them out of the
+   level), nothing can hurt them, and the exit's **Ending Look** is switched on: a copy of Star Sparkles to start
    with, so put fireworks or a flag of your own there. It lasts **Ending Seconds** (1, on the
    Level Exit).
 2. **The Level Complete screen** (`Assets/Resources/Level Complete`) comes up and the game stops.

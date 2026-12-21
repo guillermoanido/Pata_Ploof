@@ -43,6 +43,8 @@ namespace FallingWizard.UI
 
         void OnDisable() => GameSettings.FontChanged -= AskToGrow;
 
+        void OnRectTransformDimensionsChange() => AskToGrow();
+
         void AskToGrow() => isGrowthDue = true;
 
         void Grow()

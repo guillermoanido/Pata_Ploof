@@ -19,6 +19,8 @@ namespace FallingWizard.Core
 
         public static bool IsPaused => isPausedByAScreen || isHoldingTheWizard || isChangingScene;
 
+        public static bool IsHoldingTheWizard => isHoldingTheWizard;
+
         static bool ShouldStartWithTutorial =>
             !GameSettings.HasFinishedTutorial && Application.CanStreamedLevelBeLoaded(TutorialScene);
 

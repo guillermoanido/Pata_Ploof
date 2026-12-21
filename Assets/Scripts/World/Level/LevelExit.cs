@@ -17,7 +17,8 @@ namespace FallingWizard.World
 
         [Tooltip("Seconds between the wizard reaching the exit and the Level Complete screen " +
                  "coming up. The level keeps running for this long with the wizard's controls " +
-                 "taken away, and nothing can hurt them.")]
+                 "taken away and the wizard stopped where they touched the exit, in the air or " +
+                 "not, and nothing can hurt them.")]
         [Min(0f)] public float endingSeconds = 1f;
 
         [Tooltip("A child shown the moment the wizard reaches the exit: fireworks, a flag, your " +

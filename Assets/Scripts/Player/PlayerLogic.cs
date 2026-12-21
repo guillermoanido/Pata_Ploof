@@ -795,7 +795,7 @@ namespace FallingWizard.Player
 
             IsHeldStill = Stats.IsHeldStill && CanBeFlung;
 
-            if (IsHeldStill)
+            if (IsHeldStill || Game.IsHoldingTheWizard)
                 movement.HoldStill();
             else if (wasHeldStill && !IsOnVine)
                 movement.UseBaseGravity();
