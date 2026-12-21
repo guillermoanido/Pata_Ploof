@@ -649,7 +649,7 @@ leaves an Explicit button selected even when it cannot be pressed - so a spell y
 yet, or have mastered, can still be moved between buttons.
 
 **The screen fills a 1920 x 1080 frame on every monitor.** Its Canvas Scaler is set to **Expand**
-(the other screens use Match 0.5), so the whole 1920 x 1080 layout is always on screen: a wider or
+(most other screens use Match 0.5), so the whole 1920 x 1080 layout is always on screen: a wider or
 taller monitor only adds empty space around it. That is what lets the `Panel` be 1880 wide and
 reach almost the full height, with cards of 896 x 148. Inside a card the `Heading` keeps its 32,
 and `Blurb` and `Next Upgrade` share the rest of the height evenly (both have Flexible Height 1 and
@@ -712,15 +712,24 @@ both fonts, with room to the edge of its box**, and it fits at every Text Size. 
 label has **Margins** of 14 left and right and 6 top and bottom (on its TextMeshPro, under Extra
 Settings), so a label that grows to fill its button still stops short of the frame; give a new
 button's label the same. The square Level Select buttons are the exception: at 48 pixels, 14 would
-leave no room for a two-digit number, so theirs are 6 and 4.
+leave no room for a two-digit number, so theirs are 6 and 4. The five Main Menu buttons have 22, so
+"Elegir nivel" at Text Size 200% still stops short of the frame, and their labels have **Auto
+Size** on (Min 36, Max 50): a label too long for 22, like "Level Select", shrinks a little instead
+of breaking onto two lines.
 
 **The Main Menu column is anchored by fraction, not by pixel.** The title, its shadow and the five
 buttons each have their Min and Max Anchors set to the same point, the spot on the background art
-where they sit (for example 0.31, 0.49 for Play), with Pos X and Y at 0. The background stretches to
+where they sit (for example 0.31, 0.51 for Play), with Pos X and Y at 0. The background stretches to
 fill any screen, so they stay on the same part of the art on a 4:3 or ultra-wide monitor instead of
 running off the edge, and on 16:9 they are exactly where you placed them. The buttons sit in a
 `Buttons` object so the title screen can bring them in together (see *Title screen, fades and the
 level ending*).
+
+The `Menu Canvas` Canvas Scaler matches **Height** (Match 1), so the column has the same 1080 of
+height on every screen shape; with Match 0.5 an ultra-wide screen would leave it only about 935.
+The buttons are 0.111 apart (Play 0.51, then 0.40, 0.29, 0.18, and Exit 0.067), which at Text
+Size 200% still leaves a gap between them and under the title. Moving them closer makes them
+touch at 200%; to fit a sixth button, lower the five buttons' **Share** on Grow With Text.
 
 `BoldPixels SDF` is **Dynamic**: it only came with plain English letters, so it draws any other
 letter (á, ñ, ¿...) from `BoldPixels.ttf` the first time it is needed. That is why the asset changes
@@ -1344,6 +1353,9 @@ Every change of scene goes through `Game.Load`, and that plays
   them. If the fade has not got there after **Give Up After Seconds** (4), the game carries on
   without it and says so in the Console, so a broken Animator cannot leave the screen dark.
   Without the prefab, scenes change at once.
+- **A scene change asked for while the screen is still clearing** (a click on the Level Select
+  in its first instant, say) waits for the clearing to finish and then covers again, so the
+  screen never jumps from half dark to clear.
 
 ### Level complete
 
@@ -1353,7 +1365,9 @@ Reaching a `Level Exit` ends the level in three steps:
    stops where they touched the exit (in the air too, so a fall never carries them out of the
    level), nothing can hurt them, and the exit's **Ending Look** is switched on: a copy of Star Sparkles to start
    with, so put fireworks or a flag of your own there. It lasts **Ending Seconds** (1, on the
-   Level Exit).
+   Level Exit). On an exit stretched sideways (2-1, 2-2) the Ending Look has an X Scale that
+   undoes the stretch (its usual 2, divided by how much wider than tall the exit is), so the
+   sparkles stay round; do the same if you stretch another exit.
 2. **The Level Complete screen** (`Assets/Resources/Level Complete`) comes up and the game stops.
    Its Animator plays `Level Complete Reveal` once: the `Shroud` darkens the level, the `Banner`
    (`complete.title`) flies in from the left, the `Tally` panel appears, then its rows one at a

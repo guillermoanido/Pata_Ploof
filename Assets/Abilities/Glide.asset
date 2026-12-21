@@ -17,7 +17,6 @@ MonoBehaviour:
   description: Open your magical hat to steer your fall, catch the wind to start
     your fall over.
   icon: {fileID: 7119002349883303594, guid: a6eef8dc9ca01b04891d8738ca935b7b, type: 3}
-  cost: 2
   locked: 0
   fixedSlot: -1
   passive: 0

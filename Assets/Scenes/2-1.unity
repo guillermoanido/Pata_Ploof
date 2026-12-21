@@ -44169,6 +44169,10 @@ PrefabInstance:
       propertyPath: m_LocalScale.x
       value: 5.575
       objectReference: {fileID: 0}
+    - target: {fileID: 223696949977284808, guid: bd101236fa4a5889b6f54ce3c885b55c, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.3587444
+      objectReference: {fileID: 0}
     - target: {fileID: 840231761, guid: bd101236fa4a5889b6f54ce3c885b55c, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0.57

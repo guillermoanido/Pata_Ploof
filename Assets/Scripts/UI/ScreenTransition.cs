@@ -34,6 +34,10 @@ namespace FallingWizard.UI
 
         bool IsWaiting => whenCovered != null || whenHidden != null;
 
+        bool IsUncovering => whenHidden != null && whenCovered == null && framesUntilUncover == 0;
+
+        bool IsStillCovered => framesUntilUncover > 0;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay() => instance = null;
 
@@ -93,13 +97,23 @@ namespace FallingWizard.UI
 
         void StartCovering(Action swap, Action done)
         {
+            if (IsUncovering)
+            {
+                whenHidden = () => StartCovering(swap, done);
+                return;
+            }
+
+            bool isCoveredAlready = IsStillCovered;
+
             whenCovered = swap;
             whenHidden = done;
             framesUntilUncover = 0;
             waited = 0f;
 
             fade.ResetTrigger(UncoverTrigger);
-            fade.SetTrigger(CoverTrigger);
+
+            if (!isCoveredAlready)
+                fade.SetTrigger(CoverTrigger);
         }
 
         void StartUncovering(Action done)
