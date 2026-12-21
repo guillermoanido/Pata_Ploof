@@ -14,6 +14,8 @@ namespace FallingWizard.Menus
 
         bool IsSettingsOpen => settingsPanel.gameObject.activeSelf;
 
+        bool IsShowing => panel.activeSelf || IsSettingsOpen;
+
         void Awake()
         {
             settingsPanel.Closed += CloseSettings;
@@ -25,7 +27,7 @@ namespace FallingWizard.Menus
             if (UI.Ui.IsModalOpen)
                 return;
 
-            if (Controls.WasPausePressed)
+            if (Controls.WasPausePressed || (IsShowing && Controls.WasCancelPressed))
                 GoBack();
         }
 

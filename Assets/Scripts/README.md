@@ -604,6 +604,10 @@ cursor rests on the `Boxes` row (a `Selectable` that leads nowhere) so a press n
 the Main Menu scene each hold a copy of it, so edit the prefab and both follow. Its `Page` child is
 the parchment; the rows, dropdowns, toggle, slider and buttons are inside it.
 
+**Backing out of the Pause Menu and Settings** takes Pause (Esc, Start) or Cancel (Esc, the
+controller's east button, B on an Xbox pad), like every other screen. `MenuScreen` only listens for
+Cancel while its panel or Settings is showing, so pressing east in play never pauses the game.
+
 The parts that repeat in the other screens - an answer button, an upgrade pip - are **templates**:
 one switched-off copy in the prefab, copied once per answer or rank and placed where the template
 sits. Restyle the template and every copy follows.
