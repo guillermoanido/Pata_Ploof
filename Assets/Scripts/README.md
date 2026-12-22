@@ -69,7 +69,8 @@ PLAYER ▸ Player Character shows, top to bottom:
   - **Tumbling ▸ Ragdoll**: Trip, Spin, Skid, Getting Up.
   - **Mage Hand Swing ▸ Vine**: Swinging, Catching, Climbing, Letting Go.
   - **Hearts ▸ Health**, **Spells ▸ Spellbook**, and **Console** (the hit report).
-- **Hearts**, **Death**, **Looking Down** and **Staves**.
+- **Hearts**, **Death**, **Looking Down**, **Events** (On Hurt, On Landed, On Died; see *Events*)
+  and **Staves**.
 
 Gravity is the Rigidbody2D's own Gravity Scale (3); the wizard remembers it on waking and gives it
 back after the death hop.
@@ -167,6 +168,30 @@ is folded into `Run`'s target speed — so you can lean into it and partly win, 
 and impulses land immediately with a short steering lockout. **Impulses must not be queued for the
 next `FixedTick`:** whatever shoves you usually trips you too, and `FixedTick` never runs while
 tumbling, so a queued shove would sit unspent and then fire as you stood back up.
+
+## Events: hooking up sounds and effects without code
+
+Some components end with an **Events** section: a list you fill in the Inspector, exactly like a
+Button's On Click. Press **+**, drag in any object (an Audio Source, a particle system, an
+Animator, a child to switch on) and pick what it should do (`AudioSource.Play`,
+`ParticleSystem.Play`, `GameObject.SetActive`, `Animator.SetTrigger`...). No code is needed; the
+game calls the list at the right moment.
+
+| Component | Event | Runs when |
+| --- | --- | --- |
+| PLAYER ▸ Player Character | **On Hurt** | the wizard loses hearts |
+| | **On Landed** | the wizard lands from a fall at least **Least Landing Fall** high (1 box), so small steps down never do. A cushion landing is soft and does not count |
+| | **On Died** | the wizard runs out of hearts |
+| PLAYER ▸ Staff Level 1, 2, 3 | **On Planted** | a floating staff plants itself |
+| Every hazard (Bouncy Hat, Trip Hazard, Steam Vent, Wax Drop...) | **On Hit** | it catches the wizard |
+| Pressure Plate | **On Launched** | it throws the wizard |
+| Pickup | **On Taken** | the wizard takes it. The pickup is removed straight after, so point it at something outside the pickup |
+| Level Exit | **On Reached** | the wizard reaches the exit |
+| World Checkpoint (lantern) | **On Lit** | the wizard lights it for the first time |
+
+Set it on the prefab (Bouncy Hat, Pickup, PLAYER...) and every copy in every level gets it; set it
+on one copy in a scene and only that one does. The code side is one `UnityEvent` field per event,
+invoked next to the look or the effect it belongs with.
 
 ## Spells
 
@@ -1743,6 +1768,20 @@ can never move again.
 
 ## The staff
 
+**How every staff climbs is set in one place: the Staff spell asset** (`Assets/Abilities/Staff`),
+under **Climbing and Planting**:
+
+- **Climbing**: Slide Speed, Swing Depth, Drop Hold Time, Mount Seconds
+- **Raising**: Raise Height, Aim Speed
+- **Planting**: Plant Seconds, Cooldown, Grip Height
+- **Technical**: Lean Threshold
+
+Change a number there and Staff Level 1, 2 and 3 all follow (`StaffHandling`, handed to every
+staff by `StaffAbility.ModifyStats` through `PlayerLogic.UseStaffHandling`). Below it, **Staff
+Flight** is how the staff floats while the button is held. What really differs between the levels
+stays on each `Staff Level` object under PLAYER: its **Safe Drop Bonus**, its looks, its pole hitbox
+(how far down it reaches) and its Climb Check (how far up).
+
 **Better staves let you drop further.** Each staff's `Pole` has a **Safe Drop Bonus**: extra
 boxes a drop off the bottom of that staff can fall before it hurts, on top of the wizard's usual
 safe fall. Level 1 has 0; Levels 2 and 3 have 1, so they take the wizard one tile further down
@@ -1751,7 +1790,7 @@ unhurt. `DropFromStaff` hands it to `Movement.BeginFallFrom`, and the next real 
 A child of the wizard with its own hitbox and sprite. **The pole's hitbox height is how far down
 it takes you; the Climb Check box is how far up.** Each staff level has its own Climb Check (a
 trigger BoxCollider2D under its Visual), and the climb only ever reads where that box is: the top
-of the box, with the staff raised by `raiseHeight`, is the highest lip that staff can catch.
+of the box, with the staff raised by **Raise Height**, is the highest lip that staff can catch.
 
 Two staff numbers are fixed in code because every staff had the same value and nobody tunes them:
 the pole stands 0.15 boxes past the lip (`Pole.LipClearance`) and it only finds footing on the
@@ -1774,7 +1813,7 @@ ledge, so the far end is where your feet will end up and you can read the drop o
 and keep pushing down at the bottom to let go.
 
 *Up*, planted against a wall: `Movement.TryFitClimb` measures it, `Staff.Pole.TryPlantAsClimb`
-stands the pole against it (swinging it there from the wizard's hand over `Pole.plantSeconds`,
+stands the pole against it (swinging it there from the wizard's hand over **Plant Seconds**,
 0.12 s, so it does not jump into place; the climb down swings the same way), and from there it is
 the identical ride — push up to climb, push up at
 the top to step over the lip. Releasing the button does **not** drop you off: a climb is a place you
@@ -1845,7 +1884,7 @@ all of it on each side (in the hand, only the side the wizard faces):
    air: `Movement.CanCatchLip`, which also wants the wall within `mountReach` of the wizard.
 
 **The Climb Check box does two jobs.** Its height is how far up and down the staff looks, and its top,
-with the staff raised by `raiseHeight` (0.6), is the highest ledge that staff can climb
+with the staff raised by **Raise Height** (0.6), is the highest ledge that staff can climb
 (`Pole.HighestClimb`). Raised, every level's box runs from 0.7 above the feet (just over `stepHeight`)
 to that level's top, 1.64, 2.14 or 2.64. If you move or resize one, keep its raised bottom between
 `stepHeight` and 1 box above the feet, and its top where that level's climb should end.

@@ -789,21 +789,7 @@ MonoBehaviour:
   floatingLook: {fileID: 4915924299688342141}
   plantedPuff: {fileID: 3480528929197564951}
   pole:
-    slideSpeed: 3
-    swingDepth: 0.5
-    leanThreshold: 0.5
-    dropHoldTime: 0.2
-    cooldown: 0.5
-    dipHeight: 0.25
-    raiseHeight: 0.6
-    aimSpeed: 8
-    mountSeconds: 0.18
-    lipClearance: 0.15
-    gripHeight: 0.25
     safeDropBonus: 0
-    groundLayers:
-      serializedVersion: 2
-      m_Bits: 64
 --- !u!1 &4423865977934245990
 GameObject:
   m_ObjectHideFlags: 0
@@ -1450,21 +1436,7 @@ MonoBehaviour:
   floatingLook: {fileID: 3553031997469723121}
   plantedPuff: {fileID: 3255064128205946046}
   pole:
-    slideSpeed: 3
-    swingDepth: 0.5
-    leanThreshold: 0.5
-    dropHoldTime: 0.2
-    cooldown: 0.5
-    dipHeight: 0.25
-    raiseHeight: 0.6
-    aimSpeed: 8
-    mountSeconds: 0.18
-    lipClearance: 0.15
-    gripHeight: 0.25
     safeDropBonus: 1
-    groundLayers:
-      serializedVersion: 2
-      m_Bits: 64
 --- !u!1 &7310845523380120001
 GameObject:
   m_ObjectHideFlags: 0
@@ -6881,21 +6853,7 @@ MonoBehaviour:
   floatingLook: {fileID: 2323164159122364128}
   plantedPuff: {fileID: 8091732566956036001}
   pole:
-    slideSpeed: 3
-    swingDepth: 0.5
-    leanThreshold: 0.5
-    dropHoldTime: 0.2
-    cooldown: 0.5
-    dipHeight: 0.25
-    raiseHeight: 0.6
-    aimSpeed: 8
-    mountSeconds: 0.18
-    lipClearance: 0.15
-    gripHeight: 0.25
     safeDropBonus: 1
-    groundLayers:
-      serializedVersion: 2
-      m_Bits: 64
 --- !u!1001 &1820000101
 PrefabInstance:
   m_ObjectHideFlags: 0

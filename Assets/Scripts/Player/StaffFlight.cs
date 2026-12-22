@@ -5,6 +5,66 @@ using UnityEngine;
 namespace FallingWizard.Player
 {
     [Serializable]
+    public class StaffHandling
+    {
+        const float MinSlideSpeed = 0.01f;
+
+        [Header("Climbing")]
+        [Tooltip("How fast the wizard slides up and down the pole, in boxes per second.")]
+        [Min(MinSlideSpeed)] [SerializeField] float slideSpeed = 3f;
+
+        [Tooltip("How far down the wizard slides while swinging from the ledge onto the pole, in boxes.")]
+        [Min(0f)] [SerializeField] float swingDepth = 0.5f;
+
+        [Tooltip("Seconds of holding down at the bottom of the pole before the wizard lets go.")]
+        [Min(0f)] [SerializeField] float dropHoldTime = 0.2f;
+
+        [Tooltip("Seconds spent stepping over the lip at the top of a climb; 0 snaps.")]
+        [Min(0f)] [SerializeField] float mountSeconds = 0.18f;
+
+        [Header("Raising")]
+        [Tooltip("How far the staff is raised overhead in the air, in boxes, which adds to how high a ledge can be.")]
+        [Min(0f)] [SerializeField] float raiseHeight = 0.6f;
+
+        [Tooltip("How fast the staff moves up to its raised spot and back, in boxes per second; 0 snaps.")]
+        [Min(0f)] [SerializeField] float aimSpeed = 8f;
+
+        [Header("Planting")]
+        [Tooltip("Seconds the staff takes to swing into its planted place, only for the look; 0 snaps.")]
+        [Min(0f)] [SerializeField] float plantSeconds = 0.12f;
+
+        [Tooltip("Seconds after the staff is put away before it can be planted again.")]
+        [Min(0f)] [SerializeField] float cooldown = 0.5f;
+
+        [Tooltip("How far above their middle the wizard grips the pole, in boxes; a higher grip hangs them lower.")]
+        [SerializeField] float gripHeight = 0.25f;
+
+        [Header("Technical")]
+        [Tooltip("How far the stick must tilt before up or down counts as climbing.")]
+        [Range(0f, 1f)] [SerializeField] float leanThreshold = 0.5f;
+
+        public float SlideSpeed => slideSpeed;
+
+        public float SwingDepth => swingDepth;
+
+        public float DropHoldTime => dropHoldTime;
+
+        public float MountSeconds => mountSeconds;
+
+        public float RaiseHeight => raiseHeight;
+
+        public float AimSpeed => aimSpeed;
+
+        public float PlantSeconds => plantSeconds;
+
+        public float Cooldown => cooldown;
+
+        public float GripHeight => gripHeight;
+
+        public float LeanThreshold => leanThreshold;
+    }
+
+    [Serializable]
     public class StaffFloating
     {
         const float ShortestLeash = 0.5f;

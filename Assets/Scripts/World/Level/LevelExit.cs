@@ -3,6 +3,7 @@ using FallingWizard.Localization;
 using FallingWizard.Player;
 using FallingWizard.UI;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 
 namespace FallingWizard.World
@@ -21,6 +22,10 @@ namespace FallingWizard.World
                  "empty for none.")]
         [SerializeField] GameObject endingLook;
 
+        [Header("Events")]
+        [Tooltip("Runs the moment the wizard reaches the exit, for a fanfare.")]
+        [SerializeField] UnityEvent onReached = new UnityEvent();
+
         protected override void OnPlayerEntered(PlayerCharacter wizard)
         {
             if (Ui.IsModalOpen || !wizard.Logic.health.IsAlive)
@@ -32,6 +37,7 @@ namespace FallingWizard.World
 
             wizard.Logic.IsInvulnerable = true;
             Looks.Show(endingLook, true);
+            onReached.Invoke();
             Invoke(nameof(ShowLevelComplete), Mathf.Max(endingSeconds, DeliverTheBooks(wizard)));
         }
 

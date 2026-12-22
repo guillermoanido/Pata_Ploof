@@ -32,3 +32,14 @@ MonoBehaviour:
   - cost: 2
     title: Longest staff
     description: An even longer staff, to climb further up and down.
+  handling:
+    slideSpeed: 3
+    swingDepth: 0.5
+    dropHoldTime: 0.2
+    mountSeconds: 0.18
+    raiseHeight: 0.6
+    aimSpeed: 8
+    plantSeconds: 0.12
+    cooldown: 0.5
+    gripHeight: 0.25
+    leanThreshold: 0.5

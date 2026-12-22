@@ -1,6 +1,7 @@
 using System;
 using FallingWizard.Player;
 using UnityEngine;
+using UnityEngine.Events;
 
 namespace FallingWizard.World
 {
@@ -48,6 +49,10 @@ namespace FallingWizard.World
 
         [Tooltip("Child shown while Telekinesis holds this asleep; empty looks the same asleep.")]
         [SerializeField] GameObject asleepLook;
+
+        [Header("Events")]
+        [Tooltip("Runs each time this catches the wizard, for a sound or a shake.")]
+        [SerializeField] UnityEvent onHit = new UnityEvent();
 
         [NonSerialized] float readyAt;
         [NonSerialized] float asleepUntil;
@@ -103,6 +108,7 @@ namespace FallingWizard.World
             Affect(wizard.Logic);
             wizard.Logic.Impact();
             PlayTheHitLook();
+            onHit.Invoke();
 
             if (damage > 0)
                 wizard.Logic.Hurt(damage, name);

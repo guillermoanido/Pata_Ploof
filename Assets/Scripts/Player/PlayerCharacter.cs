@@ -3,6 +3,7 @@ using FallingWizard.Core;
 using FallingWizard.Localization;
 using FallingWizard.UI;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
@@ -40,6 +41,19 @@ namespace FallingWizard.Player
 
         [Tooltip("Seconds down must be held before the camera drops to look ahead.")]
         [SerializeField, Min(0f)] private float lookHoldSeconds = 0.4f;
+
+        [Header("Events")]
+        [Tooltip("Runs each time the wizard loses hearts, for a sound or a flash.")]
+        [SerializeField] private UnityEvent onHurt = new UnityEvent();
+
+        [Tooltip("Runs when the wizard lands from a fall at least Least Landing Fall high.")]
+        [SerializeField] private UnityEvent onLanded = new UnityEvent();
+
+        [Tooltip("Shortest fall, in boxes, that runs On Landed; small steps down never do.")]
+        [SerializeField, Min(0f)] private float leastLandingFall = 1f;
+
+        [Tooltip("Runs the moment the wizard runs out of hearts.")]
+        [SerializeField] private UnityEvent onDied = new UnityEvent();
 
         [Header("Staves")]
         [Tooltip("One staff per rank, weakest first; empty uses the child Staff objects in order.")]
@@ -93,6 +107,8 @@ namespace FallingWizard.Player
 
             logic.Attach(body, FindArt(), Hitbox, staves);
             logic.Died += OnDied;
+            logic.TookDamage += OnHurt;
+            logic.Landed += OnLanded;
         }
 
         void FixedUpdate() => logic.Simulate(Time.fixedDeltaTime);
@@ -106,6 +122,8 @@ namespace FallingWizard.Player
                 instance = null;
 
             logic.Died -= OnDied;
+            logic.TookDamage -= OnHurt;
+            logic.Landed -= OnLanded;
         }
 
         bool TryBecomeTheOnlyWizard()
@@ -168,8 +186,17 @@ namespace FallingWizard.Player
             return art;
         }
 
+        void OnHurt() => onHurt.Invoke();
+
+        void OnLanded(float fallDistance)
+        {
+            if (fallDistance >= leastLandingFall)
+                onLanded.Invoke();
+        }
+
         void OnDied()
         {
+            onDied.Invoke();
             Checkpoints.RollBackTheRun();
 
             StartCoroutine(HopOffTheScreen());

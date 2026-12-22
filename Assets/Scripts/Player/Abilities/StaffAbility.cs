@@ -5,12 +5,17 @@ namespace FallingWizard.Player
     [CreateAssetMenu(menuName = "Falling Wizard/Abilities/Staff", fileName = "Staff")]
     public class StaffAbility : Ability
     {
+        [Header("Climbing and Planting")]
+        [Tooltip("How every staff climbs, raises and plants, the same at every rank; only Safe Drop Bonus is set per staff.")]
+        [SerializeField] StaffHandling handling = new StaffHandling();
+
         [Header("Staff Flight")]
         [Tooltip("How the staff floats while the button is held and plants itself, the same at every rank.")]
         [SerializeField] StaffFloating floating = new StaffFloating();
 
         public override void ModifyStats(PlayerLogic wizard, PlayerLogic.Modifiers stats)
         {
+            wizard.UseStaffHandling(handling);
             wizard.SelectStaff(wizard.spellbook.RankOf(this));
 
             if (wizard.IsStaffFloating)

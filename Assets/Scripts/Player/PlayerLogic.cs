@@ -18,6 +18,16 @@ namespace FallingWizard.Player
     [Serializable]
     public class PlayerLogic
     {
+        const int NoStaffSelected = -1;
+
+        const int FirstStaffRank = 1;
+
+        const float Half = 0.5f;
+
+        const float NextBoxOver = 1f;
+
+        static readonly List<Collider2D> TouchedByStaff = new List<Collider2D>();
+
         [Header("Walking and Falling")]
         public Movement movement = new Movement();
 
@@ -57,6 +67,18 @@ namespace FallingWizard.Player
         float grabHeight;
         bool isLettingGo;
 
+        Staff.Pole pole;
+        Staff[] staves;
+        StaffHandling staffHandling;
+        Staff carried;
+        int staffRank = NoStaffSelected;
+        Rigidbody2D wielderBody;
+        Collider2D wielderHull;
+
+        public event Action TookDamage;
+
+        public event Action<float> Landed;
+
         public event Action Died;
 
         public event Action Impacted;
@@ -84,6 +106,23 @@ namespace FallingWizard.Player
         bool IsAskingToLookDown =>
             (State == PlayerState.Normal || State == PlayerState.OnVine) &&
             input.IsLookingDown && !IsStaffFloatingOverhead;
+
+        public Staff.Pole Pole => pole;
+        public bool HasPole => pole != null && pole.HasPole;
+
+        public bool IsStaffFree =>
+            HasPole && !pole.IsPlanted && pole.IsReady && State == PlayerState.Normal;
+
+        public bool IsOnStaff => State == PlayerState.OnStaff;
+        public bool IsStaffFloating => HasPole && pole.IsFloating;
+        public bool IsStaffWaiting => HasPole && pole.IsWaiting;
+
+        public bool CanFloatStaff =>
+            health.IsAlive && State == PlayerState.Normal && !IsStunned && movement.HasFooting;
+
+        bool IsStaffFloatingOverhead => IsStaffFloating && pole.BottomEnd.y > movement.Footing.y;
+
+        bool IsOnStaffLookingDown => State == PlayerState.OnStaff && !(HasPole && pole.IsClimbing);
 
         public void Attach(Rigidbody2D body, Transform art, Collider2D hitbox, Staff[] staffSet)
         {
@@ -215,6 +254,7 @@ namespace FallingWizard.Player
 
             health.TakeDamage(hearts);
             ReportHit(hearts, cause);
+            TookDamage?.Invoke();
 
             if (!health.IsAlive)
                 Die();
@@ -409,8 +449,11 @@ namespace FallingWizard.Player
 
         void CheckLanding()
         {
-            if (movement.TryGetLanding(out float fallDistance))
-                TakeFallDamage(fallDistance);
+            if (!movement.TryGetLanding(out float fallDistance))
+                return;
+
+            Landed?.Invoke(fallDistance);
+            TakeFallDamage(fallDistance);
         }
 
         void TakeFallDamage(float fallDistance)
@@ -502,40 +545,6 @@ namespace FallingWizard.Player
             vine.DrawGizmos();
         }
 
-        const int NoStaffSelected = -1;
-
-        const int FirstStaffRank = 1;
-
-        const float Half = 0.5f;
-
-        const float NextBoxOver = 1f;
-
-        static readonly List<Collider2D> TouchedByStaff = new List<Collider2D>();
-
-        Staff.Pole pole;
-        Staff[] staves;
-        Staff carried;
-        int staffRank = NoStaffSelected;
-        Rigidbody2D wielderBody;
-        Collider2D wielderHull;
-
-        public Staff.Pole Pole => pole;
-        public bool HasPole => pole != null && pole.HasPole;
-
-        public bool IsStaffFree =>
-            HasPole && !pole.IsPlanted && pole.IsReady && State == PlayerState.Normal;
-
-        public bool IsOnStaff => State == PlayerState.OnStaff;
-        public bool IsStaffFloating => HasPole && pole.IsFloating;
-        public bool IsStaffWaiting => HasPole && pole.IsWaiting;
-
-        public bool CanFloatStaff =>
-            health.IsAlive && State == PlayerState.Normal && !IsStunned && movement.HasFooting;
-
-        bool IsStaffFloatingOverhead => IsStaffFloating && pole.BottomEnd.y > movement.Footing.y;
-
-        bool IsOnStaffLookingDown => State == PlayerState.OnStaff && !(HasPole && pole.IsClimbing);
-
         public void RaiseStaff() => pole?.Aim(StaffAim.Raised);
 
         public void LowerStaff() => pole?.Aim(StaffAim.Neutral);
@@ -607,6 +616,20 @@ namespace FallingWizard.Player
 
             ShowOnlyCarriedStaff();
             SwitchToCarriedPole();
+        }
+
+        public void UseStaffHandling(StaffHandling handling)
+        {
+            if (staves == null || handling == staffHandling)
+                return;
+
+            staffHandling = handling;
+
+            foreach (Staff staff in staves)
+            {
+                if (staff != null)
+                    staff.Logic.UseHandling(handling);
+            }
         }
 
         public void DropFromStaff()
@@ -882,6 +905,32 @@ namespace FallingWizard.Player
             static readonly List<Collider2D> Overlaps = new List<Collider2D>();
             static readonly List<RaycastHit2D> Rays = new List<RaycastHit2D>();
 
+            const float LedgeCheckDepth = 1.2f;
+
+            const float FlatSlopeAngle = 3f;
+            const float SlopeProbeLift = 0.25f;
+            const float SlopeProbeDepth = 0.5f;
+
+            const float LandingBlip = 0.1f;
+
+            const float GroundlessWarning = 3f;
+            const float NearbyGround = 1f;
+
+            const int LayerCount = 32;
+
+            const float ClimbInset = 0.05f;
+            const float LookDownStep = 0.25f;
+            const float HeadroomCheckWidthFactor = 0.6f;
+
+            const float FarthestFloorUnderPlanks = 20f;
+            const float PlankSkin = 0.1f;
+            const float SameFloor = 0.15f;
+
+            static readonly List<StaffPlatform> PlatformsUnderFeet = new List<StaffPlatform>();
+
+            static readonly Color StandingRoomColour = new Color(0.4f, 1f, 0.5f, 0.8f);
+            static readonly Color HeadroomColour = new Color(0.4f, 1f, 0.5f, 0.5f);
+
             [Header("Running")]
             [Tooltip("Top running speed, in boxes per second.")]
             [SerializeField, Min(0f)] private float runSpeed = 4f;
@@ -954,6 +1003,23 @@ namespace FallingWizard.Player
             bool isClimbingRamp;
             float approachVelocityX;
 
+            float highestPoint;
+            float fallAllowance;
+            float fallCeiling = float.PositiveInfinity;
+            float pendingFallDistance;
+            bool hasLanded;
+
+            bool hasEverBeenGrounded;
+            bool hasWarnedGroundless;
+            float groundlessFor;
+
+            Vector2 groundNormal = Vector2.up;
+            float groundAngle;
+
+            Vector2 standBox;
+            Vector2 headBox;
+            Vector2 headBoxSize;
+
             public float RunSpeed => runSpeed;
             public float WalkSpeed => walkSpeed;
             public float MaxFallSpeed => maxFallSpeed;
@@ -968,8 +1034,6 @@ namespace FallingWizard.Player
 
             public bool HasFooting => IsGrounded || stepAssistTimer > 0f;
 
-            public float ApproachSpeed => Mathf.Abs(approachVelocityX);
-
             public int TravelDirection =>
                 Mathf.Abs(approachVelocityX) > MinTravelSpeed
                     ? GetDirectionOf(approachVelocityX)
@@ -983,20 +1047,49 @@ namespace FallingWizard.Player
                 ? new Vector2(hull.bounds.center.x, hull.bounds.min.y)
                 : new Vector2(Position.x, FeetY + GroundCheckSkin);
 
-            public Bounds HitboxBounds => hull != null ? hull.bounds : new Bounds(Position, Vector3.zero);
-
-            public float HorizontalSpeed => body == null ? 0f : Mathf.Abs(body.linearVelocityX);
             public Vector2 Velocity => body == null ? Vector2.zero : body.linearVelocity;
 
             float FeetY => Position.y + groundCheckOffset.y;
 
-            ContactFilter2D GroundFilter => Layers.MakeSolidOnlyFilter(GroundLayers);
-
-            float BaseGravity => Mathf.Abs(Physics2D.gravity.y) * baseGravityScale;
-
             bool IsOnMovingPlatform => platformVelocity != Vector2.zero;
 
             float WindGrip => windLift + BaseGravity * fallGravityMultiplier;
+
+            public float HeightFallenFrom =>
+                body == null || body.linearVelocityY >= 0f ? 0f : Mathf.Max(0f, highestPoint - body.position.y);
+
+            Vector2 ProbeOrigin => body.position + groundCheckOffset;
+
+            Vector2 FeetProbeCentre => hull != null
+                ? new Vector2(hull.bounds.center.x, ProbeOrigin.y)
+                : ProbeOrigin;
+
+            Vector2 FeetProbeSize => hull != null
+                ? new Vector2(Mathf.Min(groundCheckSize.x, hull.bounds.size.x * GroundCheckWidthFactor),
+                              groundCheckSize.y)
+                : groundCheckSize;
+
+            bool IsOnRamp =>
+                IsGrounded && groundAngle > FlatSlopeAngle && groundAngle <= maxSlopeAngle;
+
+            public ClimbRefusal WhyNoClimb { get; private set; }
+
+            public float ClimbRise { get; private set; }
+
+            bool IsRoomOnTopMeasured =>
+                WhyNoClimb == ClimbRefusal.None ||
+                WhyNoClimb == ClimbRefusal.NoRoomOnTop ||
+                WhyNoClimb == ClimbRefusal.NoHeadroom;
+
+            public float ApproachSpeed => Mathf.Abs(approachVelocityX);
+
+            public Bounds HitboxBounds => hull != null ? hull.bounds : new Bounds(Position, Vector3.zero);
+
+            public float HorizontalSpeed => body == null ? 0f : Mathf.Abs(body.linearVelocityX);
+
+            ContactFilter2D GroundFilter => Layers.MakeSolidOnlyFilter(GroundLayers);
+
+            float BaseGravity => Mathf.Abs(Physics2D.gravity.y) * baseGravityScale;
 
             public void Attach(Rigidbody2D rigidbody2d, Transform wizardArt, Collider2D hitbox)
             {
@@ -1327,49 +1420,6 @@ namespace FallingWizard.Player
                     Mathf.MoveTowards(body.linearVelocityY, wind.y, WindGrip * fixedDeltaTime);
             }
 
-            const float LedgeCheckDepth = 1.2f;
-
-            const float FlatSlopeAngle = 3f;
-            const float SlopeProbeLift = 0.25f;
-            const float SlopeProbeDepth = 0.5f;
-
-            const float LandingBlip = 0.1f;
-
-            const float GroundlessWarning = 3f;
-            const float NearbyGround = 1f;
-
-            const int LayerCount = 32;
-
-            float highestPoint;
-            float fallAllowance;
-            float fallCeiling = float.PositiveInfinity;
-            float pendingFallDistance;
-            bool hasLanded;
-
-            bool hasEverBeenGrounded;
-            bool hasWarnedGroundless;
-            float groundlessFor;
-
-            Vector2 groundNormal = Vector2.up;
-            float groundAngle;
-
-            public float HeightFallenFrom =>
-                body == null || body.linearVelocityY >= 0f ? 0f : Mathf.Max(0f, highestPoint - body.position.y);
-
-            Vector2 ProbeOrigin => body.position + groundCheckOffset;
-
-            Vector2 FeetProbeCentre => hull != null
-                ? new Vector2(hull.bounds.center.x, ProbeOrigin.y)
-                : ProbeOrigin;
-
-            Vector2 FeetProbeSize => hull != null
-                ? new Vector2(Mathf.Min(groundCheckSize.x, hull.bounds.size.x * GroundCheckWidthFactor),
-                              groundCheckSize.y)
-                : groundCheckSize;
-
-            bool IsOnRamp =>
-                IsGrounded && groundAngle > FlatSlopeAngle && groundAngle <= maxSlopeAngle;
-
             public void SenseGround(float fixedDeltaTime)
             {
                 bool wasGrounded = IsGrounded;
@@ -1566,24 +1616,6 @@ namespace FallingWizard.Player
                 IsGrounded = false;
                 stepAssistTimer = 0f;
             }
-
-            const float ClimbInset = 0.05f;
-            const float LookDownStep = 0.25f;
-            const float HeadroomCheckWidthFactor = 0.6f;
-
-            const float FarthestFloorUnderPlanks = 20f;
-            const float PlankSkin = 0.1f;
-            const float SameFloor = 0.15f;
-
-            static readonly List<StaffPlatform> PlatformsUnderFeet = new List<StaffPlatform>();
-
-            Vector2 standBox;
-            Vector2 headBox;
-            Vector2 headBoxSize;
-
-            public ClimbRefusal WhyNoClimb { get; private set; }
-
-            public float ClimbRise { get; private set; }
 
             public bool TryFindPlatformUnderFeet(out float plankBottomY)
             {
@@ -1943,14 +1975,6 @@ namespace FallingWizard.Player
 
             bool IsLowEnoughToStepUp() => IsGrounded && ClimbRise <= stepHeight;
 
-            static readonly Color StandingRoomColour = new Color(0.4f, 1f, 0.5f, 0.8f);
-            static readonly Color HeadroomColour = new Color(0.4f, 1f, 0.5f, 0.5f);
-
-            bool IsRoomOnTopMeasured =>
-                WhyNoClimb == ClimbRefusal.None ||
-                WhyNoClimb == ClimbRefusal.NoRoomOnTop ||
-                WhyNoClimb == ClimbRefusal.NoHeadroom;
-
             public void DrawGizmos(Vector2 origin)
             {
                 DrawGroundProbe(origin);
@@ -2309,15 +2333,15 @@ namespace FallingWizard.Player
 
             public readonly struct Bounce
             {
+                public float Height { get; }
+
+                public float Sideways { get; }
+
                 public Bounce(float heightInBoxes, float sidewaysSpeed)
                 {
                     Height = heightInBoxes;
                     Sideways = sidewaysSpeed;
                 }
-
-                public float Height { get; }
-
-                public float Sideways { get; }
             }
         }
 

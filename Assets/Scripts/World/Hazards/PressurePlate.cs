@@ -1,6 +1,7 @@
 using System;
 using FallingWizard.Player;
 using UnityEngine;
+using UnityEngine.Events;
 
 namespace FallingWizard.World
 {
@@ -48,6 +49,10 @@ namespace FallingWizard.World
         [Tooltip("Child shown while Telekinesis holds the plate jammed; empty looks the same " +
                  "asleep.")]
         [SerializeField] GameObject asleepLook;
+
+        [Header("Events")]
+        [Tooltip("Runs each time the plate throws the wizard, for a sound or a puff.")]
+        [SerializeField] UnityEvent onLaunched = new UnityEvent();
 
         [NonSerialized] Collider2D hitbox;
         [NonSerialized] float secondsStoodOn;
@@ -150,6 +155,7 @@ namespace FallingWizard.World
             }
 
             wizard.TryBounce(launchHeight, sidewaysPush, true);
+            onLaunched.Invoke();
         }
 
         void PopBackUp()

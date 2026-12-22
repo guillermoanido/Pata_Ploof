@@ -2,6 +2,7 @@ using System;
 using FallingWizard.Core;
 using FallingWizard.Player;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.Serialization;
 
@@ -41,6 +42,10 @@ namespace FallingWizard.World
 
         [Tooltip("Optional prefab spawned where it stood when taken.")]
         [SerializeField] GameObject collectedEffect;
+
+        [Header("Events")]
+        [Tooltip("Runs when the wizard takes this; point it at something outside the pickup, which is removed straight after.")]
+        [SerializeField] UnityEvent onTaken = new UnityEvent();
 
         [Header("Save")]
         [Tooltip("Save name; empty uses its position, so moving it makes a new pickup.")]
@@ -118,6 +123,7 @@ namespace FallingWizard.World
             isCollected = true;
 
             Give(wizard);
+            onTaken.Invoke();
 
             if (collectedEffect != null)
                 Instantiate(collectedEffect, transform.position, Quaternion.identity);

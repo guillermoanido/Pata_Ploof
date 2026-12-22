@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FallingWizard.Core;
 using UnityEngine;
+using UnityEngine.Events;
 
 namespace FallingWizard.Player
 {
@@ -40,7 +41,8 @@ namespace FallingWizard.Player
         static readonly Color HitboxColour = new Color(0.4f, 0.8f, 1f);
         static readonly Color ClimbCheckColour = new Color(0.4f, 1f, 0.5f);
 
-        [Header("Climbing and Planting")]
+        [Header("This Staff")]
+        [Tooltip("What differs between the staff levels; the shared climbing and planting numbers are on the Staff spell asset.")]
         [SerializeField] Pole pole = new Pole();
 
         [Header("Looks")]
@@ -49,6 +51,10 @@ namespace FallingWizard.Player
 
         [Tooltip("Particles played once at the top of a floating staff when it plants itself.")]
         [SerializeField] ParticleSystem plantedPuff;
+
+        [Header("Events")]
+        [Tooltip("Runs when a floating staff plants itself, for a sound or a shake.")]
+        [SerializeField] UnityEvent onPlanted = new UnityEvent();
 
         [Header("Rig")]
         [Tooltip("The pole's collider; its height is how far the wizard climbs down or up.")]
@@ -87,8 +93,8 @@ namespace FallingWizard.Player
 
             ShowFloatingLook();
 
-            if (pole.TryFinishPlacing() && plantedPuff != null)
-                plantedPuff.Play();
+            if (pole.TryFinishPlacing())
+                CelebrateThePlanting();
         }
 
         void Bind()
@@ -116,6 +122,14 @@ namespace FallingWizard.Player
                 floatingLook.SetActive(pole.IsFloating);
         }
 
+        void CelebrateThePlanting()
+        {
+            if (plantedPuff != null)
+                plantedPuff.Play();
+
+            onPlanted.Invoke();
+        }
+
         void OnDrawGizmosSelected()
         {
             DrawOutline(hitbox, HitboxColour);
@@ -138,7 +152,6 @@ namespace FallingWizard.Player
         {
             const float Epsilon = 0.01f;
             const float MinScale = 0.0001f;
-            const float MinSlideSpeed = 0.01f;
             const float TipMarkerRadius = 0.12f;
             const float LandingSlack = 0.06f;
             const float CeilingSlack = 0.02f;
@@ -158,42 +171,10 @@ namespace FallingWizard.Player
             static readonly List<Collider2D> Overlaps = new List<Collider2D>();
             static readonly List<RaycastHit2D> Rays = new List<RaycastHit2D>();
 
-            [Header("Climbing")]
-            [Tooltip("How fast the wizard slides up and down the pole, in boxes per second.")]
-            [Min(MinSlideSpeed)] [SerializeField] float slideSpeed = 3f;
-
-            [Tooltip("How far down the wizard slides while swinging from the ledge onto the pole, in boxes.")]
-            [Min(0f)] [SerializeField] float swingDepth = 0.5f;
-
-            [Tooltip("Seconds of holding down at the bottom of the pole before the wizard lets go.")]
-            [Min(0f)] [SerializeField] float dropHoldTime = 0.2f;
-
-            [Tooltip("Seconds spent stepping over the lip at the top of a climb; 0 snaps.")]
-            [Min(0f)] [SerializeField] float mountSeconds = 0.18f;
-
-            [Header("Raising")]
-            [Tooltip("How far the staff is raised overhead in the air, in boxes, which adds to how high a ledge can be.")]
-            [Min(0f)] [SerializeField] float raiseHeight = 0.6f;
-
-            [Tooltip("How fast the staff moves up to its raised spot and back, in boxes per second; 0 snaps.")]
-            [Min(0f)] [SerializeField] float aimSpeed = 8f;
-
-            [Header("Planting")]
-            [Tooltip("Seconds the staff takes to swing into its planted place, only for the look; 0 snaps.")]
-            [Min(0f)] [SerializeField] float plantSeconds = 0.12f;
-
-            [Tooltip("Seconds after the staff is put away before it can be planted again.")]
-            [Min(0f)] [SerializeField] float cooldown = 0.5f;
-
-            [Tooltip("How far above their middle the wizard grips the pole, in boxes; a higher grip hangs them lower.")]
-            [SerializeField] float gripHeight = 0.25f;
-
             [Tooltip("Extra boxes a drop off the bottom of this staff can fall without hurting.")]
             [Min(0f)] [SerializeField] float safeDropBonus = 0f;
 
-            [Header("Technical")]
-            [Tooltip("How far the stick must tilt before up or down counts as climbing.")]
-            [Range(0f, 1f)] [SerializeField] float leanThreshold = 0.5f;
+            [NonSerialized] StaffHandling handling = new StaffHandling();
 
             [NonSerialized] Collider2D hitbox;
             [NonSerialized] Transform poleTransform;
@@ -286,7 +267,7 @@ namespace FallingWizard.Player
 
             public Vector2 HangPosition => FindHangPositionAt(depth);
 
-            public float HighestClimb => restPosition.y + raiseHeight + hookHeight +
+            public float HighestClimb => restPosition.y + handling.RaiseHeight + hookHeight +
                                          hookLength * Half + WielderFeetOffset;
 
             public float FurthestMount => LipClearance + (rules != null ? rules.MountReach : 0f);
@@ -295,7 +276,7 @@ namespace FallingWizard.Player
 
             public float SafeDropBonus => safeDropBonus;
 
-            public float LeanThreshold => leanThreshold;
+            public float LeanThreshold => handling.LeanThreshold;
 
             bool HasWielder => wielder != null;
 
@@ -312,7 +293,7 @@ namespace FallingWizard.Player
 
             float WielderHeight => wielderHitbox != null ? wielderHitbox.bounds.size.y : 0f;
 
-            float HangBelowTip => WielderFeetOffset + gripHeight;
+            float HangBelowTip => WielderFeetOffset + handling.GripHeight;
 
             public void BindPole(Collider2D poleHitbox, SpriteRenderer poleVisual,
                 Collider2D hookCollider)
@@ -348,6 +329,8 @@ namespace FallingWizard.Player
             }
 
             public void UseRules(StaffFloating floating) => rules = floating;
+
+            public void UseHandling(StaffHandling settings) => handling = settings;
 
             public void HoldPolePosition()
             {
@@ -558,9 +541,9 @@ namespace FallingWizard.Player
 
                 float wanted = FindAimHeight();
 
-                ridingOffset = aimSpeed <= 0f
+                ridingOffset = handling.AimSpeed <= 0f
                     ? wanted
-                    : Mathf.MoveTowards(ridingOffset, wanted, aimSpeed * Time.deltaTime);
+                    : Mathf.MoveTowards(ridingOffset, wanted, handling.AimSpeed * Time.deltaTime);
 
                 CarryPole();
             }
@@ -569,19 +552,19 @@ namespace FallingWizard.Player
 
             float FindRaiseThatFits()
             {
-                if (poleTransform == null || hook == null || raiseHeight <= Epsilon)
-                    return raiseHeight;
+                if (poleTransform == null || hook == null || handling.RaiseHeight <= Epsilon)
+                    return handling.RaiseHeight;
 
                 FindHookAtRest(out Vector2 centre, out Vector2 size);
 
                 var from = new Vector2(centre.x, centre.y + size.y * Half - CeilingSlack * Half);
                 var probe = new Vector2(size.x, CeilingSlack);
 
-                if (!TryFindGround(from, probe, Vector2.up, raiseHeight + CeilingSlack,
+                if (!TryFindGround(from, probe, Vector2.up, handling.RaiseHeight + CeilingSlack,
                         out float ceilingDistance))
-                    return raiseHeight;
+                    return handling.RaiseHeight;
 
-                return Mathf.Clamp(ceilingDistance - CeilingSlack, 0f, raiseHeight);
+                return Mathf.Clamp(ceilingDistance - CeilingSlack, 0f, handling.RaiseHeight);
             }
 
             void FindHookAtRest(out Vector2 centre, out Vector2 size)
@@ -956,13 +939,13 @@ namespace FallingWizard.Player
                 if (IsMounting)
                     return Mount(fixedDeltaTime);
 
-                float pull = Mathf.Abs(lean) > leanThreshold ? lean : 0f;
+                float pull = Mathf.Abs(lean) > handling.LeanThreshold ? lean : 0f;
 
-                depth = Mathf.Clamp(depth - pull * slideSpeed * fixedDeltaTime, 0f, reach);
-                climbHangX = Mathf.MoveTowards(climbHangX, climbSideX, slideSpeed * fixedDeltaTime);
+                depth = Mathf.Clamp(depth - pull * handling.SlideSpeed * fixedDeltaTime, 0f, reach);
+                climbHangX = Mathf.MoveTowards(climbHangX, climbSideX, handling.SlideSpeed * fixedDeltaTime);
                 wielder.MovePosition(FindHangPositionAt(depth));
 
-                if (IsAtTop && lean > leanThreshold)
+                if (IsAtTop && lean > handling.LeanThreshold)
                     return LeaveByTheTop();
 
                 return LetGoIfHeldDown(lean, fixedDeltaTime);
@@ -978,7 +961,7 @@ namespace FallingWizard.Player
                 BringPoleBackToHand();
 
                 if (wasPlanted)
-                    readyAt = Time.time + cooldown;
+                    readyAt = Time.time + handling.Cooldown;
 
                 if (HasWielder && wasLadder)
                     FreeTheWielder(hasToppedOut);
@@ -1047,7 +1030,7 @@ namespace FallingWizard.Player
                 if (!IsWaiting)
                 {
                     swingStartedAt = Time.time;
-                    swingSeconds = plantSeconds;
+                    swingSeconds = handling.PlantSeconds;
                 }
 
                 place = StaffPlace.InHand;
@@ -1063,7 +1046,7 @@ namespace FallingWizard.Player
                 climbHangX = wielder.position.x;
                 climbSideX = hangX;
 
-                dropTimer = -dropHoldTime;
+                dropTimer = -handling.DropHoldTime;
             }
 
             void PlantBeside(PlantingSpot at, float hangX, float below)
@@ -1088,7 +1071,7 @@ namespace FallingWizard.Player
             {
                 mountTimer += fixedDeltaTime;
 
-                float mountProgress = Mathf.Clamp01(mountTimer / mountSeconds);
+                float mountProgress = Mathf.Clamp01(mountTimer / handling.MountSeconds);
                 float eased = Mathf.SmoothStep(0f, 1f, mountProgress);
 
                 wielder.MovePosition(new Vector2(
@@ -1107,7 +1090,9 @@ namespace FallingWizard.Player
                 if (isClimbingUp)
                     return new Vector2(climbHangX, anchor.y - atDepth);
 
-                float ontoPole = swingDepth <= Epsilon ? 1f : Mathf.Clamp01(atDepth / swingDepth);
+                float ontoPole = handling.SwingDepth <= Epsilon
+                    ? 1f
+                    : Mathf.Clamp01(atDepth / handling.SwingDepth);
 
                 return new Vector2(
                     Mathf.Lerp(anchor.x, plantedPosition.x, ontoPole),
@@ -1116,7 +1101,7 @@ namespace FallingWizard.Player
 
             StaffHold LeaveByTheTop()
             {
-                if (!isClimbingUp || mountSeconds <= Epsilon || !IsLandingClear())
+                if (!isClimbingUp || handling.MountSeconds <= Epsilon || !IsLandingClear())
                     return StaffHold.BackOnLedge;
 
                 mountFrom = wielder.position;
@@ -1147,7 +1132,7 @@ namespace FallingWizard.Player
 
             StaffHold LetGoIfHeldDown(float lean, float fixedDeltaTime)
             {
-                bool isPushingDown = lean < -leanThreshold;
+                bool isPushingDown = lean < -handling.LeanThreshold;
                 isDownLeftOver &= isPushingDown;
 
                 if (!IsAtBottom || !isPushingDown || isDownLeftOver)
@@ -1157,7 +1142,7 @@ namespace FallingWizard.Player
                 }
 
                 dropTimer += fixedDeltaTime;
-                return dropTimer >= dropHoldTime ? StaffHold.LetGo : StaffHold.Holding;
+                return dropTimer >= handling.DropHoldTime ? StaffHold.LetGo : StaffHold.Holding;
             }
 
             void ClearPlantedState()
@@ -1244,7 +1229,7 @@ namespace FallingWizard.Player
                 Gizmos.DrawWireCube(centre, size);
 
                 Gizmos.color = Color.yellow;
-                Gizmos.DrawWireCube(centre + Vector2.up * raiseHeight, size);
+                Gizmos.DrawWireCube(centre + Vector2.up * handling.RaiseHeight, size);
 
                 Gizmos.color = Color.red;
                 Gizmos.DrawWireCube(centre + Vector2.up * FindRaiseThatFits(), size);
