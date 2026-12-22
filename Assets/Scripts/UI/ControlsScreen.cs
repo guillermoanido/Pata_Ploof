@@ -14,9 +14,8 @@ namespace FallingWizard.UI
         [Header("Rig")]
         public Button closeButton;
 
-        [Tooltip("One entry per line of the sheet. Each names the input action it explains, the " +
-                 "label for its name and the two button prompts. Add a row in the prefab, then add " +
-                 "it here.")]
+        [Tooltip("One entry per line of the sheet: the action, its name label and its two " +
+                 "prompts.")]
         public Row[] rows = new Row[0];
 
         static ControlsScreen openScreen;

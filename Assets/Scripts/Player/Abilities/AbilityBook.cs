@@ -9,8 +9,7 @@ namespace FallingWizard.Player
         public const string ResourcePath = "Spellbook";
 
         [Header("Catalogue")]
-        [Tooltip("Every spell in the game, in the order they are listed on the skill screen. " +
-                 "Drag to reorder - nothing in any scene depends on the order.")]
+        [Tooltip("Every spell in the game, in skill screen order.")]
         public List<Ability> spells = new List<Ability>();
 
         [Header("Starting Kit")]
@@ -60,8 +59,8 @@ namespace FallingWizard.Player
             foreach (Ability spell in known)
             {
                 if (spell != null && !spells.Contains(spell))
-                    Debug.LogWarning($"'{spell.name}' is in the starting kit but not in the " +
-                                     "catalogue, so the skill screen would never list it.", this);
+                    Debug.LogWarning($"'{spell.name}' is in the starting kit but not the " +
+                                     "catalogue.", this);
             }
         }
     }

@@ -12,17 +12,14 @@ namespace FallingWizard.Player
         const float LeastAirControl = 0.5f;
 
         [Header("Steering")]
-        [Tooltip("Top sideways speed in the air with the canopy out, against a run. The same at " +
-                 "every rank: the better control is what learning Glide gives you.")]
+        [Tooltip("Top sideways speed in the air with the canopy out, as a fraction of a run.")]
         [Min(1f)] public float airSpeed = 1.9f;
 
         [Tooltip("How hard the stick bites in the air with the canopy out. The same at every rank.")]
         [Min(LeastAirControl)] public float airControl = 1.6f;
 
-        [Tooltip("How fast you slow down in the air with NO stick held, against normal. Below 1 " +
-                 "you coast, which is the point of a wing: a canopy that braked harder than bare " +
-                 "air would drop you straight down the moment you stopped steering, which is the " +
-                 "opposite of gliding.")]
+        [Tooltip("How fast the wizard slows in the air with no stick held, as a fraction of " +
+                 "normal.")]
         [Range(0.1f, 1f)] public float drag = 0.45f;
 
         [Header("Folding")]
@@ -30,9 +27,7 @@ namespace FallingWizard.Player
         public bool foldsOnLanding = true;
 
         [Header("Ranks")]
-        [Tooltip("One block per rank. Element 0 is what learning it gives you. At every rank, a " +
-                 "wind catching the open canopy starts the fall over from that height, so the " +
-                 "drop is measured from where the wizard leaves the wind.")]
+        [Tooltip("One block per rank; element 0 is what learning it gives.")]
         public Tier[] tiers = { new Tier() };
 
         public override bool CanCast(PlayerLogic wizard) => wizard.State == PlayerState.Normal;
@@ -91,10 +86,8 @@ namespace FallingWizard.Player
         [System.Serializable]
         public class Tier : ITier
         {
-            [Tooltip("Fall speed with the canopy out at this rank, as a fraction of normal. It " +
-                     "slows both how fast the fall picks up speed and how fast it can get: 1 does " +
-                     "not slow the fall at all, 0.2 is a slow, steady sink. The fall is still " +
-                     "measured by height, so a long drop hurts however slowly it is taken.")]
+            [Tooltip("Fall speed with the canopy out at this rank, as a fraction of normal. 1 " +
+                     "does not slow it.")]
             [Range(SlowestFallSpeed, 1f)] public float fallSpeed = 1f;
 
             public void Validate() => fallSpeed = Mathf.Clamp(fallSpeed, SlowestFallSpeed, 1f);

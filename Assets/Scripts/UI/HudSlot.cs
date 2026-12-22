@@ -13,8 +13,8 @@ namespace FallingWizard.UI
                  "what an empty slot shows.")]
         public Image icon;
 
-        [Tooltip("Drawn over the icon as the spell runs and cools down. Must be an Image set to " +
-                 "Filled, or it will sit there at full and never move.")]
+        [Tooltip("Drawn over the icon while the spell runs and cools down. Must be a Filled " +
+                 "Image.")]
         public Image charge;
 
         [Tooltip("The button to press, shown as a picture from Resources/Button Icons. Hidden for " +
@@ -36,31 +36,31 @@ namespace FallingWizard.UI
 
         public void Show(PlayerLogic.Spellbook.Slot slot, PlayerHud hud, PlayerLogic wizard)
         {
-            bool filled = slot.Ability != null;
+            bool isFilled = slot.Ability != null;
 
             ShowButton(slot, hud.showButtons);
 
-            gameObject.SetActive(filled || hud.showEmptySlots);
+            gameObject.SetActive(isFilled || hud.showEmptySlots);
 
             if (!gameObject.activeSelf)
                 return;
 
-            ShowIcon(slot, hud, wizard, filled);
-            ShowCharges(slot, filled);
-            ShowCharge(slot, hud, wizard, filled);
+            ShowIcon(slot, hud, wizard, isFilled);
+            ShowCharges(slot, isFilled);
+            ShowCharge(slot, hud, wizard, isFilled);
         }
 
-        void ShowButton(PlayerLogic.Spellbook.Slot slot, bool show)
+        void ShowButton(PlayerLogic.Spellbook.Slot slot, bool isShowingButtons)
         {
             if (prompt == null)
                 return;
 
-            bool passive = slot.Ability != null && slot.Ability.IsPassive;
-            bool wanted = show && slot.Action != null && !passive;
+            bool isPassive = slot.Ability != null && slot.Ability.IsPassive;
+            bool isWanted = isShowingButtons && slot.Action != null && !isPassive;
 
-            prompt.gameObject.SetActive(wanted);
+            prompt.gameObject.SetActive(isWanted);
 
-            if (!wanted || slot.Action == shownAction)
+            if (!isWanted || slot.Action == shownAction)
                 return;
 
             shownAction = slot.Action;
@@ -68,22 +68,22 @@ namespace FallingWizard.UI
         }
 
         void ShowIcon(PlayerLogic.Spellbook.Slot slot, PlayerHud hud, PlayerLogic wizard,
-            bool filled)
+            bool isFilled)
         {
             if (icon == null)
                 return;
 
-            icon.sprite = filled ? slot.Ability.IconFor(wizard) : emptyIcon;
+            icon.sprite = isFilled ? slot.Ability.IconFor(wizard) : emptyIcon;
 
-            Color tint = PickIconTint(slot, hud, wizard, filled);
+            Color tint = PickIconTint(slot, hud, wizard, isFilled);
 
-            icon.color = filled ? tint * slot.Ability.IconTintFor(wizard) : tint;
+            icon.color = isFilled ? tint * slot.Ability.IconTintFor(wizard) : tint;
         }
 
         Color PickIconTint(PlayerLogic.Spellbook.Slot slot, PlayerHud hud, PlayerLogic wizard,
-            bool filled)
+            bool isFilled)
         {
-            if (!filled)
+            if (!isFilled)
                 return hud.emptyTint;
 
             if (wizard.spellbook.IsReadyToCast(slot))
@@ -92,26 +92,26 @@ namespace FallingWizard.UI
             return hud.notReadyTint;
         }
 
-        void ShowCharges(PlayerLogic.Spellbook.Slot slot, bool filled)
+        void ShowCharges(PlayerLogic.Spellbook.Slot slot, bool isFilled)
         {
-            bool counted = filled && slot.MaxUses > 0;
+            bool isCounted = isFilled && slot.MaxUses > 0;
 
-            charges.Show(counted ? slot.MaxUses : 0, slot.UsesLeft);
+            charges.Show(isCounted ? slot.MaxUses : 0, slot.UsesLeft);
         }
 
         void ShowCharge(PlayerLogic.Spellbook.Slot slot, PlayerHud hud, PlayerLogic wizard,
-            bool filled)
+            bool isFilled)
         {
             if (charge == null)
                 return;
 
-            float windup = filled ? slot.Ability.ChargeFor(wizard) : Ability.NotCharging;
-            bool winding = windup >= 0f;
+            float windup = isFilled ? slot.Ability.ChargeFor(wizard) : Ability.NotCharging;
+            bool isWindingUp = windup >= 0f;
 
-            float fill = winding ? windup : MeasureRunOrCooldown(slot);
+            float fill = isWindingUp ? windup : MeasureRunOrCooldown(slot);
 
-            charge.color = winding ? hud.windupTint : hud.chargeTint;
-            charge.enabled = filled && fill > 0f;
+            charge.color = isWindingUp ? hud.windupTint : hud.chargeTint;
+            charge.enabled = isFilled && fill > 0f;
             charge.fillAmount = fill;
         }
 

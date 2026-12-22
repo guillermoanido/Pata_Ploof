@@ -17,25 +17,16 @@ namespace FallingWizard.Player
                  "a two tile dive also travels two tiles sideways.")]
         [Range(ShallowestDive, SteepestDive)] public float diveAngle = 45f;
 
-        [Tooltip("Speed along the dive, in boxes per second. At 12 a two tile dive is over in " +
-                 "about a quarter of a second, so the ground has to be close when you cast it. " +
-                 "Faster is harder to land and hurts more when it misses.")]
+        [Tooltip("Speed along the dive, in boxes per second.")]
         [Min(SlowestDive)] public float diveSpeed = 12f;
 
-        [Tooltip("How far down the dive reaches, in boxes. This IS the window: the ground has to " +
-                 "be within this many tiles below you when you cast, or the dive gives up there " +
-                 "and you go on tumbling, and the landing hurts as normal. Smaller is a tighter, " +
-                 "harder save. With the angle and speed it also sets how long the dive lasts: " +
-                 "at 45 degrees and 12, 5.5 is about two thirds of a second. It is the same at " +
-                 "every rank: upgrades add charges instead, set with Uses Per Level and Uses " +
-                 "Added Per Rank.")]
+        [Tooltip("How far down the dive reaches, in boxes; the ground must be this close for it " +
+                 "to save the fall.")]
         [Min(ShallowestDepth)] public float diveDepth = 1.25f;
 
         [Header("Bounce")]
-        [Tooltip("How high a dive that reaches the ground throws the wizard back up, in boxes. " +
-                 "The fall is counted again from the top of the bounce, so keep this at or under " +
-                 "the wizard's Safe Fall Distance (3) and coming back down to the same floor is " +
-                 "free.")]
+        [Tooltip("How high a dive that reaches the ground bounces the wizard, in boxes. Keep it " +
+                 "at or under Safe Fall Distance.")]
         [Min(0f)] public float bounceHeight = 2f;
 
         [Tooltip("Sideways speed the bounce carries on with, in boxes per second, the way the " +

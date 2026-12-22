@@ -3,6 +3,7 @@
     "runId": "1043a585-7172-43f9-9e39-89fed39759f6",
     "scrap": 2,
     "bonusHearts": 1,
+    "timeOfDay": 3,
     "loadout": [
         "staff",
         "",
@@ -21,6 +22,7 @@
         "scrap1-1:62,-318"
     ],
     "completedLevels": [
-        "1-1"
+        "1-1",
+        "Tutorial"
     ]
 }

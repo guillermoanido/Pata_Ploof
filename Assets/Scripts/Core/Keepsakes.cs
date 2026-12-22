@@ -11,17 +11,15 @@ namespace FallingWizard.Core
         const int FormatVersion = 1;
 
         static readonly HashSet<string> potions = new HashSet<string>();
-
-        static bool isSaveFileUnreadable;
-        static bool hasWarnedAboutUnreadable;
+        static readonly GuardedSaveFile file = new GuardedSaveFile(FileName, "potions");
 
         public static int PotionCount => potions.Count;
-
-        public static bool HasReward { get; private set; }
 
         public static bool IsRewardNews { get; private set; }
 
         public static int PermanentHearts => HasReward ? PotionHunt.RewardHearts : 0;
+
+        static bool HasReward { get; set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay() => Clear();
@@ -52,9 +50,7 @@ namespace FallingWizard.Core
         public static void EraseAll()
         {
             Clear();
-
-            if (SaveFile.Delete(FileName))
-                UnblockSaving();
+            file.Delete();
         }
 
         static void EarnRewardIfComplete()
@@ -66,29 +62,7 @@ namespace FallingWizard.Core
             IsRewardNews = true;
         }
 
-        static void Save()
-        {
-            if (isSaveFileUnreadable)
-            {
-                WarnOnceAboutNotSaving();
-                return;
-            }
-
-            SaveFile.Write(FileName, Pack());
-        }
-
-        static void WarnOnceAboutNotSaving()
-        {
-            if (hasWarnedAboutUnreadable)
-                return;
-
-            hasWarnedAboutUnreadable = true;
-            Debug.LogWarning($"Not saving potions: the file at {SaveFile.PathFor(FileName)} could " +
-                             "not be read when the game started, and writing a fresh one over it " +
-                             "would throw away whatever is in there. Potions found this session " +
-                             "will not be kept. Relaunch once whatever is holding that file has " +
-                             "let go of it.");
-        }
+        static void Save() => file.Write(Pack());
 
         static SaveData Pack()
         {
@@ -106,24 +80,8 @@ namespace FallingWizard.Core
 
         static void Load()
         {
-            UnblockSaving();
-
-            switch (SaveFile.Read(FileName, out SaveData data))
-            {
-                case SaveRead.Loaded:
-                    Unpack(data);
-                    return;
-
-                case SaveRead.Unreadable:
-                    isSaveFileUnreadable = true;
-                    return;
-            }
-        }
-
-        static void UnblockSaving()
-        {
-            isSaveFileUnreadable = false;
-            hasWarnedAboutUnreadable = false;
+            if (file.Read(out SaveData data) == SaveRead.Loaded)
+                Unpack(data);
         }
 
         static void Unpack(SaveData data)
@@ -133,12 +91,20 @@ namespace FallingWizard.Core
             HasReward = data.hasReward;
             IsRewardNews = data.isRewardNews;
 
-            if (data.potions != null)
-                foreach (string key in data.potions)
-                    if (!string.IsNullOrEmpty(key))
-                        potions.Add(key);
-
+            AddPotions(data.potions);
             EarnRewardIfComplete();
+        }
+
+        static void AddPotions(List<string> keys)
+        {
+            if (keys == null)
+                return;
+
+            foreach (string key in keys)
+            {
+                if (!string.IsNullOrEmpty(key))
+                    potions.Add(key);
+            }
         }
 
         static void Clear()

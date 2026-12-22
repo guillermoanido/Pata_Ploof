@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using FallingWizard.Core;
 using FallingWizard.Player;
 using UnityEngine;
 
@@ -26,9 +25,7 @@ namespace FallingWizard.World
         static readonly List<MagicHand> Hanging = new List<MagicHand>();
 
         [Header("Vine")]
-        [Tooltip("Where the vine is tied, relative to this object. The wizard swings from here, " +
-                 "so put it at the ceiling and not at the loose end. This only moves the swing " +
-                 "and the top of the rope - place your knot art there yourself.")]
+        [Tooltip("Where the vine is tied, relative to this object. Put it at the ceiling.")]
         public Vector2 knotOffset = Vector2.zero;
 
         [Tooltip("How far the vine hangs, in boxes. A mage is one box tall.")]
@@ -39,55 +36,40 @@ namespace FallingWizard.World
         [Range(0f, 89f)] public float maxSwing = 70f;
 
         [Header("Grasp")]
-        [Tooltip("How far from its swing THIS hand catches the wizard, in boxes: the size of the " +
-                 "yellow outline drawn around it with Gizmos on. 0 uses the Grasp Range on the " +
-                 "Mage Hand spell, like every other hand.")]
+        [Tooltip("How far this hand catches the wizard, in boxes. 0 uses the Mage Hand spell's " +
+                 "Grasp Range.")]
         [Range(0f, MageHandAbility.LongestGrasp)] public float graspRange = 0f;
 
         [Header("Look")]
-        [Tooltip("A child object switched on only while pressing Mage Hand would catch THIS hand, " +
-                 "and off the rest of the time. THIS is the tell - if a player never learns " +
-                 "what it means, no vine ever gets used. Fill it with your own glow art or " +
-                 "animation. Never put the vine itself here, or it switches itself off. Leave it " +
-                 "empty and nothing shows.")]
+        [Tooltip("Child shown while pressing Mage Hand would catch this hand. Never the vine " +
+                 "itself. Empty for none.")]
         public GameObject glowLook;
 
-        [Tooltip("The spell that catches this hand - Mage Hand. The Glow Look asks it whether a " +
-                 "press would work right now, so nothing glows until the spell is bought and in a " +
-                 "slot, and the glow never teaches a spell the player cannot use yet. Its Grasp " +
-                 "Range is the outline drawn around the hand with Gizmos on, unless this hand " +
-                 "has its own. Leave it empty and this hand never glows.")]
+        [Tooltip("The Mage Hand spell; the glow asks it whether a press would work. Empty never " +
+                 "glows.")]
         public MageHandAbility shownOnceLearned;
 
-        [Tooltip("The knot as it looks before anyone has called the vine down - usually the first " +
-                 "frame of its animation. A child object, switched off once the vine is called.")]
+        [Tooltip("Child shown before the vine is called.")]
         public GameObject knotLook;
 
-        [Tooltip("A child object switched on the moment Mage Hand calls the vine down, and kept " +
-                 "on while it hangs. Its animation starts as it switches on, so a play-once clip " +
-                 "plays the knot lighting up and holds the last frame. Leave it empty for none.")]
+        [Tooltip("Child shown once the vine is called. Empty for none.")]
         public GameObject calledLook;
 
         [Header("The Rope")]
-        [Tooltip("The vine itself, as a child with your rope art. It is hidden until the wizard " +
-                 "calls it down, then stretched from the knot to the wizard and turned to follow " +
-                 "them. Its width is left exactly as you made it.")]
+        [Tooltip("The rope child, hidden until called, then stretched to the wizard.")]
         public SpriteRenderer rope;
 
-        [Tooltip("How far below the knot the rope comes out, in boxes, so it starts in the hand " +
-                 "that holds it instead of covering your knot art.")]
+        [Tooltip("How far below the knot the rope starts, in boxes.")]
         [Min(0f)] public float ropeStart = 0.2f;
 
-        [Tooltip("Seconds the vine takes to shoot out to the wizard once called. Keep it shorter " +
-                 "than the wizard's Reel Seconds (Logic > Vine), or they are pulled in by a vine " +
-                 "that has not reached them yet.")]
+        [Tooltip("Seconds the vine takes to reach the wizard. Keep it under the wizard's Reel " +
+                 "Seconds.")]
         [Min(0f)] public float unrollTime = 0.08f;
 
         [Tooltip("Seconds the vine takes to swing back and hang straight after it is let go.")]
         [Min(0.01f)] public float settleTime = 0.35f;
 
-        [Tooltip("Once called down it stays down for the rest of the run. Off makes it roll back " +
-                 "up the moment it is let go, so every swing has to be called again.")]
+        [Tooltip("Once called it stays down for the run. Off rolls it back up when let go.")]
         public bool staysDown = true;
 
         [NonSerialized] bool isCalledDown;
@@ -168,23 +150,23 @@ namespace FallingWizard.World
                 ShowGlowLook(isNext);
         }
 
-        void ShowGlowLook(bool near)
+        void ShowGlowLook(bool isLit)
         {
-            isShowingGlow = near;
+            isShowingGlow = isLit;
 
             if (glowLook != null)
-                glowLook.SetActive(near);
+                glowLook.SetActive(isLit);
         }
 
-        void ShowCalledLook(bool called)
+        void ShowCalledLook(bool isCalled)
         {
-            isShowingCalled = called;
+            isShowingCalled = isCalled;
 
             if (knotLook != null)
-                knotLook.SetActive(!called);
+                knotLook.SetActive(!isCalled);
 
             if (calledLook != null)
-                calledLook.SetActive(called);
+                calledLook.SetActive(isCalled);
         }
 
         void MoveRope()

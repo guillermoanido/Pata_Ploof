@@ -217,7 +217,7 @@ MonoBehaviour:
   reveal: {fileID: 8515015826562992589}
   tally: {fileID: 6509597526268553939}
   continueButton: {fileID: 7202378945229649129}
-  closeAfterSeconds: 12
+  closeAfterSeconds: 0
 --- !u!95 &8515015826562992589
 Animator:
   serializedVersion: 7

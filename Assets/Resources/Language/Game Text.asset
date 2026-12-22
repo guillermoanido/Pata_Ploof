@@ -74,8 +74,8 @@ MonoBehaviour:
     english: Reset save?
     spanish: "\xBFBorrar la partida?"
   - key: settings.resetSave.blurb
-    english: Every spell, potion, heart and crystal ball code and all the Knowledge you have earned is erased, and the run starts again from the beginning. This cannot be undone.
-    spanish: "Se borran todos los hechizos, pociones, corazones, c\xF3digos de las bolas de cristal y conocimiento que has ganado, y la bajada empieza otra vez desde el principio. Esto no se puede deshacer."
+    english: Every spell, potion and heart, every lantern and world start, and all the Knowledge you have earned is erased, and the run starts again from the beginning. This cannot be undone.
+    spanish: "Se borran todos los hechizos, pociones y corazones, los faroles y comienzos de mundo guardados y todo el conocimiento que has ganado, y la bajada empieza otra vez desde el principio. Esto no se puede deshacer."
   - key: settings.resetSave.status
     english: You have {0} Knowledge.
     spanish: Tienes {0} de Conocimiento.
@@ -134,47 +134,20 @@ MonoBehaviour:
     english: You fell
     spanish: "Te ca\xEDste"
   - key: death.blurb
-    english: 'Everything you carried down is gone: your Knowledge, your spells and your hearts. Only a crystal ball''s code can bring them back.'
-    spanish: "Todo lo que llevabas se perdi\xF3: tu Conocimiento, tus hechizos y tus corazones. Solo el c\xF3digo de una bola de cristal puede devolv\xE9rtelos."
+    english: Pick where to carry on from. All you gained after it is lost.
+    spanish: "Elige desde d\xF3nde seguir. Lo ganado despu\xE9s se pierde."
   - key: death.startAgain
     english: Start again
     spanish: Empezar de nuevo
   - key: death.mainMenu
     english: Main menu
     spanish: "Men\xFA principal"
-  - key: code.enter
-    english: Enter code
-    spanish: "Usar c\xF3digo"
-  - key: code.title
-    english: Enter your code
-    spanish: "Escribe tu c\xF3digo"
-  - key: code.blurb
-    english: The five letters a crystal ball gave you. Type them, or change each one with up and down.
-    spanish: "Las cinco letras que te dio una bola de cristal. Escr\xEDbelas, o cambia cada una con arriba y abajo."
-  - key: code.wrong
-    english: No crystal ball knows that code. Try again.
-    spanish: "Ninguna bola de cristal conoce ese c\xF3digo. Prueba otra vez."
-  - key: code.confirm
-    english: Continue
-    spanish: Continuar
-  - key: code.cancel
-    english: Back
-    spanish: Volver
-  - key: code.replace.title
-    english: Leave this run?
-    spanish: "\xBFDejar esta partida?"
-  - key: code.replace.blurb
-    english: The code takes you back to the run it was given in. The one you are in now is lost, unless you remember a code from it.
-    spanish: "El c\xF3digo te lleva a la partida en la que te lo dieron. La que tienes ahora se pierde, a menos que recuerdes un c\xF3digo suyo."
-  - key: code.replace.confirm
-    english: Use the code
-    spanish: "Usar el c\xF3digo"
-  - key: code.replace.cancel
-    english: Keep this run
-    spanish: Seguir con esta
-  - key: checkpoint.remember
-    english: 'Remember:'
-    spanish: 'Recuerda:'
+  - key: death.lantern
+    english: Last lantern
+    spanish: "\xDAltimo farol"
+  - key: death.world
+    english: World {0}
+    spanish: Mundo {0}
   - key: ability.fling.name
     english: Fling
     spanish: Impulso
@@ -460,6 +433,9 @@ MonoBehaviour:
   - key: complete.continue
     english: Continue
     spanish: Continuar
+  - key: transition.loading
+    english: Loading...
+    spanish: Cargando...
   - key: hint.walk.safe
     english: Walk over hazards without tripping.
     spanish: Camina sobre los peligros sin tropezar.

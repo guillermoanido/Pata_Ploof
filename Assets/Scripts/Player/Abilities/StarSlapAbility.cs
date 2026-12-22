@@ -19,13 +19,11 @@ namespace FallingWizard.Player
         static readonly List<Furniture> InTheWay = new List<Furniture>();
 
         [Header("Shove")]
-        [Tooltip("Sideways speed a slap sends the wizard off at, in boxes per second, away from " +
-                 "the wall or floor the hand hit. A run is 4. It never changes how fast they are " +
-                 "falling, so it moves them without ever saving them from a fall.")]
+        [Tooltip("Sideways speed a slap sends the wizard off at, in boxes per second. Falling " +
+                 "speed is unchanged.")]
         [Min(0f)] public float sidewaysShove = 9f;
 
-        [Tooltip("Downward speed a slap against a ceiling sends the wizard off at, in boxes per " +
-                 "second. Nothing pushes them up: the wizard never jumps and never hovers.")]
+        [Tooltip("Downward speed a slap against a ceiling gives, in boxes per second.")]
         [Min(0f)] public float downwardShove = 6f;
 
         [Tooltip("Seconds the stick cannot steer after a shove, so the slap carries the wizard " +
@@ -33,16 +31,11 @@ namespace FallingWizard.Player
         [Min(0f)] public float steeringLockout = 0.2f;
 
         [Header("Furniture")]
-        [Tooltip("How hard the hand knocks every piece of furniture in its way, in boxes per " +
-                 "second for a piece whose Rigidbody 2D has a Mass of 1. A Mass of 4 goes a " +
-                 "quarter as fast. Furniture is the only thing a slap moves.")]
+        [Tooltip("Speed the hand knocks furniture at, in boxes per second for a Mass of 1.")]
         [Min(0f)] public float furnitureKnock = 6f;
 
         [Header("Hand")]
-        [Tooltip("Shown where the hand lands, turned to face the way it slapped, then removed - " +
-                 "on every press, even one that only swats the air. The Star Slap Hand prefab, or " +
-                 "your own: draw the hand pointing right, fingertips on the prefab's root. Empty " +
-                 "slaps without showing anything.")]
+        [Tooltip("Hand shown where the slap lands, drawn pointing right. Empty shows nothing.")]
         public GameObject handPrefab;
 
         [Tooltip("Seconds the hand stays before it is removed.")]
@@ -214,16 +207,11 @@ namespace FallingWizard.Player
         [System.Serializable]
         public class Tier : ITier
         {
-            [Tooltip("How far the hand reaches at this rank, in boxes, measured from the edge of " +
-                     "the wizard. A wall, ceiling or piece of furniture further away than this " +
-                     "is out of reach: the hand swats the air at full stretch and nothing moves.")]
+            [Tooltip("How far the hand reaches at this rank, in boxes from the wizard's edge.")]
             [Min(ShortestReach)] public float reach = 2f;
 
-            [Tooltip("How much of a TUMBLING wizard's speed each slap takes away at this rank, as " +
-                     "a fraction: 0.25 slows the tumble by a quarter, 0.5 by half, 0 not at all. " +
-                     "It applies to every slap made while tumbling, wall or no wall, before the " +
-                     "shove. It never touches how far they have fallen, so it calms a tumble " +
-                     "without saving them from a fall.")]
+            [Tooltip("Fraction of a tumbling wizard's speed each slap removes at this rank. 0 " +
+                     "removes none.")]
             [Range(0f, 1f)] public float tumbleSlowdown = 0f;
 
             public void Validate()

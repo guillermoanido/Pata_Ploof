@@ -19,14 +19,13 @@ namespace FallingWizard.Player
                  "Once a save exists, changing it forgets the spell.")]
         public string id = "";
 
-        [Tooltip("Name shown to the player. The 'ability.<id>.name' line in " +
-                 "Resources/Language/Game Text wins over this and holds the Spanish too.")]
+        [Tooltip("Name shown to the player. The 'ability.<id>.name' line in Game Text overrides " +
+                 "it.")]
         public string displayName = "Spell";
 
         [TextArea]
-        [Tooltip("What it does, in the player's words, shown on its skill card. The " +
-                 "'ability.<id>.desc' line in Resources/Language/Game Text wins over this and " +
-                 "holds the Spanish too.")]
+        [Tooltip("Note on what it does. The skill card shows the 'ability.<id>.desc' line in " +
+                 "Game Text.")]
         public string description = "";
 
         [Tooltip("HUD icon. Same import settings as the rest of the art: 32 pixels per unit, " +
@@ -37,8 +36,7 @@ namespace FallingWizard.Player
         [Tooltip("Cannot be moved out of its slot at the skill screen. Only the Staff wants this.")]
         public bool locked = false;
 
-        [Tooltip("The slot a locked spell always sits in. 0 is the first button, 1 the second, " +
-                 "and so on. -1 for anything the player is free to place.")]
+        [Tooltip("The slot a locked spell always sits in, from 0. -1 lets the player place it.")]
         [Range(NoFixedSlot, LastSlot)] public int fixedSlot = NoFixedSlot;
 
         [Header("Input")]
@@ -50,9 +48,8 @@ namespace FallingWizard.Player
                  "before reaching a ledge.")]
         [Min(0f)] public float pressBuffer = 0.12f;
 
-        [Tooltip("Winds up while the button is DOWN and goes off when it is let go, instead of " +
-                 "firing on the press. A spell with this on never uses the press buffer - set " +
-                 "that to 0, or it complains to the console every tenth of a second of charging.")]
+        [Tooltip("Charges while the button is held and fires on release. Set Press Buffer to 0 " +
+                 "with it.")]
         public bool chargesOnHold = false;
 
         [Header("Timing")]
@@ -63,24 +60,16 @@ namespace FallingWizard.Player
         [Tooltip("Seconds before it can be cast again, counted from when it ends.")]
         [Min(0f)] public float cooldown = 0f;
 
-        [Tooltip("Casts allowed per level. 0 is unlimited. Use it for something powerful enough " +
-                 "that a cooldown alone would not hold it back - the decision then becomes WHEN " +
-                 "in the level to spend it. Refilled whenever the level is entered, which is the " +
-                 "same scene load that rebuilds the spellbook, so dying and coming back refills " +
-                 "it too.")]
+        [Tooltip("Casts allowed per level, refilled on entering the level. 0 is unlimited.")]
         [FormerlySerializedAs("usesPerRun")]
         [Min(0)] public int usesPerLevel = 0;
 
-        [Tooltip("Extra casts per level that each upgrade adds on top of Uses Per Level, so 2 here " +
-                 "and 1 there is two casts at rank 1 and three at rank 2. Ignored when Uses Per " +
-                 "Level is 0.")]
+        [Tooltip("Extra casts per level added by each upgrade. Ignored when Uses Per Level is 0.")]
         [Min(0)] public int usesAddedPerRank = 0;
 
         [Header("Upgrades")]
-        [Tooltip("One entry per rank past the first. Element 0 is what rank 2 costs and what it " +
-                 "buys, in the player's words. Leave it empty for a spell that never upgrades. " +
-                 "The NUMBERS a rank actually changes live on the spell's own script - this list " +
-                 "is the shop window.")]
+        [Tooltip("One entry per rank past the first: its cost and shop text. Empty for no " +
+                 "upgrades.")]
         public Upgrade[] upgrades = new Upgrade[0];
 
         public bool IsPassive => passive;
@@ -94,8 +83,6 @@ namespace FallingWizard.Player
         public string LocKey => Loc.AbilityPrefix + Key;
 
         public string Name => Loc.Text(LocKey + ".name", displayName);
-
-        public string Description => Loc.Text(LocKey + ".desc", description);
 
         void OnValidate()
         {
@@ -200,9 +187,8 @@ namespace FallingWizard.Player
         void WarnIfTooFewTiers(int count)
         {
             if (count > 0 && count < MaxRank)
-                Debug.LogWarning($"'{name}' reaches rank {MaxRank} but has only {count} block(s) " +
-                                 $"of numbers, so rank {count + 1} and up repeat the last one.",
-                                 this);
+                Debug.LogWarning($"'{name}' has {count} rank block(s) for {MaxRank} ranks; " +
+                                 "higher ranks repeat the last one.", this);
         }
 
         [Serializable]
@@ -211,15 +197,13 @@ namespace FallingWizard.Player
             [Tooltip("Knowledge to raise the spell to this rank.")]
             [Min(0)] public int cost = 1;
 
-            [Tooltip("Short name for the rank, shown on the upgrade button: 'Longer staff', " +
-                     "'Wider swing'. The 'ability.<id>.upgrade.<n>.title' line in " +
-                     "Resources/Language/Game Text wins over this.")]
+            [Tooltip("Short name for the rank on the upgrade button. The Game Text line " +
+                     "overrides it.")]
             public string title = "";
 
             [TextArea]
-            [Tooltip("What it buys, in the player's words, shown on the skill card as the " +
-                     "'Next level' line. One sentence. The 'ability.<id>.upgrade.<n>.desc' line " +
-                     "in Resources/Language/Game Text wins over this.")]
+            [Tooltip("One sentence on what the rank buys, shown on the skill card. The Game Text " +
+                     "line overrides it.")]
             public string description = "";
 
             public void Validate() => cost = Mathf.Max(0, cost);
@@ -247,9 +231,8 @@ namespace FallingWizard.Player
                 found = FindChildNamed(wizard.Rig, effectName);
 
                 if (found == null)
-                    Debug.LogWarning($"'{spell.name}' found nothing called '{effectName}' under " +
-                                     "the wizard, so its effect will not show. Place your effect " +
-                                     "under the wizard with exactly that name.", spell);
+                    Debug.LogWarning($"'{spell.name}' found no '{effectName}' under the wizard.",
+                                     spell);
 
                 return found;
             }

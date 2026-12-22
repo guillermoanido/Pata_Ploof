@@ -120,9 +120,8 @@ namespace FallingWizard.EditorTools
                 if (thing.key != key)
                     continue;
 
-                Debug.LogWarning($"Two things in '{level.sceneName}' are both remembered as '{key}', so " +
-                                 $"taking one takes the other ('{source.name}'). Move one of them, or " +
-                                 "give a pickup its own Id.");
+                Debug.LogWarning($"'{source.name}' in '{level.sceneName}' shares the save name " +
+                                 $"'{key}' with another; give a pickup its own Id.");
                 return;
             }
 

@@ -9,9 +9,7 @@ namespace FallingWizard.Localization
     {
         public const string ResourcePath = "Language/Game Text";
 
-        [Tooltip("Every line of words in the game, in English and Spanish. A label shows the line " +
-                 "its Localized Text names by Key. Change the words here, or on the label itself: " +
-                 "its Localized Text shows this same line and edits it here.")]
+        [Tooltip("Every line of words in the game, in English and Spanish, found by Key.")]
         public List<Line> lines = new List<Line>();
 
         public Line Find(string key) => lines.Find(line => line != null && line.key == key);
@@ -19,8 +17,7 @@ namespace FallingWizard.Localization
         [Serializable]
         public class Line
         {
-            [Tooltip("The name a label asks for this line by, like 'menu.play'. Changing it " +
-                     "breaks every label still asking for the old name.")]
+            [Tooltip("The name labels ask for this line by; renaming it breaks those labels.")]
             public string key = "";
 
             [TextArea(1, 8)] public string english = "";

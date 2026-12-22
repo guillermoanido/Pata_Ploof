@@ -16,14 +16,10 @@ namespace FallingWizard.UI
         [Tooltip("Hidden when a question has no blurb.")]
         public TextMeshProUGUI blurb;
 
-        [Tooltip("An extra line under the blurb, for example how much Knowledge would be lost.")]
-        public TextMeshProUGUI status;
-
-        [Tooltip("One answer button, copied once per answer and placed where this one sits. It " +
-                 "stays switched off itself, so restyle it and every answer follows.")]
+        [Tooltip("The answer button copied once per answer; restyle it and every answer follows.")]
         public Button choiceTemplate;
 
-        [NonSerialized] bool hasFocusedAChoice;
+        bool hasFocusedAChoice;
 
         void Awake()
         {
@@ -45,24 +41,15 @@ namespace FallingWizard.UI
             return screen;
         }
 
-        public ChoiceScreen Status(string text)
-        {
-            if (status != null)
-                status.text = text;
-
-            return this;
-        }
-
-        public ChoiceScreen Choice(string text, Action onChosen, bool isEnabled = true)
+        public ChoiceScreen Choice(string text, Action onChosen)
         {
             var button = Ui.CopyOf(choiceTemplate.gameObject).GetComponent<Button>();
             Ui.Retext(button, text);
-            button.interactable = isEnabled;
 
-            if (isEnabled && onChosen != null)
+            if (onChosen != null)
                 button.onClick.AddListener(() => onChosen());
 
-            if (isEnabled && !hasFocusedAChoice)
+            if (!hasFocusedAChoice)
             {
                 hasFocusedAChoice = true;
                 Controls.Focus(button.gameObject);
@@ -95,8 +82,6 @@ namespace FallingWizard.UI
                 blurb.text = blurbText;
                 blurb.gameObject.SetActive(!string.IsNullOrEmpty(blurbText));
             }
-
-            Status(string.Empty);
         }
     }
 }

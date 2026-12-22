@@ -6,8 +6,8 @@ namespace FallingWizard.UI
 {
     public class SpellSlot : MonoBehaviour
     {
-        [Tooltip("The slot's button. Pressing it puts the picked spell in this slot. The " +
-                 "slots are numbered in the order they sit under Slots, first one first.")]
+        [Tooltip("Puts the picked spell in this slot. Slots are numbered in their order under " +
+                 "Slots.")]
         public Button plate;
 
         [Tooltip("The spell in the slot. Hidden while the slot is empty, and filled with the " +

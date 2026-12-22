@@ -21,8 +21,7 @@ namespace FallingWizard.UI
 
             if (prefab == null)
             {
-                Debug.LogError($"There is no '{prefabName}' prefab in a Resources folder. The " +
-                               "screens are prefabs in Assets/Resources - put it back from git.");
+                Debug.LogError($"No '{prefabName}' prefab in a Resources folder.");
                 return null;
             }
 
@@ -88,12 +87,10 @@ namespace FallingWizard.UI
     [System.Serializable]
     public class BlipRow
     {
-        [Tooltip("One blip, copied once per blip needed and placed where it sits. It stays " +
-                 "switched off itself, so restyle it and every copy follows.")]
+        [Tooltip("One blip, copied per blip where it sits. It stays switched off.")]
         public GameObject template;
 
-        [Tooltip("A child of the blip, shown while that blip is filled and hidden while it is " +
-                 "empty. Put the filled art here and the empty art on the blip itself.")]
+        [Tooltip("Child shown while the blip is filled. Put the empty art on the blip itself.")]
         public GameObject filledLook;
 
         readonly List<GameObject> copies = new List<GameObject>();
@@ -115,12 +112,6 @@ namespace FallingWizard.UI
                     fills[i].SetActive(i < filled);
             }
         }
-
-        public BlipRow CopyInto(GameObject copy, GameObject original) => new BlipRow
-        {
-            template = SameObjectIn(copy, original, template),
-            filledLook = SameObjectIn(copy, original, filledLook),
-        };
 
         static GameObject SameObjectIn(GameObject copy, GameObject original, GameObject part)
         {
@@ -153,11 +144,8 @@ namespace FallingWizard.UI
     {
         const int NothingShownYet = -1;
 
-        [Tooltip("One digit: an object whose children are the faces 0 to 9, in that order, " +
-                 "each holding your digit art. It is copied once per digit the number needs, " +
-                 "and the copies sit where it sits. The script only switches the faces on and " +
-                 "off - the same as the timed reward clock - so the art is yours to redraw. The " +
-                 "template itself stays switched off while the game runs.")]
+        [Tooltip("One digit whose children are the faces 0 to 9 in order; copied per digit. It " +
+                 "stays switched off.")]
         public GameObject template;
 
         readonly List<GameObject> copies = new List<GameObject>();

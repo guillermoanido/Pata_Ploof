@@ -55,8 +55,8 @@ namespace FallingWizard.UI
             fonts = Resources.Load<GameFonts>(GameFonts.ResourcePath);
 
             if (fonts == null)
-                Debug.LogWarning($"There is no '{GameFonts.ResourcePath}' asset in a Resources " +
-                                 "folder, so the Pixel Font setting does nothing. Put it back from git.");
+                Debug.LogWarning($"No '{GameFonts.ResourcePath}' asset in a Resources folder; " +
+                                 "the Pixel Font setting does nothing.");
 
             var holder = new GameObject("Font Switcher", typeof(FontSwitcher));
             DontDestroyOnLoad(holder);

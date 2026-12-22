@@ -15,14 +15,11 @@ namespace FallingWizard.UI
         const int FramesForAScreenToSettle = 2;
         const float LongestFrame = 0.1f;
 
-        [Tooltip("The Animator that plays the fade. The screen is swapped while a state tagged " +
-                 "'Covered' plays, and the game carries on once a state tagged 'Hidden' plays, so " +
-                 "keep those two tags. How long each part takes and how it looks is in its clips " +
-                 "(Assets/Animations/UI).")]
+        [Tooltip("Plays the fade. The scene swaps in the state tagged 'Covered' and play resumes " +
+                 "in the one tagged 'Hidden'.")]
         public Animator fade;
 
-        [Tooltip("A safety net. If the fade has not got where it should after this many seconds - " +
-                 "because a state lost its tag, say - the game carries on without it.")]
+        [Tooltip("Seconds before the game carries on without a stuck fade.")]
         [Min(1f)] public float giveUpAfterSeconds = 4f;
 
         static ScreenTransition instance;
@@ -167,9 +164,8 @@ namespace FallingWizard.UI
 
         void GiveUp()
         {
-            Debug.LogWarning("The screen fade did not finish, so the game carried on without it. " +
-                             "Check that the Animator on the 'Screen Transition' prefab still has " +
-                             $"a state tagged '{CoveredTag}' and one tagged '{HiddenTag}'.", this);
+            Debug.LogWarning($"The screen fade did not finish; check its '{CoveredTag}' and " +
+                             $"'{HiddenTag}' state tags.", this);
 
             if (whenCovered != null)
                 SwapTheScreen();

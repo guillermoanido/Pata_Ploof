@@ -15,27 +15,12 @@ namespace FallingWizard.World
         static readonly Color SkidColour = new Color(0.75f, 0.95f, 1f, 0.9f);
 
         [Header("Slippery")]
-        [Tooltip("How much of their footing this floor gives the wizard back, from 0 to 1. It " +
-                 "scales BOTH how hard they can push off and how hard they can dig in to stop, " +
-                 "which together are the whole feel of ice: you keep going after you let go, and " +
-                 "you cannot turn round in a hurry.\n\n" +
-                 "1 is an ordinary floor and does nothing at all.\n" +
-                 "0.5 is WATER or a wet flagstone - a full run takes twice as long to build and " +
-                 "carries you about half a box past where you let go, which is a stumble rather " +
-                 "than a hazard.\n" +
-                 "0.15 is ICE - a run carries you more than a whole tile past where you let go " +
-                 "and takes over two and a half seconds to turn around in.\n\n" +
-                 "Below about 0.1 the wizard stops being able to steer at all, which players " +
-                 "read as broken input rather than as ice. Walking is already four times safer " +
-                 "than running here without any help - a walk tops out at half the speed and " +
-                 "stopping distance goes as the square of it - so do not reach for a lower " +
-                 "number to make a patch survivable.")]
+        [Tooltip("How much footing the floor gives back, from 0 to 1. 1 is a normal floor, 0.5 " +
+                 "water, 0.15 ice; below 0.1 feels broken.")]
         [Range(0f, 1f)] public float grip = 0.15f;
 
         [Header("Editor")]
-        [Tooltip("Draw the skid marks in the scene view without having to select the patch " +
-                 "first, which is what you want while laying a level out. Their length reads the " +
-                 "grip, so ice draws long streaks and a damp flagstone draws stubs.")]
+        [Tooltip("Draws the skid marks in the scene view without selecting the patch.")]
         public bool alwaysShowSkids = true;
 
         protected override void Reset()

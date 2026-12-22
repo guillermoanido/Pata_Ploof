@@ -15,24 +15,18 @@ namespace FallingWizard.UI
 
         const float LastFrame = 1f;
 
-        [Tooltip("The Animator that brings the screen in: the banner, then the panel and its rows, " +
-                 "then the Continue button. Every timing is in its clip (Assets/Animations/UI). " +
-                 "Pressing the confirm button early jumps to the end of it.")]
+        [Tooltip("Brings the screen in; confirm skips to the end. Timings are in its clip.")]
         public Animator reveal;
 
-        [Tooltip("The panel saying what was found in the level, out of what there is. It is the " +
-                 "same kind of panel as on the Level Select, so give its rows your own icons the " +
-                 "same way. In a level with nothing to find, its title is hidden too.")]
+        [Tooltip("Panel showing what was found in the level.")]
         public LevelFindings tally;
 
-        [Tooltip("The button that leaves the screen. The reveal keeps it from being pressed, " +
-                 "through the Interactable tick of its Canvas Group, until everything else has " +
-                 "been shown.")]
+        [Tooltip("Leaves the screen. The reveal keeps it disabled until everything is shown.")]
         public Button continueButton;
 
         [Tooltip("Seconds the finished screen waits for the button before it carries on by " +
                  "itself. 0 waits for as long as it takes.")]
-        [Min(0f)] public float closeAfterSeconds = 12f;
+        [Min(0f)] public float closeAfterSeconds;
 
         Action whenClosed;
         float waitedForTheButton;

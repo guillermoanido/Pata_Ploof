@@ -28,9 +28,8 @@ namespace FallingWizard.Player
         [Tooltip("How fast holding up or down turns the arrow, in degrees per second.")]
         [Min(0f)] public float aimSpeed = 90f;
 
-        [Tooltip("How fast the arrow swings toward the direction you hold while you aim in " +
-                 "mid-air, in degrees per second. In the air it goes all the way round, so the " +
-                 "wizard can be thrown any way, even straight down.")]
+        [Tooltip("How fast the arrow turns toward the held direction while aiming in mid-air, in " +
+                 "degrees per second.")]
         [Min(0f)] public float airAimSpeed = 360f;
 
         [Header("Ranks")]
@@ -56,10 +55,10 @@ namespace FallingWizard.Player
                 return "you have no mid-air flings left in this level";
 
             if (wizard.State == PlayerState.Ragdoll)
-                return "you are tumbling, and flinging in mid-air only comes at the last rank";
+                return "you are tumbling; mid-air flings come at the last rank";
 
             return wizard.State == PlayerState.Normal
-                ? "you are in the air, and flinging in mid-air only comes at the last rank"
+                ? "you are in the air; mid-air flings come at the last rank"
                 : $"you are {wizard.State}";
         }
 
@@ -208,9 +207,7 @@ namespace FallingWizard.Player
             aiming.arrow = wizard.Rig.GetComponentInChildren<FlingArrow>(true);
 
             if (aiming.arrow == null)
-                Debug.LogWarning($"'{name}' found no Fling Arrow under the wizard, so aiming " +
-                                 "shows no arrow. Add the Fling Arrow component to your arrow " +
-                                 "object and place it under the wizard.", this);
+                Debug.LogWarning($"'{name}' found no Fling Arrow under the wizard.", this);
 
             return aiming.arrow;
         }
@@ -230,13 +227,8 @@ namespace FallingWizard.Player
                      "run is about 4, for scale.")]
             [Min(0f)] public float speed = 9f;
 
-            [Tooltip("Off: the wizard can only fling standing on the ground. On: they can also " +
-                     "fling in mid-air or mid-tumble, aiming all the way round, and while they aim " +
-                     "there they hang still in a ragdoll pose. Uses Per Level limits how many of " +
-                     "those mid-air flings a level allows, shown as pips on the HUD; flings from " +
-                     "the ground are never counted. The throw changes where they go but never " +
-                     "saves them: the fall is still counted from the highest point before it, so " +
-                     "a long drop still hurts.")]
+            [Tooltip("Allows flinging in mid-air or mid-tumble, counted by Uses Per Level. Off " +
+                     "allows ground flings only.")]
             public bool canFlingWhileTumbling = false;
 
             public void Validate() => speed = Mathf.Max(0f, speed);

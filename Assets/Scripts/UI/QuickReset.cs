@@ -10,8 +10,7 @@ namespace FallingWizard.UI
     {
         const string ActionName = "Reset";
 
-        [Tooltip("Seconds the reset button has to be held before the level starts over. Letting go " +
-                 "earlier cancels it. Long enough that nobody does it by accident.")]
+        [Tooltip("Seconds the reset button must be held to restart the level.")]
         [Min(0.1f)] public float holdSeconds = 0.8f;
 
         [Header("Rig")]

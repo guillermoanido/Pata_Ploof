@@ -14,14 +14,9 @@ namespace FallingWizard.UI
         const string CompositePrefix = "composite:";
         const string SchemeSeparator = " ";
 
-        [Tooltip("One row per key or pad button: the control, and the picture shown for it " +
-                 "everywhere the game names a button - the HUD, the skill screen, the controls " +
-                 "sheet and any Button Prompt you drop into a scene. Swap a Sprite here and every " +
-                 "prompt follows.\n\nControl is written the way the Input Actions window writes " +
-                 "paths: <Keyboard>/q, <Gamepad>/buttonSouth. A combined binding such as the WASD " +
-                 "keys is composite: and its name, like composite:WASD. Put the scheme and a " +
-                 "space in front to pin a row to one device, which is what the menu buttons " +
-                 "need: Keyboard&Mouse */{Submit} and Gamepad */{Submit}.")]
+        [Tooltip("One row per key or pad button and its picture. Control uses Input Actions " +
+                 "paths, like <Keyboard>/q or composite:WASD; prefix a scheme and a space to pin " +
+                 "a row to one device.")]
         public List<Entry> icons = new List<Entry>();
 
         static ButtonIcons loaded;

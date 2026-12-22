@@ -15,28 +15,21 @@ namespace FallingWizard.Menus
 {
     public class LevelSelectMenu : MonoBehaviour
     {
-        [Tooltip("The worlds on the tower map, from the top of the tower to the bottom. The first " +
-                 "level of the first world is always open, and each level after it opens once " +
-                 "the level before it has been completed, so finishing a world's last level " +
-                 "opens the next world. With cheats on, every level is open. The dotted line joins " +
-                 "the levels' numbers in this same order, from the first level to the last.")]
+        [Tooltip("The worlds from the top of the tower down. Each level opens once the one " +
+                 "before is completed.")]
         public World[] worlds = new World[0];
 
         [Header("Dotted Line")]
-        [Tooltip("One dot of the line: a switched-off child of the map holding your own art. The " +
-                 "line is made of copies of this object, so restyle it and every dot follows. " +
-                 "Leave it empty and no line is drawn.")]
+        [Tooltip("One dot of the line: a switched-off child of the map with your art. Empty " +
+                 "draws no line.")]
         public RectTransform dot;
 
-        [Tooltip("The distance from one dot to the next, in canvas pixels. Move a level or a " +
-                 "world's name on the map and the line follows it by itself.")]
+        [Tooltip("Distance between dots, in canvas pixels.")]
         [Min(1f)] public float dotSpacing = 15f;
 
         [Header("Travelling")]
-        [Tooltip("One dot of the journey: a switched-off child of the map holding your own art. " +
-                 "Picking a level lays copies of this along the line, from the top of the tower " +
-                 "down to that level, and then the level loads. Leave it empty and the level " +
-                 "loads straight away.")]
+        [Tooltip("One dot of the journey drawn to the picked level before it loads. Empty loads " +
+                 "at once.")]
         public RectTransform travelDot;
 
         [Tooltip("Seconds between one travel dot and the next. Each level further down the tower " +
@@ -44,14 +37,20 @@ namespace FallingWizard.Menus
         [Min(0f)] public float secondsPerDot = 0.03f;
 
         [Header("What Is Left To Find")]
-        [Tooltip("The panel beside the tower that says what has been found in the level under the " +
-                 "mouse, or the one selected with the keys or a controller. Leave it empty for " +
-                 "none.")]
+        [Tooltip("Panel showing what was found in the highlighted level. Empty for none.")]
         public LevelFindings findings;
+
+        [Header("Skill Screen")]
+        [Tooltip("The skill screen opens before a level only once this level is completed. Empty " +
+                 "always opens it.")]
+        public string skillsAfterLevel = Game.FirstLevelScene;
 
         [NonSerialized] bool isTravelling;
         [NonSerialized] LevelCatalogue catalogue;
         [NonSerialized] Level shown;
+
+        bool AreSkillsOpen =>
+            string.IsNullOrEmpty(skillsAfterLevel) || Progress.HasCompletedLevel(skillsAfterLevel);
 
         void OnEnable() => Cheats.Toggled += OpenTheLevels;
 
@@ -154,11 +153,11 @@ namespace FallingWizard.Menus
                 StartCoroutine(TravelTo(level));
         }
 
-        static void ShopThenPlay(Level level)
+        void ShopThenPlay(Level level)
         {
             string scene = level.sceneName;
 
-            if (SkillScreen.Open(() => Game.LoadLevel(scene)) == null)
+            if (!AreSkillsOpen || SkillScreen.Open(() => Game.LoadLevel(scene)) == null)
                 Game.LoadLevel(scene);
         }
 
@@ -299,23 +298,18 @@ namespace FallingWizard.Menus
             [Tooltip("The button on the map that loads it.")]
             public Button pip;
 
-            [Tooltip("A child object shown while this level is locked - not finished, and not " +
-                     "the next one after the last level finished - and hidden once it opens. A " +
-                     "locked level cannot be picked either way; this is what makes that plain " +
-                     "to see. Each pip starts with a dark cover here; swap in a padlock or your " +
-                     "own art. Leave it empty for none.")]
+            [Tooltip("Child shown while this level is locked. Empty for none.")]
             public GameObject lockedLook;
 
-            [Tooltip("A child object shown once everything there is to find in this level has been " +
-                     "found. It stays hidden while the level is locked. Leave it empty for none.")]
+            [Tooltip("Child shown once everything in this level has been found. Empty for none.")]
             public GameObject everythingFoundLook;
 
-            [Tooltip("An extra level, like the tutorial. It is always open, the level after it " +
-                     "does not wait for it, and the dotted line leaves it out.")]
+            [Tooltip("An extra level, like the tutorial: always open, not needed for the next, " +
+                     "left off the line.")]
             public bool isOptional;
 
-            [Tooltip("The Game Text key of the name the findings panel shows for this level. Leave " +
-                     "it empty for 'Level' and the number on its button.")]
+            [Tooltip("Game Text key for the name in the findings panel. Empty shows 'Level' and " +
+                     "its number.")]
             public string titleKey;
         }
     }

@@ -8,13 +8,10 @@ namespace FallingWizard.UI
     {
         public const string ResourcePath = "Game Fonts";
 
-        [Tooltip("The game's font: every text uses it while Pixel Font is ticked in Settings, " +
-                 "which is how the game starts. Build your menus with it.")]
+        [Tooltip("The pixel font, used while Pixel Font is ticked in Settings.")]
         public TMP_FontAsset pixelFont;
 
-        [Tooltip("The plain, easy to read font every text switches to when a player unticks " +
-                 "Pixel Font in Settings. Sizes are matched so capital letters stand as tall " +
-                 "in either font, and nothing changes in your prefabs.")]
+        [Tooltip("The plain font used while Pixel Font is unticked.")]
         public TMP_FontAsset plainFont;
     }
 }

@@ -6,8 +6,7 @@ namespace FallingWizard.Player
     public class StaffAbility : Ability
     {
         [Header("Floating")]
-        [Tooltip("How the staff flies while the button is held, and how it plants itself. The same " +
-                 "at every rank: a longer staff only climbs higher and hangs lower.")]
+        [Tooltip("How the staff flies while held and plants itself, the same at every rank.")]
         public StaffFloating floating = new StaffFloating();
 
         public override void ModifyStats(PlayerLogic wizard, PlayerLogic.Modifiers stats)
@@ -52,7 +51,7 @@ namespace FallingWizard.Player
                 return "there is no Staff object under the wizard to plant";
 
             if (!wizard.Pole.HasHook)
-                return "the staff has no Climb Check collider, so it has nothing to look with";
+                return "the staff has no Climb Check collider";
 
             if (wizard.Pole.IsPlanted && wizard.Pole.Mode != StaffMode.Ladder)
                 return "the staff is already out, laid flat";
@@ -104,44 +103,35 @@ namespace FallingWizard.Player
                 return;
             }
 
-            wizard.RaiseStaff();
             wizard.GrabBooksWithStaff();
 
-            if (!wizard.TryCatchLedge(floating))
+            if (wizard.movement.IsGrounded)
                 wizard.TryLiftStaffOff(floating);
+            else
+                ReachForALedge(wizard);
+        }
+
+        void ReachForALedge(PlayerLogic wizard)
+        {
+            wizard.RaiseStaff();
+            wizard.TryCatchLedge(floating);
         }
 
         static string ExplainWhyNoClimb(PlayerLogic.Movement movement)
         {
-            switch (movement.WhyNoClimb)
+            string rise = $"the ledge is {movement.ClimbRise:0.00} boxes up";
+
+            return movement.WhyNoClimb switch
             {
-                case PlayerLogic.Movement.ClimbRefusal.NotLooking:
-                    return "Catch Ledges In The Air is off, and you are not standing on anything " +
-                           "to float the staff from";
-
-                case PlayerLogic.Movement.ClimbRefusal.NoLedge:
-                    return "there is no ledge within the staff's reach - get closer to one";
-
-                case PlayerLogic.Movement.ClimbRefusal.TooFar:
-                    return "there is a ledge within the staff's reach, but it is too far from the " +
-                           "wizard to get on - see Mount Reach on the Staff asset";
-
-                case PlayerLogic.Movement.ClimbRefusal.TooHigh:
-                    return $"the ledge is {movement.ClimbRise:0.00} boxes above the feet, higher " +
-                           "than this staff can climb";
-
-                case PlayerLogic.Movement.ClimbRefusal.NoRoomOnTop:
-                    return $"the ledge is {movement.ClimbRise:0.00} boxes above the feet, which " +
-                           "the staff can reach, but the wizard does not fit standing on it - " +
-                           "something is in the way just past the lip";
-
-                case PlayerLogic.Movement.ClimbRefusal.NoHeadroom:
-                    return $"the ledge is {movement.ClimbRise:0.00} boxes above the feet, which " +
-                           "the staff can reach, but something is in the way directly above the " +
-                           "wizard's head";
-            }
-
-            return null;
+                PlayerLogic.Movement.ClimbRefusal.NotLooking =>
+                    "you are not standing on anything and Catch Ledges In The Air is off",
+                PlayerLogic.Movement.ClimbRefusal.NoLedge => "no ledge within the staff's reach",
+                PlayerLogic.Movement.ClimbRefusal.TooFar => "the ledge is too far to get on",
+                PlayerLogic.Movement.ClimbRefusal.TooHigh => $"{rise}, too high to climb",
+                PlayerLogic.Movement.ClimbRefusal.NoRoomOnTop => $"{rise}, with no room on top",
+                PlayerLogic.Movement.ClimbRefusal.NoHeadroom => $"{rise}, with no headroom",
+                _ => null
+            };
         }
 
         class Aim

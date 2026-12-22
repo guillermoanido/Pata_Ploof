@@ -220,9 +220,8 @@ namespace FallingWizard.UI
             foreach (Ability spell in book.spells)
             {
                 if (spell != null && !cards.Exists(card => card.spell == spell))
-                    Debug.LogWarning($"{spell.displayName} is in the Spellbook but has no card on " +
-                                     "the Skill Screen, so it cannot be upgraded. Drag a Spell " +
-                                     "Card prefab into Cards and set its Spell.", this);
+                    Debug.LogWarning($"{spell.displayName} has no card on the Skill Screen.",
+                                     this);
             }
         }
 
@@ -291,26 +290,26 @@ namespace FallingWizard.UI
         void ShowCard(SpellCard card)
         {
             Ability spell = card.spell;
-            bool owned = Progress.Owns(spell.Key);
+            bool isOwned = Progress.Owns(spell.Key);
             int rank = Progress.Rank(spell.Key);
 
-            card.button.interactable = owned;
+            card.button.interactable = isOwned;
 
-            ShowLook(card.lockedLook, !owned);
+            ShowLook(card.lockedLook, !isOwned);
             ShowEquipped(card, Progress.SlotHolding(spell.Key));
 
             card.pips.Show(spell.HasUpgrades ? spell.MaxRank : 0, rank);
 
-            ShowNextUpgrade(card, spell, owned, rank);
-            ShowAction(card, spell, owned, rank);
+            ShowNextUpgrade(card, spell, isOwned, rank);
+            ShowAction(card, spell, isOwned, rank);
         }
 
-        static void ShowNextUpgrade(SpellCard card, Ability spell, bool owned, int rank)
+        static void ShowNextUpgrade(SpellCard card, Ability spell, bool isOwned, int rank)
         {
             if (card.nextUpgrade == null)
                 return;
 
-            bool hasOne = owned && spell.NextUpgrade(rank) != null;
+            bool hasOne = isOwned && spell.NextUpgrade(rank) != null;
 
             card.nextUpgrade.gameObject.SetActive(hasOne);
 
@@ -328,9 +327,9 @@ namespace FallingWizard.UI
                 card.equippedPrompt.Show(FindSlotAction(slot));
         }
 
-        void ShowAction(SpellCard card, Ability spell, bool owned, int rank)
+        void ShowAction(SpellCard card, Ability spell, bool isOwned, int rank)
         {
-            if (!owned)
+            if (!isOwned)
             {
                 card.action.interactable = Progress.IsSpendingFree;
                 Ui.Retext(card.action, Loc.Get(Loc.Keys.SkillFind));
@@ -342,11 +341,17 @@ namespace FallingWizard.UI
             if (nextUpgrade == null)
             {
                 card.action.interactable = false;
-                Ui.Retext(card.action, Loc.Get(spell.HasUpgrades ? Loc.Keys.SkillMastered : Loc.Keys.SkillLearned));
+                Ui.Retext(card.action, Loc.Get(spell.HasUpgrades
+                    ? Loc.Keys.SkillMastered
+                    : Loc.Keys.SkillLearned));
                 return;
             }
 
-            int cost = nextUpgrade.cost;
+            ShowPrice(card, spell, rank, nextUpgrade.cost);
+        }
+
+        static void ShowPrice(SpellCard card, Ability spell, int rank, int cost)
+        {
             bool canAfford = Progress.CanAfford(cost);
 
             card.action.interactable = canAfford;

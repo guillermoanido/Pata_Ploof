@@ -13,10 +13,8 @@ namespace FallingWizard.EditorTools
         const int Halves = 2;
 
         [Header("Roofs")]
-        [Tooltip("Roofs laid left to right by the Box Fill tool, in this order, repeating until the " +
-                 "box is full. Each one starts on the last cell of the one before, so their end " +
-                 "slopes cross into a valley. A roof's width comes from its own sprite, and the " +
-                 "sprite's pivot must sit in its left-hand tile.")]
+        [Tooltip("Roofs the Box Fill tool lays left to right, repeating. Each sprite's pivot " +
+                 "must sit in its left-hand tile.")]
         public Tile[] roofPattern;
 
         [Tooltip("Roof put in the middle when the pattern cannot fill the box exactly, like the " +

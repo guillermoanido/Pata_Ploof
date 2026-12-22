@@ -7,9 +7,8 @@ namespace FallingWizard.Menus
 {
     public class LevelFindings : MonoBehaviour
     {
-        [Tooltip("The level's name at the top. The words are 'levels.findings' in Game Text, where " +
-                 "{0} is the number on the level's button, unless the level has a Title Key of its " +
-                 "own in the Worlds list.")]
+        [Tooltip("The level's name, from 'levels.findings' in Game Text ({0} is the button " +
+                 "number) or the level's Title Key.")]
         public TMP_Text title;
 
         [Tooltip("Shown instead of the rows while the level is locked, so it does not give away " +
@@ -34,8 +33,8 @@ namespace FallingWizard.Menus
         [Serializable]
         public class Row
         {
-            [Tooltip("What this row counts. Secrets are Magic Doors opened with Telekinesis. Timed " +
-                     "is every pickup inside a Timed Reward, which counts here and nowhere else.")]
+            [Tooltip("What this row counts. Secrets are Magic Doors opened with Telekinesis; " +
+                     "Timed is pickups inside a Timed Reward.")]
             public Findable kind;
 
             [Tooltip("The row itself, with your icon and name on it.")]

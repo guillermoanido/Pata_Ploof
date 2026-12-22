@@ -16,15 +16,15 @@ namespace FallingWizard.Core
         const float LabelHeight = 30f;
         const float LabelTopMargin = 8f;
         const float LabelRightMargin = 20f;
+        const string LabelText = "CHEATS ON (M)  LEVELS (L)";
 
         static readonly Color LabelColour = new Color(1f, 0.82f, 0.25f);
 
         static Cheats instance;
-        static bool isActive;
 
         public static event Action Toggled;
 
-        public static bool IsActive => isActive;
+        public static bool IsActive { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Install()
@@ -41,10 +41,10 @@ namespace FallingWizard.Core
         {
             Keyboard keyboard = Keyboard.current;
 
-            if (keyboard != null && keyboard.mKey.wasPressedThisFrame && !CodeScreen.IsOpen)
+            if (keyboard != null && keyboard.mKey.wasPressedThisFrame)
                 Toggle();
 
-            if (!isActive)
+            if (!IsActive)
                 return;
 
             SetWizardInvulnerable(true);
@@ -55,7 +55,7 @@ namespace FallingWizard.Core
 
         void OnGUI()
         {
-            if (!isActive)
+            if (!IsActive)
                 return;
 
             var style = new GUIStyle(GUI.skin.label)
@@ -70,29 +70,29 @@ namespace FallingWizard.Core
             var area = new Rect(Screen.width - (LabelWidth + LabelRightMargin), LabelTopMargin,
                                 LabelWidth, LabelHeight);
 
-            GUI.Label(area, "CHEATS ON (M)  LEVELS (L)", style);
+            GUI.Label(area, LabelText, style);
         }
 
         void Toggle()
         {
-            isActive = !isActive;
-            Progress.IsSpendingFree = isActive;
+            IsActive = !IsActive;
+            Progress.IsSpendingFree = IsActive;
 
-            SetWizardInvulnerable(isActive);
+            SetWizardInvulnerable(IsActive);
 
-            Debug.Log(isActive
-                ? "CHEATS ON - god mode, endless spell charges, everything costs no Knowledge, and every level is open. Press L for the Level Select, M to turn cheats off."
-                : "CHEATS OFF - damage, spell charges, Knowledge costs and locked levels are back to normal.");
+            Debug.Log(IsActive
+                ? "Cheats on: no damage, endless charges, free upgrades, every level open. L: Level Select."
+                : "Cheats off.");
 
             Toggled?.Invoke();
         }
 
-        void SetWizardInvulnerable(bool invulnerable)
+        static void SetWizardInvulnerable(bool invulnerable)
         {
             PlayerCharacter wizard = PlayerCharacter.Instance;
 
             if (wizard != null)
-                wizard.Logic.Invulnerable = invulnerable;
+                wizard.Logic.IsInvulnerable = invulnerable;
         }
     }
 }

@@ -20,9 +20,7 @@ namespace FallingWizard.Localization
 
             if (book == null)
             {
-                Debug.LogWarning($"There is no Game Text at {AssetPath}, so every label shows " +
-                                 "whatever is typed into it and no translation is possible. " +
-                                 "Put it back from git.");
+                Debug.LogWarning($"No Game Text at {AssetPath}, so nothing is translated.");
                 return;
             }
 
@@ -53,8 +51,7 @@ namespace FallingWizard.Localization
                 return;
 
             if (Lines.ContainsKey(line.key))
-                Debug.LogWarning($"Two lines in {AssetPath} are keyed '{line.key}'. The first one " +
-                                 "is used; delete or rename the other.");
+                Debug.LogWarning($"Two lines in {AssetPath} are keyed '{line.key}'; the first is used.");
             else
                 Lines.Add(line.key, line);
         }

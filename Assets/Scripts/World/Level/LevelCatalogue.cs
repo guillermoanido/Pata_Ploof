@@ -18,9 +18,8 @@ namespace FallingWizard.World
     {
         public const string ResourcePath = "Level Catalogue";
 
-        [Tooltip("Everything there is to find in each level, so the Level Select can say what is " +
-                 "still missing without loading the level. The editor writes this list by itself " +
-                 "whenever a level is saved, so changes made here by hand do not last.")]
+        [Tooltip("What there is to find in each level. Rewritten whenever a level is saved, so " +
+                 "edits here do not last.")]
         public List<Level> levels = new List<Level>();
 
         public Level Find(string sceneName)

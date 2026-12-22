@@ -25,62 +25,37 @@ namespace FallingWizard.World
         static readonly Color SteamColour = new Color(1f, 0.8f, 0.6f, 0.9f);
 
         [Header("Timing")]
-        [Tooltip("Seconds the pipe sits silent between blasts. It is safe for this long AND for " +
-                 "the warning after it, so the gap the player gets is the two added together: at " +
-                 "a run of 4 boxes a second, 2.6 seconds is about ten boxes of ground.")]
+        [Tooltip("Seconds the pipe sits silent between blasts.")]
         [Min(0f)] public float quietSeconds = 2f;
 
-        [Tooltip("Seconds it sputters before it blasts, with the Warning Look switched on. It is " +
-                 "still safe to stand in during this. THIS IS THE WHOLE TELL: at 0 the vent goes " +
-                 "from silent to scalding in a single frame, which is the one way to make it " +
-                 "unfair. Half a second is about as short as a player can act on.")]
+        [Tooltip("Seconds it sputters before it blasts, still safe; this is the warning. Keep it " +
+                 "at least 0.5.")]
         [Min(0f)] public float warningSeconds = 0.6f;
 
-        [Tooltip("Seconds the column of steam blasts for, with the Steam Look switched on. This " +
-                 "is the only time it burns, and a wizard who stays in the column is burned again " +
-                 "every Rearm Delay for as long as they stay. 0 makes a vent that never fires.")]
+        [Tooltip("Seconds the steam blasts and burns. 0 never fires.")]
         [Min(0f)] public float burstSeconds = 1.2f;
 
-        [Tooltip("Where in the cycle this one starts, as a fraction of the whole thing. A row of " +
-                 "vents all left at 0 blast in unison, which is one obstacle; set them to 0, 0.33 " +
-                 "and 0.66 and they blast in a stagger you have to run through, which is a " +
-                 "corridor. It is a fraction rather than seconds so that retuning the timings " +
-                 "later keeps the stagger.")]
+        [Tooltip("Where in the cycle it starts, from 0 to 1. Stagger vents with 0, 0.33 and " +
+                 "0.66.")]
         [Range(0f, 1f)] public float phase = 0f;
 
         [Header("Steam")]
-        [Tooltip("Optional push while the steam blasts, in boxes per second, worked like a Wind " +
-                 "zone: the speed it tries to carry the wizard at. Leave it at (0, 0) for steam " +
-                 "that only burns. (0, 6) turns the vent into an updraft that lifts the wizard " +
-                 "even from standing - set Damage to 0 for one meant to be ridden, and remember " +
-                 "they drop again when the blast stops, and a fall of more than 3 boxes hurts.")]
+        [Tooltip("Push while the steam blasts, in boxes per second, like a Wind zone. (0, 0) " +
+                 "only burns.")]
         public Vector2 push = Vector2.zero;
 
-        [Tooltip("The puffs that show the steam, the same idea as the Streaks on a Wind zone: a " +
-                 "particle system on a child of this vent. Its look is yours - sprite, colour, " +
-                 "size, fade - but when the level starts the vent aims it out of its top, sets " +
-                 "its speed and fills the trigger collider with it, and it only plays while the " +
-                 "steam blasts. So the puffs always show exactly where the steam burns: make the " +
-                 "collider taller for a longer blast and the puffs follow. Leave it empty for " +
-                 "no puffs.")]
+        [Tooltip("Particle system on a child; the vent aims it and fills the trigger with it " +
+                 "while blasting. Empty for none.")]
         public ParticleSystem steam;
 
         [Header("Look")]
-        [Tooltip("A child object switched on while the vent sits silent, and off the rest of " +
-                 "the time: the vent shut. Fill it with your own art or animation. Never put the " +
-                 "vent itself or one of its parents here: switching that off would switch the " +
-                 "whole vent off.")]
+        [Tooltip("Child shown while the vent sits silent. Never the vent itself or a parent.")]
         public GameObject quietLook;
 
-        [Tooltip("A child object switched on only while the vent sputters its warning. Its " +
-                 "animation starts over each time it is switched on, so a clip as long as " +
-                 "Warning Seconds opens the vent just as the blast arrives.")]
+        [Tooltip("Child shown while the vent sputters; its clip restarts each time.")]
         public GameObject warningLook;
 
-        [Tooltip("A child object switched on only while the steam blasts: the vent fully open. " +
-                 "This is the only time it burns, and it burns anyone inside the trigger " +
-                 "collider on this object - the column the Steam puffs fill - so size that " +
-                 "collider to how far the blast should reach.")]
+        [Tooltip("Child shown while the steam blasts. The trigger collider is where it burns.")]
         public GameObject steamLook;
 
         [NonSerialized] float clock;
@@ -115,10 +90,8 @@ namespace FallingWizard.World
         {
             if (WouldSwitchItselfOff(quietLook) || WouldSwitchItselfOff(warningLook) ||
                 WouldSwitchItselfOff(steamLook))
-                Debug.LogWarning($"{name}: a SteamVent Look is the vent itself or one of its " +
-                                 "parents, so switching that look off would switch the whole " +
-                                 "vent off with it. Make the art a child of the vent and drag " +
-                                 "the child in instead.", this);
+                Debug.LogWarning($"{name}: a look is the vent or its parent; use a child " +
+                                 "object.", this);
         }
 
         protected override void Awake()
@@ -188,30 +161,30 @@ namespace FallingWizard.World
 
         void ShowTheRightLook()
         {
-            bool warning = IsWarning;
-            bool bursting = IsBursting;
+            bool isWarning = IsWarning;
+            bool isBursting = IsBursting;
 
-            if (warning != isShowingWarning || bursting != isShowingSteam)
-                SwitchLooks(warning, bursting);
+            if (isWarning != isShowingWarning || isBursting != isShowingSteam)
+                SwitchLooks(isWarning, isBursting);
         }
 
-        void SwitchLooks(bool warning, bool bursting)
+        void SwitchLooks(bool isWarning, bool isBursting)
         {
-            isShowingWarning = warning;
-            isShowingSteam = bursting;
+            isShowingWarning = isWarning;
+            isShowingSteam = isBursting;
 
-            ShowLook(quietLook, !warning && !bursting);
-            ShowLook(warningLook, warning);
-            ShowLook(steamLook, bursting);
-            ShowSteam(bursting);
+            ShowLook(quietLook, !isWarning && !isBursting);
+            ShowLook(warningLook, isWarning);
+            ShowLook(steamLook, isBursting);
+            ShowSteam(isBursting);
         }
 
-        void ShowSteam(bool bursting)
+        void ShowSteam(bool isBursting)
         {
             if (steam == null)
                 return;
 
-            if (!bursting)
+            if (!isBursting)
             {
                 steam.Stop(true, ParticleSystemStopBehavior.StopEmitting);
                 return;

@@ -16,30 +16,19 @@ namespace FallingWizard.World
         static readonly List<RaycastHit2D> Hits = new List<RaycastHit2D>();
 
         [Header("Drip")]
-        [Tooltip("Seconds the drop hangs under the candle before it lets go. A hanging drop is " +
-                 "harmless - it is the warning that one is about to fall - so 0 drops it with " +
-                 "no tell at all.")]
+        [Tooltip("Seconds the drop hangs harmlessly before it falls. 0 drops with no warning.")]
         [Min(0f)] public float hangSeconds = 0.5f;
 
-        [Tooltip("How fast it falls, in boxes per second. It falls at a steady speed rather " +
-                 "than speeding up, so at 6 a drop three boxes above the wizard's head lands " +
-                 "in half a second.")]
+        [Tooltip("Fall speed, in boxes per second, steady.")]
         [Min(SlowestFall)] public float fallSpeed = 6f;
 
-        [Tooltip("How far a drop may fall, in boxes, before it is removed. This only matters " +
-                 "for a drop with nothing under it, such as one over a pit, which would " +
-                 "otherwise fall forever. It vanishes without a splash.")]
+        [Tooltip("How far a drop may fall, in boxes, before it is removed without a splash.")]
         [Min(0f)] public float maxFallDistance = 30f;
 
-        [Tooltip("Layers the drop splashes on. Leave it on Ground. Only solid colliders count, " +
-                 "so a trigger zone on one of these layers is fallen straight through. Never " +
-                 "add the Player layer: the burn comes from touching the wizard, and a drop " +
-                 "that splashed on them this way would do no damage.")]
+        [Tooltip("Layers the drop splashes on. Never add the Player layer.")]
         public LayerMask groundLayers = Layers.GroundMask;
 
-        [Tooltip("Optional prefab spawned where the drop splashes, on the floor or on the " +
-                 "wizard. Nothing removes it afterwards, so it has to tidy itself away - a " +
-                 "particle system with Stop Action set to Destroy does.")]
+        [Tooltip("Prefab spawned where the drop splashes; it must remove itself. Empty for none.")]
         public GameObject splashEffect;
 
         [NonSerialized] Rigidbody2D body;

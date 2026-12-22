@@ -45,9 +45,8 @@ namespace FallingWizard.EditorTools
             }
 
             if (placed != PotionHunt.Total)
-                Debug.LogWarning($"There are {placed} Potion prefabs in the levels but Total in " +
-                                 $"Assets/Resources/Potion Hunt is {PotionHunt.Total}. Set it to {placed}, " +
-                                 "or the reward comes too early or never.");
+                Debug.LogWarning($"{placed} Potions are placed but Potion Hunt's Total is " +
+                                 $"{PotionHunt.Total}. Set it to {placed}.");
         }
 
         static int CountPotionsIn(string scenePath, string prefab)
@@ -70,12 +69,10 @@ namespace FallingWizard.EditorTools
         static void WarnAboutId(string scenePath, Match id, HashSet<string> ids)
         {
             if (!id.Success)
-                Debug.LogWarning($"A Potion in {scenePath} has no Id, so moving it makes the game forget " +
-                                 "it was found. Type one on its Pickup.");
+                Debug.LogWarning($"A Potion in {scenePath} has no Id; type one on its Pickup.");
             else if (!ids.Add(id.Groups[1].Value.Trim()))
-                Debug.LogWarning($"Two Potions in {scenePath} share the Id '{id.Groups[1].Value.Trim()}', so " +
-                                 "finding one takes both and the last potion can never be found. Give " +
-                                 "each its own.");
+                Debug.LogWarning($"Two Potions in {scenePath} share the Id " +
+                                 $"'{id.Groups[1].Value.Trim()}'; give each its own.");
         }
     }
 }

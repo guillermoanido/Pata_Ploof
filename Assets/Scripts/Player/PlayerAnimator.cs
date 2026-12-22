@@ -25,7 +25,8 @@ namespace FallingWizard.Player
         static readonly int StunnedId = Animator.StringToHash("Stunned");
 
         [Header("Ragdoll")]
-        [Tooltip("How many tumble poses to cycle through: one Ragdoll state per pose in Player.controller, entered when RagdollVariant is 0, 1, 2… Every number below this needs a state, or that tumble keeps the sprite it had.")]
+        [Tooltip("How many tumble poses to cycle; each needs a Ragdoll state in " +
+                 "Player.controller.")]
         [Min(1)] public int ragdollVariants = 3;
 
         [Header("Locomotion")]
@@ -36,16 +37,11 @@ namespace FallingWizard.Player
         public Vector2 cycleRateRange = new Vector2(0.5f, 1.5f);
 
         [Header("Effects")]
-        [Tooltip("Played once each time a hazard trips the wizard into a tumble: the stars flung " +
-                 "off on impact. A particle system on a child of the wizard, set up entirely in " +
-                 "its own Inspector. Leave it empty for no effect.")]
+        [Tooltip("Particles played when a hazard trips the wizard into a tumble. Empty for none.")]
         public ParticleSystem impactStars;
 
         [Header("Looks")]
-        [Tooltip("A child object of the wizard switched on while walk mode is on and off while " +
-                 "running, so the player can always see which one they are in. Fill it with " +
-                 "your own sign or symbol, for example above the wizard's head. Leave it empty " +
-                 "for none.")]
+        [Tooltip("Child switched on while Walk is on. Empty for none.")]
         public GameObject walkingLook;
 
         PlayerCharacter character;
@@ -63,8 +59,7 @@ namespace FallingWizard.Player
 
             if (character == null)
             {
-                Debug.LogError($"'{name}' has a PlayerAnimator but no PlayerCharacter beside it, " +
-                               "so there is no wizard to read. Put them on the same object.", this);
+                Debug.LogError($"'{name}' needs a PlayerCharacter on the same object.", this);
                 enabled = false;
                 return;
             }
@@ -112,11 +107,11 @@ namespace FallingWizard.Player
         void WatchForAHit(PlayerLogic wizard, int mode)
         {
             PlayerLogic.Health health = wizard.health;
-            bool tookAHit = health.Current < lastHealth && health.IsInvulnerable && health.IsAlive;
+            bool wasHit = health.Current < lastHealth && health.IsInvulnerable && health.IsAlive;
 
             lastHealth = health.Current;
 
-            if (tookAHit && mode == ModeGround && !wizard.IsStunned)
+            if (wasHit && mode == ModeGround && !wizard.IsStunned)
                 animator.SetTrigger(HurtId);
         }
 
@@ -138,23 +133,23 @@ namespace FallingWizard.Player
         {
             PlayerLogic.Movement movement = wizard.movement;
 
-            bool grounded = wizard.State != PlayerState.OnVine && movement.IsGrounded;
-            bool moving = mode == ModeGround && grounded && movement.HorizontalSpeed > standStillSpeed;
+            bool isGrounded = wizard.State != PlayerState.OnVine && movement.IsGrounded;
+            bool isMoving = mode == ModeGround && isGrounded && movement.HorizontalSpeed > standStillSpeed;
 
-            bool walking = wizard.Steering.IsWalking;
+            bool isWalking = wizard.Steering.IsWalking;
 
             animator.SetInteger(ModeId, mode);
-            animator.SetBool(GroundedId, grounded);
-            animator.SetBool(MovingId, moving);
-            animator.SetBool(WalkingId, walking);
+            animator.SetBool(GroundedId, isGrounded);
+            animator.SetBool(MovingId, isMoving);
+            animator.SetBool(WalkingId, isWalking);
             animator.SetBool(StunnedId, wizard.IsStunned);
-            animator.SetFloat(SpeedId, CalculateCycleRate(wizard, movement, walking));
+            animator.SetFloat(SpeedId, CalculateCycleRate(wizard, movement, isWalking));
             animator.SetFloat(ClimbRateId, CalculateClimbRate(wizard, mode));
         }
 
-        float CalculateCycleRate(PlayerLogic wizard, PlayerLogic.Movement movement, bool walking)
+        float CalculateCycleRate(PlayerLogic wizard, PlayerLogic.Movement movement, bool isWalking)
         {
-            float topSpeed = (walking ? movement.walkSpeed : movement.runSpeed) *
+            float topSpeed = (isWalking ? movement.walkSpeed : movement.runSpeed) *
                              wizard.Stats.MoveSpeedMultiplier;
 
             if (topSpeed <= Mathf.Epsilon)
@@ -182,23 +177,23 @@ namespace FallingWizard.Player
 
         void WatchForAClimbStarting(PlayerLogic wizard, int mode)
         {
-            bool onStaff = mode == ModeStaff;
+            bool isOnStaff = mode == ModeStaff;
 
-            if (onStaff && !wasOnStaff)
+            if (isOnStaff && !wasOnStaff)
                 animator.SetTrigger(wizard.HasPole && wizard.Pole.IsClimbing
                     ? ClimbUpId
                     : ClimbDownId);
 
-            wasOnStaff = onStaff;
+            wasOnStaff = isOnStaff;
         }
 
         void WatchForATumble(int mode, PlayerLogic.Movement movement)
         {
-            bool ragdolling = mode == ModeRagdoll;
+            bool isRagdolling = mode == ModeRagdoll;
 
-            bool downOnTheFloor = ragdolling && movement.IsGrounded;
+            bool isDownOnTheFloor = isRagdolling && movement.IsGrounded;
 
-            if ((ragdolling && !wasRagdolling) || (downOnTheFloor && !wasDownOnTheFloor))
+            if ((isRagdolling && !wasRagdolling) || (isDownOnTheFloor && !wasDownOnTheFloor))
             {
                 chosenRagdollVariant = ragdollVariants <= 1
                     ? 0
@@ -207,8 +202,8 @@ namespace FallingWizard.Player
                 animator.SetInteger(RagdollVariantId, chosenRagdollVariant);
             }
 
-            wasRagdolling = ragdolling;
-            wasDownOnTheFloor = downOnTheFloor;
+            wasRagdolling = isRagdolling;
+            wasDownOnTheFloor = isDownOnTheFloor;
         }
 
         void PlayImpactStars()

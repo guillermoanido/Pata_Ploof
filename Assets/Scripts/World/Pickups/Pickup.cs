@@ -17,16 +17,11 @@ namespace FallingWizard.World
         const string SpellPrefix = "spell";
 
         [Header("Identity")]
-        [Tooltip("Leave empty and this pickup is remembered by where it stands, which survives " +
-                 "renaming it and re-parenting it. Moving it makes it a new pickup. Fill it in " +
-                 "when two pickups share a spot, or when you want to move one without the game " +
-                 "forgetting it was taken.")]
+        [Tooltip("Save name. Empty uses its position, so moving it makes a new pickup.")]
         public string id = "";
 
         [Header("Look")]
-        [Tooltip("Height of the idle bob, in boxes. 0 holds it still. Only the art bobs - the " +
-                 "trigger and the object itself never move, because a pickup that drifts would " +
-                 "keep changing the name it is remembered by.")]
+        [Tooltip("Height of the art's idle bob, in boxes. 0 holds it still.")]
         [Min(0f)] public float bobHeight = 0.15f;
 
         [Tooltip("Bobs per second.")]
@@ -36,31 +31,18 @@ namespace FallingWizard.World
         public GameObject collectedEffect;
 
         [Header("Gift")]
-        [Tooltip("What the wizard gets here. Knowledge goes straight into the purse, to be " +
-                 "spent at a shop stop. A Heart is added to their health. Either way the pickup " +
-                 "stays taken, even after quitting, until the wizard dies - death wipes " +
-                 "everything, and it is back. A Potion is kept for good, deaths included, and " +
-                 "finding every one gives a golden heart forever. Use the Potion prefab, and " +
-                 "give each one its own Id. A Spell teaches the spell below and puts it on the " +
-                 "first free button; it is the only way to learn one. Use the Spell Pickup " +
-                 "prefab.")]
+        [Tooltip("What the wizard gets. Use the Potion prefab for potions and the Spell Pickup " +
+                 "prefab for spells.")]
         public Gift gives = Gift.Knowledge;
 
-        [Tooltip("Spells only. The spell this teaches: drag it in from Assets/Abilities. In " +
-                 "the editor, choosing one puts that spell's icon on the Art child's Sprite " +
-                 "Renderer, where you can still swap it for any sprite you like.")]
+        [Tooltip("Spells only: the spell this teaches.")]
         public Ability spell;
 
-        [Tooltip("How many, for Knowledge and Hearts; a Potion is always one. For Knowledge, how " +
-                 "much goes into the purse. For a Heart, the " +
-                 "hearts added to the wizard's health, so the hat takes longer to wear down. " +
-                 "They are healed on the spot.")]
+        [Tooltip("How much Knowledge, or how many hearts. A Potion is always one.")]
         [FormerlySerializedAs("hearts")]
         [Min(1)] public int amount = 1;
 
-        [Tooltip("Hearts and Spells. Knowledge given instead when the wizard already has as many " +
-                 "hearts as they can ever get, or already knows the spell. Never leave a player " +
-                 "standing over dead loot.")]
+        [Tooltip("Knowledge given instead when hearts are full or the spell is known.")]
         [FormerlySerializedAs("scrapIfFull")]
         [Min(0)] public int knowledgeIfFull = 3;
 
@@ -146,6 +128,9 @@ namespace FallingWizard.World
             if (collectedEffect != null)
                 Instantiate(collectedEffect, transform.position, Quaternion.identity);
 
+            if (gives == Gift.Knowledge)
+                HangTheArtOn(wizard.Books);
+
             Destroy(gameObject);
             return true;
         }
@@ -201,8 +186,7 @@ namespace FallingWizard.World
         {
             if (spell == null)
             {
-                Debug.LogWarning($"'{name}' gives a Spell but its Spell slot is empty, so it " +
-                                 "gave nothing. Drag a spell in from Assets/Abilities.", this);
+                Debug.LogWarning($"'{name}' gives a Spell but its Spell slot is empty.", this);
                 return;
             }
 
@@ -218,6 +202,15 @@ namespace FallingWizard.World
                 Progress.Equip(Progress.FirstEmptySlot(), spell.Key);
 
             wizard.Logic.spellbook.Reload();
+        }
+
+        void HangTheArtOn(BookString books)
+        {
+            if (books == null || visual == null)
+                return;
+
+            books.Hang(visual);
+            visual = null;
         }
 
         public enum Gift

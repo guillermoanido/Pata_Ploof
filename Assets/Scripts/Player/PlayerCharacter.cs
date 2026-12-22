@@ -16,47 +16,33 @@ namespace FallingWizard.Player
         const string HurtboxObjectName = "Hurtbox";
 
         [Header("Body")]
-        [Tooltip("Gravity written onto the Rigidbody2D by Reset. 3 is the feel the rest of the " +
-                 "tuning assumes - every fall, bounce and throw is worked out from it.")]
+        [Tooltip("Gravity Reset writes onto the Rigidbody2D; all fall, bounce and throw tuning assumes 3.")]
         [Min(PlayerLogic.Movement.MinGravityScale)] public float gravityScale = 3f;
 
         [Header("Stick Feel")]
-        [Tooltip("Stick tilt needed before looking up or down counts. Raise it if a worn stick drifts.")]
+        [Tooltip("Stick tilt needed before looking up or down counts; raise it if a stick drifts.")]
         [Range(0f, 1f)] public float lookThreshold = 0.5f;
 
-        [Tooltip("Seconds down has to be held before the camera drops to look ahead. Without it " +
-                 "the camera lurches every time the stick brushes downward while walking, which " +
-                 "reads as the camera being loose rather than as looking.")]
+        [Tooltip("Seconds down must be held before the camera drops to look ahead.")]
         [Min(0f)] public float lookHoldSeconds = 0.4f;
 
         [Header("Death")]
-        [Tooltip("Seconds to wait once the wizard runs out of hearts, so the death can be seen, " +
-                 "before the message saying so comes up. The message offers to start again, " +
-                 "enter a checkpoint code or go back to the main menu. Dying wipes everything: " +
-                 "Knowledge, spells, upgrades, the loadout, bonus hearts, finished levels and " +
-                 "taken pickups. Settings and checkpoint codes are kept. After touching a " +
-                 "Checkpoint the wizard comes back to it instead, this long after dying, with " +
-                 "everything as it was at the touch.")]
+        [Tooltip("Seconds between running out of hearts and the death message.")]
         [Min(0f)] public float secondsBeforeDeathMessage = 2.5f;
 
-        [Tooltip("Seconds the wizard hangs frozen in the air the moment they die, before the hop. " +
-                 "The Death clip shows its first frame for this long, so change both together.")]
+        [Tooltip("Seconds the wizard hangs frozen on dying, before the hop; match the Death clip.")]
         [Min(0f)] public float deathPauseSeconds = 0.5f;
 
-        [Tooltip("How fast the wizard hops up after the pause, in boxes per second. They then fall " +
-                 "through everything and off the bottom of the screen, while the camera stays put.")]
+        [Tooltip("Speed of the death hop, in boxes per second; the wizard then falls off the screen.")]
         [Min(0f)] public float deathHopSpeed = 12f;
 
         [Header("Health")]
-        [Tooltip("Hearts the wizard starts every run with. Heart Upgrades add to this, up to the " +
-                 "Max Bonus Hearts under Logic > Health. The HUD draws one blip per heart.")]
+        [Tooltip("Hearts every run starts with, before Heart Upgrades.")]
         [Min(1)] public int startingHealth = 4;
 
         [Header("Staves")]
-        [Tooltip("One staff per rank, weakest first. Only the staff for the current rank is left " +
-                 "switched on - the others are switched off, and nothing else about any of them " +
-                 "is touched. Leave it empty and the Staff objects under this one are used in " +
-                 "hierarchy order.")]
+        [Tooltip("One staff per rank, weakest first; only the current rank's is switched on. " +
+                 "Empty uses the child Staff objects in hierarchy order.")]
         public Staff[] staves;
 
         [Header("Behaviour")]
@@ -64,8 +50,7 @@ namespace FallingWizard.Player
 
         static PlayerCharacter instance;
 
-        Controls controls;
-        string checkpointLevel;
+        InputReader input;
 
         public static PlayerCharacter Instance => instance;
 
@@ -77,6 +62,8 @@ namespace FallingWizard.Player
 
         public Collider2D Hurtbox { get; private set; }
 
+        public BookString Books { get; private set; }
+
         void Reset()
         {
             var rigidbody2d = GetComponent<Rigidbody2D>();
@@ -87,6 +74,7 @@ namespace FallingWizard.Player
             rigidbody2d.sleepMode = RigidbodySleepMode2D.NeverSleep;
 
             var collider2d = GetComponent<Collider2D>();
+
             if (collider2d != null)
                 logic.movement.FitGroundCheckTo(collider2d);
         }
@@ -100,11 +88,12 @@ namespace FallingWizard.Player
 
             Hitbox = GetComponent<Collider2D>();
             Hurtbox = FindHurtbox();
+            Books = GetComponentInChildren<BookString>();
 
             if (staves == null || staves.Length == 0)
                 staves = GetComponentsInChildren<Staff>(true);
 
-            controls = new Controls();
+            input = new InputReader();
 
             logic.health.SetBaseHealth(startingHealth);
             StandOnTheCheckpoint();
@@ -116,7 +105,7 @@ namespace FallingWizard.Player
         void FixedUpdate() => logic.Simulate(Time.fixedDeltaTime);
 
         void Update() =>
-            logic.Observe(controls.Read(lookThreshold, lookHoldSeconds, Time.deltaTime), Time.deltaTime);
+            logic.Observe(input.Read(lookThreshold, lookHoldSeconds, Time.deltaTime), Time.deltaTime);
 
         void OnDestroy()
         {
@@ -157,9 +146,8 @@ namespace FallingWizard.Player
             if (hurtbox != null)
                 return hurtbox;
 
-            Debug.LogWarning($"'{name}' has no child called '{HurtboxObjectName}' with a trigger " +
-                             "collider, so hazards and pickups only notice the collider the " +
-                             "wizard walks with.", this);
+            Debug.LogWarning($"'{name}' has no '{HurtboxObjectName}' child with a trigger " +
+                             "collider, so its walking collider is used instead.", this);
             return Hitbox;
         }
 
@@ -168,26 +156,19 @@ namespace FallingWizard.Player
             Transform art = transform.Find(ArtObjectName);
 
             if (art == null)
-                Debug.LogError($"'{name}' has no child called '{ArtObjectName}', so there is " +
-                               "nothing to turn round when the wizard faces the other way or " +
-                               "tumbles. Put the wizard's art under a child with that name.", this);
+                Debug.LogError($"'{name}' has no '{ArtObjectName}' child holding the wizard's art " +
+                               "to turn and tumble.", this);
 
             return art;
         }
 
         void OnDied()
         {
-            bool isComingBack = Checkpoints.TryGoBack(out checkpointLevel);
-
-            if (!isComingBack)
-                Progress.ResetSave();
+            Checkpoints.RollBackTheRun();
 
             StartCoroutine(HopOffTheScreen());
-            Invoke(isComingBack ? nameof(GoBackToTheCheckpoint) : nameof(ShowDeathMessage),
-                secondsBeforeDeathMessage);
+            Invoke(nameof(ShowDeathMessage), secondsBeforeDeathMessage);
         }
-
-        void GoBackToTheCheckpoint() => Game.LoadLevel(checkpointLevel);
 
         IEnumerator HopOffTheScreen()
         {
@@ -212,22 +193,38 @@ namespace FallingWizard.Player
             if (screen == null)
                 return;
 
+            foreach (Checkpoints.Checkpoint place in Checkpoints.PlacesToComeBackTo())
+                screen.Choice(NameOf(place), () => screen.CloseThen(() => ComeBackTo(place)));
+
             screen.Choice(Loc.Get(Loc.Keys.DeathStartAgain), () => screen.CloseThen(StartAgain));
-            screen.Choice(Loc.Get(Loc.Keys.CodeEnter), () => screen.CloseThen(EnterCode));
             screen.Choice(Loc.Get(Loc.Keys.DeathMainMenu), () => screen.CloseThen(Game.LoadMainMenu));
         }
 
-        static void StartAgain() => Game.LoadFirstLevel();
+        static string NameOf(Checkpoints.Checkpoint place) =>
+            place.IsWorldStart
+                ? Loc.Format(Loc.Keys.DeathWorld, place.world)
+                : Loc.Get(Loc.Keys.DeathLantern);
 
-        void EnterCode() => CodeScreen.Open(ShowDeathMessage);
+        static void ComeBackTo(Checkpoints.Checkpoint place) =>
+            Game.LoadLevel(Checkpoints.GoBackTo(place));
+
+        static void StartAgain()
+        {
+            Progress.ResetSave();
+            Game.LoadFirstLevel();
+        }
 
         void OnDrawGizmosSelected() => logic.DrawGizmos(transform.position);
 
-        class Controls
+        class InputReader
         {
-            readonly InputAction moveAction = Core.Controls.Player("Move");
-            readonly InputAction jumpAction = Core.Controls.Player("Jump");
-            readonly InputAction walkAction = Core.Controls.Player("Walk");
+            const string MoveAction = "Move";
+            const string JumpAction = "Jump";
+            const string WalkAction = "Walk";
+
+            readonly InputAction moveAction = Controls.Player(MoveAction);
+            readonly InputAction jumpAction = Controls.Player(JumpAction);
+            readonly InputAction walkAction = Controls.Player(WalkAction);
 
             float secondsHeldDown;
             bool isWalking;

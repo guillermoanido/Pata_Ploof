@@ -11,17 +11,13 @@ namespace FallingWizard.Menus
         const string SkipTrigger = "Skip";
 
         [Header("Title Screen")]
-        [Tooltip("The Animator that shows the title screen and then brings the menu in. Its " +
-                 "'Title' state is the title screen and its 'Menu' state is the menu arriving; " +
-                 "how long each lasts and how it moves is in their clips (Assets/Animations/UI). " +
-                 "Any button skips the title screen, and it is only shown the first time the " +
-                 "menu opens. Leave it empty to open straight on the menu.")]
+        [Tooltip("Plays the 'Title' state, then the 'Menu' state; any button skips the title. " +
+                 "Empty opens straight on the menu.")]
         [SerializeField] Animator intro;
 
         [Header("Buttons")]
         [SerializeField] Button playButton;
         [SerializeField] Button levelSelectButton;
-        [SerializeField] Button codeButton;
         [SerializeField] Button settingsButton;
         [SerializeField] Button exitButton;
 
@@ -54,18 +50,8 @@ namespace FallingWizard.Menus
         {
             playButton.onClick.AddListener(Game.LoadFirstLevel);
             levelSelectButton.onClick.AddListener(Game.LoadLevelSelect);
-            codeButton.onClick.AddListener(OpenCodeScreen);
             settingsButton.onClick.AddListener(OpenSettings);
             exitButton.onClick.AddListener(Game.Quit);
-        }
-
-
-        void OpenCodeScreen() => UI.CodeScreen.Open(ComeBackToTheMenu);
-
-        void ComeBackToTheMenu()
-        {
-            Game.SetPaused(false);
-            ShowPanel();
         }
     }
 }

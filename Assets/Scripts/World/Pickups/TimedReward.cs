@@ -8,10 +8,8 @@ namespace FallingWizard.World
         const int SecondsPerMinute = 60;
         const int SecondsPerTen = 10;
 
-        [Tooltip("Seconds from the moment the level starts. Until then the rewards can be taken " +
-                 "and the timer counts up. When it gets here the timer stops and turns red, and " +
-                 "the rewards fade and stay out of reach until the level is played again. The " +
-                 "clock stops while the game is paused or a menu is open.")]
+        [Tooltip("Seconds from the level start before the rewards fade out of reach. Pauses with " +
+                 "the game.")]
         [Min(1f)] public float secondsAllowed = 60f;
 
         [Tooltip("Each pickup, with the faded copy that replaces it when time runs out. A pickup " +
@@ -94,8 +92,7 @@ namespace FallingWizard.World
             [Tooltip("The pickup the wizard can grab while there is still time.")]
             public GameObject pickup;
 
-            [Tooltip("The faded copy shown once time runs out. A child object holding your own " +
-                     "art, with the colour already faded on its Sprite Renderer.")]
+            [Tooltip("Child shown once time runs out.")]
             public GameObject fadedLook;
         }
 
@@ -107,8 +104,7 @@ namespace FallingWizard.World
             [Tooltip("The child object holding this clock's digits.")]
             public GameObject face;
 
-            [Tooltip("The minutes digit: one child object per number, starting at 0. The script " +
-                     "only switches them on and off, so their art is yours to redraw.")]
+            [Tooltip("The minutes digit: one child per number, from 0.")]
             public GameObject[] minutes = new GameObject[0];
 
             [Tooltip("The tens of seconds digit: one child object per number, starting at 0.")]

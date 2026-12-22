@@ -11,12 +11,10 @@ namespace FallingWizard.UI
         const int NothingShownYet = -1;
 
         [Header("Rig")]
-        [Tooltip("The potion's picture. It ships without one: drag your potion sprite into this " +
-                 "Image's Source Image and the picture shows instead of the word.")]
+        [Tooltip("The potion's picture. Shows the Word instead while it has no sprite.")]
         public Image icon;
 
-        [Tooltip("The word shown while Icon has no sprite, so the numbers still say what they " +
-                 "count. Its words are the 'hud.potions' line in Game Text. Optional.")]
+        [Tooltip("Shown while Icon has no sprite. Optional.")]
         public GameObject word;
 
         [Tooltip("The digits for how many potions have been found.")]
@@ -34,9 +32,7 @@ namespace FallingWizard.UI
         public GameObject allFoundLook;
 
         [Header("Reward")]
-        [Tooltip("Seconds between finding the last potion and the message about the reward, so " +
-                 "the flare and the new golden heart can be seen first. It waits for any menu to " +
-                 "close, and for the next level if the wizard dies or leaves first.")]
+        [Tooltip("Seconds after the last potion before the reward message shows.")]
         [Min(0f)] public float secondsBeforeMessage = 1.5f;
 
         int shown = NothingShownYet;

@@ -15,28 +15,18 @@ namespace FallingWizard.World
         const int Rightward = 1;
 
         [Header("Trip")]
-        [Tooltip("Which way this trips the wizard. Way They Run trips them onward, the way they " +
-                 "were already going, which is right for a wet floor or a staircase. Left and " +
-                 "Right always throw them that way, and with Affects Ragdolled on they also turn " +
-                 "round a wizard who is already tumbling. Way It Faces reads the prefab's own " +
-                 "flip - the side its trigger sits on, then the art's mirroring - so flipping a " +
-                 "copy is all it takes to make the mirrored version.")]
+        [Tooltip("Which way it trips the wizard. Way It Faces reads the prefab's flip.")]
         public Aim aim = Aim.WayTheyRun;
 
-        [Tooltip("Shove along the aim, in boxes per second, on top of the ordinary trip. This is " +
-                 "what makes a rake a launcher rather than a stumble. 0 is a plain trip.")]
+        [Tooltip("Shove along the aim on top of the trip, in boxes per second. 0 is a plain " +
+                 "trip.")]
         [Min(0f)] public float extraKick = 0f;
 
-        [Tooltip("Lift, in boxes per second. Raise it for a rake that should pop the wizard up " +
-                 "and over something rather than skim them along. Lift wins over a fall: the " +
-                 "wizard leaves at least this fast upward however fast they came down, and a " +
-                 "tumbling wizard gets it too when Affects Ragdolled is on.")]
+        [Tooltip("Upward speed the wizard leaves with, in boxes per second, even when falling " +
+                 "onto it.")]
         [Min(0f)] public float extraLift = 0f;
 
-        [Tooltip("Land on it from any height and take no fall damage: the drop above it is " +
-                 "forgiven, and only what comes after it counts - here, the hop its lift gives. " +
-                 "Right for a rake, which catches a falling wizard and throws them. Leave it off " +
-                 "for a wet floor or stairs, which should save nobody from a long drop.")]
+        [Tooltip("Landing on it forgives the fall above it, so it causes no fall damage.")]
         public bool breaksFalls = false;
 
         protected override void Reset()

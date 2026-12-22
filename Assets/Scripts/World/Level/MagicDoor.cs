@@ -14,9 +14,7 @@ namespace FallingWizard.World
                  "empty for none.")]
         public GameObject closedLook;
 
-        [Tooltip("Shown once Telekinesis has opened the door. A child object again; a play-once " +
-                 "clip of it swinging open fits here. Leave it empty and the closed look simply " +
-                 "switches off.")]
+        [Tooltip("Child shown once Telekinesis opens the door. Empty just hides the closed look.")]
         public GameObject openLook;
 
         Collider2D[] solidParts;

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using FallingWizard.Core;
 using UnityEngine;
 
 namespace FallingWizard.Player
@@ -21,24 +20,23 @@ namespace FallingWizard.Player
                  "floatier; too low and it is hard to stop at a ledge.")]
         [Min(1f)] public float acceleration = 30f;
 
+        [Tooltip("How far ahead the staff drifts when the button is first held on the ground, in " +
+                 "boxes. 0 keeps it in hand.")]
+        [Min(0f)] public float sendForward = 1f;
+
         [Header("Finding a Place")]
-        [Tooltip("How far to either side of the staff it can catch a ledge, in boxes. At 0.85, " +
-                 "holding the button at the edge of a drop and pushing down is enough to hang it " +
-                 "there, even with the wizard's toes over the edge.")]
+        [Tooltip("How far to either side of the staff it can catch a ledge, in boxes.")]
         [Min(0.1f)] public float catchDistance = 0.85f;
 
-        [Tooltip("Seconds a ledge has to stay in reach before the staff plants itself there. This " +
-                 "is what lets the player fly past a ledge they do not want. 0 takes the first " +
-                 "one it touches.")]
+        [Tooltip("Seconds a ledge must stay in reach before the staff plants there. 0 takes the " +
+                 "first one.")]
         [Min(0f)] public float settleSeconds = 0.15f;
 
         [Tooltip("Seconds the staff takes to swing into the place it found.")]
         [Min(0f)] public float placeSeconds = 0.18f;
 
         [Header("Planted and Waiting")]
-        [Tooltip("Widest gap between the wizard and the planted staff at which they can get on it, " +
-                 "in boxes. If they are already this close when it plants itself, they get on at " +
-                 "once, and a wizard falling past it this close grabs hold of it.")]
+        [Tooltip("Widest gap at which the wizard gets on or grabs a planted staff, in boxes.")]
         [Min(0f)] public float mountReach = 0.5f;
 
         [Tooltip("A planted staff comes back on its own once the wizard is further than this from " +
@@ -86,6 +84,9 @@ namespace FallingWizard.Player
 
         const float SteerDeadzone = 0.2f;
 
+        const float SentArrival = 0.05f;
+        const float SentBraking = 0.5f;
+
         const int FacingLeft = -1;
         const int FacingRight = 1;
 
@@ -102,6 +103,9 @@ namespace FallingWizard.Player
         Vector2 positionBefore;
         Vector2 wielderBefore;
         Vector2 velocity;
+
+        Vector2 sentTo;
+        bool isBeingSent;
 
         PlantingSpot spotInReach;
         float secondsInReach;
@@ -141,19 +145,16 @@ namespace FallingWizard.Player
             wielderBefore = wielder.position;
             velocity = Vector2.zero;
             Facing = facing;
+            sentTo = from + Vector2.right * (facing * rules.sendForward);
+            isBeingSent = rules.sendForward > 0f;
         }
 
         public void Fly(Vector2 steer, float fixedDeltaTime)
         {
             positionBefore = Position;
 
-            Vector2 wielderShift = wielder.position - wielderBefore;
-            wielderBefore = wielder.position;
-
-            TurnTowards(steer.x);
-
-            velocity = Vector2.MoveTowards(velocity, Vector2.ClampMagnitude(steer, 1f) * rules.speed,
-                rules.acceleration * fixedDeltaTime);
+            Vector2 wielderShift = FollowTheWielder();
+            Accelerate(SteerOrKeepGoing(steer), fixedDeltaTime);
 
             if (!IsFree(MakeShape(CoreHeight)))
             {
@@ -162,16 +163,7 @@ namespace FallingWizard.Player
             }
 
             Vector2 wanted = KeepOnTheLeash(Position + wielderShift + velocity * fixedDeltaTime);
-            Vector2 move = wanted - Position;
-
-            if (move.x != 0f && !CanSee(Position + new Vector2(move.x, 0f)))
-                move.y = FindWayBackIntoSight(fixedDeltaTime);
-
-            if (!TrySlide(new Vector2(0f, move.y)))
-                velocity.y = 0f;
-
-            if (!TrySlide(new Vector2(move.x, 0f)))
-                velocity.x = 0f;
+            SlideBy(wanted - Position, fixedDeltaTime);
         }
 
         public bool HasSettledOn(PlantingSpot spot, float fixedDeltaTime)
@@ -186,6 +178,42 @@ namespace FallingWizard.Player
         }
 
         public void ForgetSpot() => secondsInReach = 0f;
+
+        Vector2 FollowTheWielder()
+        {
+            Vector2 shift = wielder.position - wielderBefore;
+            wielderBefore = wielder.position;
+            sentTo += shift;
+            return shift;
+        }
+
+        Vector2 SteerOrKeepGoing(Vector2 steer)
+        {
+            if (steer.magnitude > SteerDeadzone)
+                isBeingSent = false;
+
+            return isBeingSent ? SteerToWhereItWasSent() : steer;
+        }
+
+        Vector2 SteerToWhereItWasSent()
+        {
+            Vector2 toSpot = sentTo - Position;
+
+            if (toSpot.magnitude <= SentArrival)
+            {
+                isBeingSent = false;
+                return Vector2.zero;
+            }
+
+            return Vector2.ClampMagnitude(toSpot / SentBraking, 1f);
+        }
+
+        void Accelerate(Vector2 steer, float fixedDeltaTime)
+        {
+            TurnTowards(steer.x);
+            velocity = Vector2.MoveTowards(velocity, Vector2.ClampMagnitude(steer, 1f) * rules.speed,
+                rules.acceleration * fixedDeltaTime);
+        }
 
         void TurnTowards(float steer)
         {
@@ -214,6 +242,18 @@ namespace FallingWizard.Player
             Vector2 fromEye = wanted + toMiddle - Eye;
 
             return Eye + Vector2.ClampMagnitude(fromEye, rules.leash) - toMiddle;
+        }
+
+        void SlideBy(Vector2 move, float fixedDeltaTime)
+        {
+            if (move.x != 0f && !CanSee(Position + new Vector2(move.x, 0f)))
+                move.y = FindWayBackIntoSight(fixedDeltaTime);
+
+            if (!TrySlide(new Vector2(0f, move.y)))
+                velocity.y = 0f;
+
+            if (!TrySlide(new Vector2(move.x, 0f)))
+                velocity.x = 0f;
         }
 
         float FindWayBackIntoSight(float fixedDeltaTime)

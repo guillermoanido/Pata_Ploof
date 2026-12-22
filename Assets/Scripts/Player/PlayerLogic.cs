@@ -37,17 +37,13 @@ namespace FallingWizard.Player
                  "full health dies on the eighth.")]
         [Min(0f)] public float damagePerBox = 1f;
 
-        [Tooltip("Seconds the wizard lies flat on the floor after a fall that costs hearts. They " +
-                 "cannot move or cast while the Fall Damage animation plays, so the player sees " +
-                 "the fall hurt. A hurtful landing ends a tumble the same way. 0 lets them get " +
+        [Tooltip("Seconds the wizard lies stunned after a fall that costs hearts. 0 gets " +
                  "straight back up.")]
         [Min(0f)] public float fallStunSeconds = 1f;
 
         [Header("Hits")]
-        [Tooltip("Print a line to the console every time the wizard loses hearts, saying what " +
-                 "hurt them and how many are left. Editor only. Health only shows on the hat, so " +
-                 "until there is a Health Look for every heart and a Take Damage animation, this " +
-                 "is the only way to see a hit land before the one that kills.")]
+        [Tooltip("Print a console line whenever the wizard loses hearts, with the cause and " +
+                 "hearts left. Editor only.")]
         public bool reportHits = true;
 
         [NonSerialized] Staff.Pole pole;
@@ -70,7 +66,7 @@ namespace FallingWizard.Player
         [NonSerialized] float grabHeight;
         [NonSerialized] bool isLettingGo;
 
-        [NonSerialized] public bool Invulnerable;
+        [NonSerialized] public bool IsInvulnerable;
 
         public event Action Died;
 
@@ -103,7 +99,7 @@ namespace FallingWizard.Player
 
         public bool CanGrabVine => health.IsAlive && (State == PlayerState.Normal || IsOnVine);
 
-        public bool CanBeHurt => health.IsAlive && !Invulnerable && !health.IsInvulnerable;
+        public bool CanBeHurt => health.IsAlive && !IsInvulnerable && !health.IsInvulnerable;
 
         public bool CanBeFlung =>
             health.IsAlive && (State == PlayerState.Normal || (State == PlayerState.Ragdoll && !ragdoll.IsDiving));
@@ -151,7 +147,7 @@ namespace FallingWizard.Player
 
             stunLeft = Mathf.Max(0f, stunLeft - fixedDeltaTime);
 
-            spellbook.TryCast(fixedDeltaTime);
+            spellbook.CastReadySpells(fixedDeltaTime);
             spellbook.Rebuild();
             TendStaff();
             ApplyExternalForce(fixedDeltaTime);
@@ -198,14 +194,16 @@ namespace FallingWizard.Player
             return true;
         }
 
-        public bool TryBounce(float heightInBoxes, float sideways, bool resetsFall,
-            bool keepsTheFall = false)
+        public bool TryBounce(float heightInBoxes, float sideways, bool shouldResetFall,
+            bool shouldKeepTheFall = false)
         {
             if (!health.IsAlive || State == PlayerState.OnStaff || State == PlayerState.OnVine)
                 return false;
 
-            float height = keepsTheFall ? Mathf.Max(heightInBoxes, movement.HeightFallenFrom) : heightInBoxes;
-            movement.Launch(height, sideways, resetsFall);
+            float height = shouldKeepTheFall
+                ? Mathf.Max(heightInBoxes, movement.HeightFallenFrom)
+                : heightInBoxes;
+            movement.Launch(height, sideways, shouldResetFall);
             return true;
         }
 
@@ -317,26 +315,6 @@ namespace FallingWizard.Player
             return true;
         }
 
-        public bool TryPlantStaff(StaffMode mode)
-        {
-            if (State != PlayerState.Normal || !HasPole)
-                return false;
-
-            if (pole.IsPlanted || !pole.IsReady)
-                return false;
-
-            if (!movement.TryFindLedgeEdge(out float edgeX))
-                return false;
-
-            if (!pole.TryPlant(mode, movement.Facing, edgeX))
-                return false;
-
-            if (mode == StaffMode.Ladder)
-                State = PlayerState.OnStaff;
-
-            return true;
-        }
-
         public void RaiseStaff() => pole?.Aim(StaffAim.Raised);
 
         public void LowerStaff() => pole?.Aim(StaffAim.Neutral);
@@ -358,8 +336,7 @@ namespace FallingWizard.Player
             CanCatchLedge(floating, out PlantingSpot spot) && TryGrabInTheAir(spot);
 
         public bool TryLiftStaffOff(StaffFloating floating) =>
-            CanFloatStaff && movement.IsGrounded && IsStaffFree && pole.IsRaised &&
-            pole.TryLiftOff(floating);
+            CanFloatStaff && movement.IsGrounded && IsStaffFree && pole.TryLiftOff(floating);
 
         public void FloatStaff(float fixedDeltaTime)
         {
@@ -369,25 +346,10 @@ namespace FallingWizard.Player
             pole.Fly(input.Move, fixedDeltaTime);
             GrabBooksWithStaff();
 
-            if (!pole.IsInSight)
-            {
+            if (pole.IsInSight)
+                PlantOnceSettled(fixedDeltaTime);
+            else
                 CallStaffBack();
-                return;
-            }
-
-            if (!TryFindPlantingSpot(out PlantingSpot spot))
-            {
-                pole.ForgetSpot();
-                return;
-            }
-
-            if (!pole.HasSettledOn(spot, fixedDeltaTime))
-                return;
-
-            pole.PlantAndWait(spot);
-
-            if (!TryGetOnToClimb() && TryGetOnToGoDown())
-                pole.IgnoreDownUntilLetGo();
         }
 
         public void CallStaffBack() => pole?.CallBack();
@@ -529,6 +491,23 @@ namespace FallingWizard.Player
             return true;
         }
 
+        void PlantOnceSettled(float fixedDeltaTime)
+        {
+            if (!TryFindPlantingSpot(out PlantingSpot spot))
+            {
+                pole.ForgetSpot();
+                return;
+            }
+
+            if (!pole.HasSettledOn(spot, fixedDeltaTime))
+                return;
+
+            pole.PlantAndWait(spot);
+
+            if (!TryGetOnToClimb() && TryGetOnToGoDown())
+                pole.IgnoreDownUntilLetGo();
+        }
+
         bool TryFindPlantingSpot(out PlantingSpot spot)
         {
             if (input.Lean < -pole.leanThreshold && TryFindPlanksUnderStaff(out spot))
@@ -589,7 +568,7 @@ namespace FallingWizard.Player
         bool TryGoDownLedgeAt(PlantingSpot spot)
         {
             if (!movement.IsStandingOn(spot) ||
-                !pole.TryPlant(StaffMode.Ladder, -spot.WallSide, spot.Lip.x))
+                !pole.TryPlantAsLadder(-spot.WallSide, spot.Lip.x))
                 return false;
 
             movement.LookTowards(-spot.WallSide);
@@ -685,9 +664,9 @@ namespace FallingWizard.Player
             }
         }
 
-        void RecoverStaff(bool arrived)
+        void RecoverStaff(bool hasArrived)
         {
-            pole?.Release(arrived);
+            pole?.Release(hasArrived);
 
             if (State == PlayerState.OnStaff)
                 State = PlayerState.Normal;
@@ -768,7 +747,7 @@ namespace FallingWizard.Player
 
         void UpdateOnVine(float fixedDeltaTime)
         {
-            if (isLettingGo || !vine.Ride(input.Move, fixedDeltaTime))
+            if (isLettingGo || !vine.TryRide(input.Move, fixedDeltaTime))
                 LetGoOfVine();
         }
 
@@ -899,9 +878,8 @@ namespace FallingWizard.Player
             [Tooltip("Top speed at a normal run, in boxes per second. Running off a ledge drops you.")]
             [Min(0f)] public float runSpeed = 6f;
 
-            [Tooltip("Top speed while walking. Walk is a toggle - press it once to switch it on and " +
-                     "again to switch it off - and while it is on the wizard also refuses to step " +
-                     "off a ledge, which is what makes it worth switching on near a drop.")]
+            [Tooltip("Top speed while Walk is toggled on. Walking also refuses to step off " +
+                     "ledges.")]
             [Min(0f)] public float walkSpeed = 2f;
 
             [Tooltip("How fast speed builds up. Lower feels heavier and takes longer to get going.")]
@@ -924,18 +902,15 @@ namespace FallingWizard.Player
             [Min(0f)] public float maxFallSpeed = 16f;
 
             [Header("Ground Check")]
-            [Tooltip("Which layers count as solid ground. Must NOT include the wizard's own layer, " +
-                     "or they will stand on their own collider. Defaults to Ground.")]
+            [Tooltip("Layers that count as solid ground. Must not include the wizard's own " +
+                     "layer.")]
             public LayerMask groundLayers = Layers.GroundMask;
 
             [Tooltip("Where the feet probe sits, relative to the wizard's middle.")]
             public Vector2 groundCheckOffset = new Vector2(0f, -0.596875f);
 
-            [Tooltip("Size of the feet probe. Wider is more forgiving on ledges, but it is never " +
-                     "allowed wider than Ground Check Width Factor of the wizard's own collider, and " +
-                     "it always sits centred under it - a probe poking out past the body touches " +
-                     "walls, and a wizard sliding down a wall would count as standing all the way " +
-                     "down and never take fall damage.")]
+            [Tooltip("Size of the feet probe. It is capped by Ground Check Width Factor and " +
+                     "centred under the wizard.")]
             public Vector2 groundCheckSize = new Vector2(0.703125f, 0.1f);
 
             [Header("Ground Check - Auto Fit")]
@@ -952,47 +927,31 @@ namespace FallingWizard.Player
             [Tooltip("How far ahead of the feet to look for missing ground.")]
             [Min(0f)] public float ledgeCheckAhead = 0.5f;
 
-            [Tooltip("A gap deeper than this counts as a ledge worth stopping at. Keep it above " +
-                     "one box: the probe already hangs a skin's width below the soles, so at " +
-                     "0.75 the top of every step of a staircase read as a cliff and a WALKING " +
-                     "wizard refused to go down one.")]
+            [Tooltip("A gap deeper than this counts as a ledge to stop at, in boxes. Keep it " +
+                     "above 1.")]
             [Min(0f)] public float ledgeCheckDepth = 1.2f;
 
-            [Tooltip("How finely to close in on the exact lip when planting the staff.")]
-            [Range(4, 16)] public int edgeSearchSteps = 8;
-
             [Header("Slopes")]
-            [Tooltip("Steepest ramp that counts as a floor to walk up rather than a wall to " +
-                     "stop at, in degrees. The level's ramp tiles are 45, so anything comfortably " +
-                     "above that takes them and still refuses a vertical face.")]
+            [Tooltip("Steepest ramp walked up rather than treated as a wall, in degrees.")]
             [Range(0f, 80f)] public float maxSlopeAngle = 55f;
 
-            [Tooltip("Tilt below this is treated as flat, so a floor that is a hair off level " +
-                     "does not switch the wizard into ramp handling every other step.")]
+            [Tooltip("Tilt below this counts as flat, in degrees.")]
             [Range(0f, 20f)] public float flatSlopeAngle = 3f;
 
-            [Tooltip("How far below the soles to look for the tilt of what they are stood on. " +
-                     "Needs to clear the probe's own skin without reaching the floor below.")]
+            [Tooltip("How far below the soles to read the slope of the floor, in boxes.")]
             [Min(0.05f)] public float slopeProbeDepth = 0.5f;
 
             [Header("Steps")]
-            [Tooltip("Tallest lip the wizard walks up on their own, in boxes. A painted tile is " +
-                     "a whole box, so at 0.55 half-tile lips are walked and every full tile " +
-                     "needs the staff. The staff also refuses anything this low while standing, " +
-                     "so it never climbs what could be walked. 0 turns it off.")]
+            [Tooltip("Tallest lip the wizard walks up on their own, in boxes; the staff refuses " +
+                     "anything this low. 0 is off.")]
             [Min(0f)] public float stepHeight = 0.55f;
 
-            [Tooltip("Seconds after leaving the ground that the step assist still works. This is " +
-                     "what carries the wizard over tile seams and small lips instead of catching " +
-                     "on them; at 0 they snag on every seam.")]
+            [Tooltip("Seconds after leaving the ground that the step assist still works. 0 snags " +
+                     "on tile seams.")]
             [Min(0f)] public float stepAssistGrace = 0.12f;
 
-            [Tooltip("How far PAST THE TOES to look for that lip, in boxes, and how far forward " +
-                     "the step carries them. Roughly one physics step of running - keep it small. " +
-                     "Reaching far ahead on a ramp finds a lip as tall as the reach itself, and " +
-                     "the landing check then fails because the ramp goes on climbing through " +
-                     "where the wizard would have stood: they stop dead at the bottom of every " +
-                     "slope.")]
+            [Tooltip("How far past the toes to look for a lip to step up, in boxes. Keep it " +
+                     "small.")]
             [Min(0.02f)] public float stepReach = 0.1f;
 
             [Tooltip("How far above the lip the hop carries, in boxes. Also the headroom needed before hopping.")]
@@ -1002,36 +961,24 @@ namespace FallingWizard.Player
             [Min(0f)] public float hopForward = 1f;
 
             [Header("Climbing")]
-            [Tooltip("Let the staff in the wizard's hand catch a ledge they fall past while the " +
-                     "button is held. The lip has to be above their feet and within the staff's " +
-                     "reach. Catching also clears the fall so far. A staff already planted " +
-                     "can be grabbed in a fall either way.")]
+            [Tooltip("Let a held staff catch a ledge the wizard falls past, if its lip is within " +
+                     "the staff's reach.")]
             public bool catchLedgesInTheAir = true;
 
             [Header("Contact")]
-            [Tooltip("Friction between the wizard and the world. 0 is right for a platformer: " +
-                     "speed is driven entirely by the numbers above, so physics friction adds " +
-                     "nothing except corners and seams to snag on. Raise it only if you want " +
-                     "them to catch on scenery deliberately.")]
+            [Tooltip("Physics friction between the wizard and the world. 0 for normal play.")]
             [Range(0f, 1f)] public float surfaceFriction = 0f;
 
             [Header("External Force")]
             [Tooltip("How fast wind fades once you leave the zone, in boxes per second squared.")]
             [Min(0f)] public float windDecay = 24f;
 
-            [Tooltip("How hard an up or down wind grips, in boxes per second squared, ON TOP of " +
-                     "whatever gravity is doing at the time. The wind's own number is the speed " +
-                     "it wants to carry the wizard at; this is how quickly that speed is " +
-                     "reached. It is added to gravity rather than fighting it, so a zone lifts " +
-                     "at the number it says whatever the wizard weighs. Lower it for wind that " +
-                     "takes a moment to catch someone, not for weaker wind.")]
+            [Tooltip("How fast up or down wind reaches its speed, in boxes per second squared, " +
+                     "on top of gravity.")]
             [Min(0f)] public float windLift = 30f;
 
-            [Tooltip("How hard a sideways wind grips a wizard in the air, in boxes per second " +
-                     "squared. Air control alone is too gentle for wind: falling through a gust " +
-                     "takes a fraction of a second, and at the air control rate the wind barely " +
-                     "moves them. While a wind blows sideways, the air speed changes at least this " +
-                     "fast. On the ground the normal grip and Ground Scale still decide it.")]
+            [Tooltip("How fast sideways wind changes the wizard's speed in the air, in boxes per " +
+                     "second squared.")]
             [Min(0f)] public float windSideGrip = 60f;
 
             [NonSerialized] Rigidbody2D body;
@@ -1156,9 +1103,9 @@ namespace FallingWizard.Player
             public bool TryGetLanding(out float fallDistance)
             {
                 fallDistance = pendingFallDistance;
-                bool landedThisStep = hasLanded;
+                bool hasLandedThisStep = hasLanded;
                 hasLanded = false;
-                return landedThisStep;
+                return hasLandedThisStep;
             }
 
             public void ForgetLanding() => hasLanded = false;
@@ -1369,7 +1316,7 @@ namespace FallingWizard.Player
                     body.linearVelocity += velocity;
             }
 
-            public void Launch(float heightInBoxes, float sideways, bool resetsFall)
+            public void Launch(float heightInBoxes, float sideways, bool shouldResetFall)
             {
                 RiseAtLeast(GetSpeedToRise(Mathf.Max(0f, heightInBoxes)));
 
@@ -1378,7 +1325,7 @@ namespace FallingWizard.Player
 
                 isClimbingRamp = false;
 
-                if (!resetsFall)
+                if (!shouldResetFall)
                     return;
 
                 highestPoint = body.position.y;
@@ -1409,25 +1356,6 @@ namespace FallingWizard.Player
                 flatSlopeAngle = Mathf.Min(flatSlopeAngle, maxSlopeAngle);
 
                 WarnAboutRiskySettings();
-            }
-
-            public bool TryFindLedgeEdge(out float edgeX)
-            {
-                edgeX = ProbeOrigin.x;
-
-                if (!IsGrounded || !IsAtEdge)
-                    return false;
-
-                if (!TryFindFooting(out float footing))
-                    return false;
-
-                float air = CloseInOnTheLip(footing);
-
-                if (HasGroundAt(air))
-                    return false;
-
-                edgeX = ProbeOrigin.x + Facing * air;
-                return true;
             }
 
             public void SenseGround(float fixedDeltaTime)
@@ -1641,13 +1569,13 @@ namespace FallingWizard.Player
 
             float GetSpeedChangeRate(Modifiers stats, float steer)
             {
-                bool steering = IsSteering(steer);
-                float rate = steering ? acceleration : groundFriction;
+                bool isSteering = IsSteering(steer);
+                float rate = isSteering ? acceleration : groundFriction;
 
                 if (IsGrounded)
                     return rate * grip;
 
-                rate *= airControl * (steering ? stats.AirControlMultiplier : stats.AirDragMultiplier);
+                rate *= airControl * (isSteering ? stats.AirControlMultiplier : stats.AirDragMultiplier);
 
                 return wind.x != 0f ? Mathf.Max(rate, windSideGrip) : rate;
             }
@@ -1781,9 +1709,9 @@ namespace FallingWizard.Player
             {
                 float floatiness = stats.FallSpeedMultiplier;
 
-                bool falling = !IsGrounded && body.linearVelocityY < 0f;
+                bool isFalling = !IsGrounded && body.linearVelocityY < 0f;
 
-                body.gravityScale = falling
+                body.gravityScale = isFalling
                     ? baseGravityScale * fallGravityMultiplier * floatiness
                     : baseGravityScale;
 
@@ -1812,30 +1740,16 @@ namespace FallingWizard.Player
                                      "wizard will try to stand on their own collider.");
 
                 if (stepHeight >= 1f)
-                    Debug.LogWarning("Movement.stepHeight is a whole box or more, the height of " +
-                                     "a painted tile, so the wizard now walks up one-tile " +
-                                     "ledges on their own and the staff refuses them. Keep it " +
-                                     "under 1.");
+                    Debug.LogWarning("Movement.stepHeight should stay under 1, or the wizard " +
+                                     "walks up one-tile ledges.");
 
                 if (stepHeight > 0f && ledgeCheckDepth <= 1f)
-                    Debug.LogWarning("Movement.ledgeCheckDepth is one box or less, so the top of " +
-                                     "every step down reads as a cliff and a walking wizard " +
-                                     "refuses to take it. Keep it above 1.");
+                    Debug.LogWarning("Movement.ledgeCheckDepth should stay above 1, or every " +
+                                     "step down reads as a cliff.");
             }
 
             static bool IsLayerInMask(int layer, LayerMask mask) =>
                 (mask.value & (1 << layer)) != 0;
-
-            bool TryFindFooting(out float footing)
-            {
-                footing = 0f;
-
-                if (HasGroundAt(footing))
-                    return true;
-
-                footing = -groundCheckSize.x * Half;
-                return HasGroundAt(footing);
-            }
 
             bool HasGroundAt(float ahead)
             {
@@ -1843,22 +1757,6 @@ namespace FallingWizard.Player
                 return Physics2D.Raycast(probe, Vector2.down, GroundFilter, Rays, ledgeCheckDepth) > 0;
             }
 
-            float CloseInOnTheLip(float footing)
-            {
-                float air = ledgeCheckAhead;
-
-                for (int step = 0; step < edgeSearchSteps; step++)
-                {
-                    float halfway = (footing + air) * Half;
-
-                    if (HasGroundAt(halfway))
-                        footing = halfway;
-                    else
-                        air = halfway;
-                }
-
-                return air;
-            }
 
             void SenseSlope()
             {
@@ -1928,25 +1826,15 @@ namespace FallingWizard.Player
             void WarnProbeMissesTheGround()
             {
                 Debug.LogWarning(
-                    $"The wizard has not found the ground in {GroundlessWarning:0} seconds, " +
-                    "but there IS something on the right layer within a box of their feet - " +
-                    "so the mask is fine and the probe is missing it. Two usual causes: " +
-                    "groundCheckOffset sits the probe below the surface instead of across " +
-                    "it, or the ground is a CompositeCollider2D set to Outlines, which is a " +
-                    "zero-thickness line the probe can sit underneath. Switch the composite " +
-                    "to Polygons, or raise groundCheckOffset until the probe straddles the " +
-                    "wizard's feet.");
+                    $"No ground found in {GroundlessWarning:0} seconds, though ground is near. " +
+                    "Raise groundCheckOffset or set the composite collider to Polygons.");
             }
 
             void WarnNothingOnTheGroundLayers()
             {
                 Debug.LogWarning(
-                    $"The wizard has not found the ground in {GroundlessWarning:0} seconds, and " +
-                    "there is nothing on the right layer anywhere near them. " +
-                    $"Movement.groundLayers is set to [{ListLayerNames(groundLayers)}], and anything " +
-                    "they are meant to stand on must be on one of those layers - tilemaps " +
-                    "included, which start on Default. Landing, ledge detection and the staff " +
-                    "all read this one mask.");
+                    $"No ground found in {GroundlessWarning:0} seconds. Put the ground on one of " +
+                    $"Movement.groundLayers: [{ListLayerNames(groundLayers)}].");
             }
 
             static string ListLayerNames(LayerMask mask)
@@ -2133,11 +2021,11 @@ namespace FallingWizard.Player
 
             void DrawRoomOnTop()
             {
-                bool measured = WhyNoClimb == ClimbRefusal.None ||
+                bool isMeasured = WhyNoClimb == ClimbRefusal.None ||
                                 WhyNoClimb == ClimbRefusal.NoRoomOnTop ||
                                 WhyNoClimb == ClimbRefusal.NoHeadroom;
 
-                if (hull == null || !measured)
+                if (hull == null || !isMeasured)
                     return;
 
                 Gizmos.color = WhyNoClimb == ClimbRefusal.NoRoomOnTop
@@ -2200,37 +2088,26 @@ namespace FallingWizard.Player
             [Range(0f, 1f)] public float momentumKept = 1f;
 
             [Header("Launch")]
-            [Tooltip("Shove ONWARD as they go over, in boxes per second, on top of whatever " +
-                     "speed they already had. This is what makes a trip throw you rather than " +
-                     "drop you.")]
+            [Tooltip("Extra forward speed when tripping, in boxes per second.")]
             [Min(0f)] public float launchForward = 3f;
 
-            [Tooltip("Lift as they go over, in boxes per second. A little goes a long way: it " +
-                     "gets them off the floor so the launch is not immediately scrubbed off.")]
+            [Tooltip("Upward speed when tripping, in boxes per second.")]
             [Min(0f)] public float launchUp = 5f;
 
-            [Tooltip("Least speed they leave the ground with, in boxes per second. Tripping at " +
-                     "a crawl and tripping at a sprint then differ in degree, not in kind.")]
+            [Tooltip("Least speed a trip launches with, in boxes per second.")]
             [Min(0f)] public float minimumLaunch = 4f;
 
             [Header("Getting Up")]
             [Tooltip("Minimum seconds spent tumbling before they can start getting up.")]
             [Min(0f)] public float minimumDuration = 0.9f;
 
-            [Tooltip("Hard limit on a tumble, in seconds. They get up after this whether or not " +
-                     "they ever found the ground. Without it, one trip somewhere the ground check " +
-                     "cannot see is a wizard who never moves again.")]
+            [Tooltip("Longest a tumble can last, in seconds.")]
             [Min(MinTumbleSpread)] public float maximumDuration = 3f;
 
-            [Tooltip("Fastest a tumbling wizard can move, in boxes per second, in any direction. " +
-                     "Gusts, bounces and flings stack up during a tumble; this keeps them from " +
-                     "throwing the wizard off the screen. A tumbling fall is also held to the " +
-                     "wizard's Max Fall Speed. 0 for no limit.")]
+            [Tooltip("Fastest a tumbling wizard can move, in boxes per second. 0 for no limit.")]
             [Min(0f)] public float topSpeed = 18f;
 
-            [Tooltip("How fast the skid bleeds off once they are back on the ground, in boxes " +
-                     "per second squared. This rather than physics friction, so the same trip " +
-                     "always slides the same distance.")]
+            [Tooltip("How fast the skid slows on the ground, in boxes per second squared.")]
             [Min(0f)] public float slideFriction = 9f;
 
             [Tooltip("They only get up once grounded and slower than this, in boxes per second.")]
@@ -2240,8 +2117,8 @@ namespace FallingWizard.Player
             [Min(MinStandUp)] public float standUpDuration = 0.35f;
 
             [Header("Walls")]
-            [Tooltip("How much sideways speed a tumbling wizard keeps when they hit a wall, as a " +
-                     "fraction of what they arrived with. 0 is a dead stop; 1 is a full rebound.")]
+            [Tooltip("Fraction of sideways speed kept when a tumbling wizard hits a wall. 0 " +
+                     "stops dead, 1 rebounds fully.")]
             [Range(0f, 1f)] public float wallBounce = 0.55f;
 
             [Tooltip("Slowest arrival that still bounces, in boxes per second. Below it they come " +
@@ -2249,10 +2126,8 @@ namespace FallingWizard.Player
             [Min(0f)] public float minimumBounceSpeed = 1.5f;
 
             [Header("Steering")]
-            [Tooltip("How hard the stick can push a tumbling wizard left or right, in boxes per " +
-                     "second squared. A nudge, not control: it never pushes them faster than " +
-                     "Minimum Launch, so it can aim a landing or slow a slide but never run. 0 " +
-                     "takes all control away while tumbling.")]
+            [Tooltip("How hard the stick nudges a tumbling wizard, in boxes per second squared. " +
+                     "0 is no control.")]
             [Min(0f)] public float steering = 3f;
 
             [NonSerialized] Rigidbody2D body;
@@ -2329,7 +2204,7 @@ namespace FallingWizard.Player
                 RotateArt();
             }
 
-            public bool Tick(float fixedDeltaTime, bool grounded, float horizontalSpeed, float steer)
+            public bool Tick(float fixedDeltaTime, bool isGrounded, float horizontalSpeed, float steer)
             {
                 if (IsDiving)
                 {
@@ -2338,17 +2213,17 @@ namespace FallingWizard.Player
                 }
 
                 if (IsStandingUp)
-                    return StandUp(fixedDeltaTime);
+                    return TryStandUp(fixedDeltaTime);
 
                 Tumble(fixedDeltaTime);
                 Steer(steer, fixedDeltaTime);
                 BounceOffWalls(fixedDeltaTime);
-                SlowTheSkid(grounded, fixedDeltaTime);
+                SlowTheSkid(isGrounded, fixedDeltaTime);
 
-                bool waitedLongEnough = elapsed >= maximumDuration;
+                bool hasWaitedLongEnough = elapsed >= maximumDuration;
 
-                if (!waitedLongEnough &&
-                    (tumbleTimer > 0f || !grounded || horizontalSpeed > recoverSpeed))
+                if (!hasWaitedLongEnough &&
+                    (tumbleTimer > 0f || !isGrounded || horizontalSpeed > recoverSpeed))
                     return false;
 
                 standUpFromAngle = angle;
@@ -2374,8 +2249,7 @@ namespace FallingWizard.Player
 
                 if (slideFriction <= 0f && recoverSpeed < minimumLaunch)
                     Debug.LogWarning("Ragdoll.slideFriction is 0 and recoverSpeed is below " +
-                                     "minimumLaunch, so a tripped wizard can never slow down " +
-                                     "enough to stand back up.");
+                                     "minimumLaunch, so a tripped wizard never stands up.");
             }
 
             void RotateArt()
@@ -2407,7 +2281,7 @@ namespace FallingWizard.Player
                 body.linearVelocity = diveVelocity;
             }
 
-            bool StandUp(float fixedDeltaTime)
+            bool TryStandUp(float fixedDeltaTime)
             {
                 standUpTimer += fixedDeltaTime;
 
@@ -2476,9 +2350,9 @@ namespace FallingWizard.Player
                 return Physics2D.BoxCast(box.center, probe, 0f, way, filter, WallHits, reach) > 0;
             }
 
-            void SlowTheSkid(bool grounded, float fixedDeltaTime)
+            void SlowTheSkid(bool isGrounded, float fixedDeltaTime)
             {
-                if (grounded && slideFriction > 0f)
+                if (isGrounded && slideFriction > 0f)
                     body.linearVelocityX =
                         Mathf.MoveTowards(body.linearVelocityX, 0f, slideFriction * fixedDeltaTime);
             }
@@ -2502,9 +2376,7 @@ namespace FallingWizard.Player
             const int LeastHealth = 1;
 
             [Header("Health")]
-            [Tooltip("Most hearts that can ever be added on top, across the whole save. Place " +
-                     "fewer hearts than this in the game and the cap never comes up - it is here " +
-                     "so a generous level cannot quietly make the wizard unkillable.")]
+            [Tooltip("Most bonus hearts the whole save can ever add.")]
             [Min(0)] public int maxBonusHearts = 4;
 
             [Tooltip("Seconds of immunity after a hit, so one hazard cannot chain-kill.")]
@@ -2600,25 +2472,18 @@ namespace FallingWizard.Player
             static readonly List<RaycastHit2D> Obstacles = new List<RaycastHit2D>();
 
             [Header("Catching")]
-            [Tooltip("Seconds the hand takes to pull the wizard in once it has caught them. They " +
-                     "are already swinging while it does, so none of the speed they arrived with " +
-                     "is lost. Lower is a harder yank.")]
+            [Tooltip("Seconds the hand takes to reel the wizard in after catching them. Lower is " +
+                     "a harder yank.")]
             [Range(MinReelSeconds, MaxReelSeconds)] public float reelSeconds = 0.16f;
 
             [Header("Swinging")]
-            [Tooltip("How hard the wizard hangs, against Unity's own gravity. Match it to the " +
-                     "Rigidbody2D's gravity scale and a swing takes as long as a fall of the " +
-                     "same size looks like it should. Lower is a slow, floaty rope.")]
+            [Tooltip("Gravity on the swinging wizard. Match the Rigidbody2D's gravity scale.")]
             [Min(0f)] public float weight = 3f;
 
-            [Tooltip("How hard left and right kick the swing, in boxes per second squared. This " +
-                     "is a push, not a speed: you pump a swing with it the way you would on a " +
-                     "real one, and how much you get out depends on when you push.")]
+            [Tooltip("How hard left and right pump the swing, in boxes per second squared.")]
             [Min(0f)] public float swingPush = 26f;
 
-            [Tooltip("How quickly a swing dies down with nobody steering it, per second. 0 swings " +
-                     "forever. High numbers hang almost still. This is what settles the wizard " +
-                     "back under the knot when they let the stick go.")]
+            [Tooltip("How quickly an unsteered swing dies down, per second. 0 swings forever.")]
             [Range(0f, MaxDamping)] public float damping = 1.1f;
 
             [Tooltip("How far the vine will lean either side of straight down, in degrees. It " +
@@ -2626,9 +2491,8 @@ namespace FallingWizard.Player
             [Range(0f, MaxLean)] public float maxSwing = 70f;
 
             [Header("Climbing")]
-            [Tooltip("Fastest the wizard can ever climb, in boxes per second. A spell asks for " +
-                     "its own climb speed when it grabs and the smaller of the two wins, so this " +
-                     "is a ceiling rather than the number in play.")]
+            [Tooltip("Fastest climb on the rope, in boxes per second. A spell's own climb speed " +
+                     "can only lower it.")]
             [Min(0f)] public float climbSpeed = 4f;
 
             [Tooltip("Closest you can climb to where the vine is tied, in boxes. Keeps the wizard " +
@@ -2636,9 +2500,7 @@ namespace FallingWizard.Player
             [Min(MinReach)] public float minDepth = 0.75f;
 
             [Header("Letting Go")]
-            [Tooltip("How much of the swing you actually leave with. 1 is exactly the speed you " +
-                     "were travelling, which is what the arc has been showing you all along - " +
-                     "above that and a release throws further than it looked like it would.")]
+            [Tooltip("Fraction of the swing speed kept on letting go. 1 keeps it all.")]
             [Min(0f)] public float releaseBoost = 1f;
 
             [Tooltip("Extra upward speed on letting go, in boxes per second, so a release near " +
@@ -2649,14 +2511,11 @@ namespace FallingWizard.Player
                      "would otherwise fire the wizard across the level.")]
             [Min(0f)] public float maxReleaseSpeed = 14f;
 
-            [Tooltip("Seconds after the swing stops dead at its limit that letting go still throws " +
-                     "you with the speed you reached it at. Without it the top of the swing, where " +
-                     "everyone lets go, is the one place that throws you nowhere.")]
+            [Tooltip("Seconds after the swing peaks that letting go still throws with the peak " +
+                     "speed.")]
             [Min(0f)] public float lateReleaseSeconds = 0.15f;
 
-            [Tooltip("Seconds after letting go that the throw keeps its sideways speed before the " +
-                     "stick takes over again. Only used when the throw is faster than a run: " +
-                     "steering would otherwise brake it to running speed at once.")]
+            [Tooltip("Seconds a fast throw keeps its sideways speed before the stick takes over.")]
             [Min(0f)] public float carrySeconds = 0.25f;
 
             [Tooltip("Let go the moment the vine runs out under you, rather than hanging on at " +
@@ -2760,7 +2619,7 @@ namespace FallingWizard.Player
                 return true;
             }
 
-            public bool Ride(Vector2 stick, float fixedDeltaTime)
+            public bool TryRide(Vector2 stick, float fixedDeltaTime)
             {
                 if (!isRiding || body == null || fixedDeltaTime <= Epsilon)
                     return false;
@@ -3051,9 +2910,8 @@ namespace FallingWizard.Player
                      "Assets/Resources/Spellbook.asset.")]
             public AbilityBook book;
 
-            [Tooltip("Print a line to the console whenever a press comes to nothing, saying " +
-                     "which spell refused and why. Editor only. Leave it on while building a " +
-                     "level - a spell that silently does nothing is the hardest kind to chase.")]
+            [Tooltip("Print a console line when a spell press does nothing, saying which spell " +
+                     "and why. Editor only.")]
             public bool explainRefusals = true;
 
             [NonSerialized] Modifiers stats = new Modifiers();
@@ -3078,9 +2936,8 @@ namespace FallingWizard.Player
 
                 if (book == null)
                 {
-                    Debug.LogError("No spellbook found. Create Assets/Resources/Spellbook.asset " +
-                                   "from Assets > Create > Falling Wizard > Spellbook, and put " +
-                                   "the Staff in both of its lists.");
+                    Debug.LogError("No Resources/Spellbook.asset found. Create one from " +
+                                   "Assets > Create > Falling Wizard > Spellbook.");
                     slots = Array.Empty<Slot>();
                     return;
                 }
@@ -3178,13 +3035,13 @@ namespace FallingWizard.Player
 
             public void Observe(float deltaTime)
             {
-                bool ignoresButtons = Game.IsPaused || owner.IsStunned;
+                bool isIgnoringButtons = Game.IsPaused || owner.IsStunned;
 
                 for (int i = 0; i < slots.Length; i++)
                 {
                     Slot slot = slots[i];
 
-                    if (ignoresButtons || slot.Action == null)
+                    if (isIgnoringButtons || slot.Action == null)
                         ForgetInput(slot);
                     else if (slot.Ability == null)
                         RefuseEmptySlot(i, slot);
@@ -3193,7 +3050,7 @@ namespace FallingWizard.Player
                 }
             }
 
-            public void TryCast(float fixedDeltaTime)
+            public void CastReadySpells(float fixedDeltaTime)
             {
                 for (int i = 0; i < slots.Length; i++)
                 {
@@ -3205,7 +3062,7 @@ namespace FallingWizard.Player
                     if (slot.Ability.chargesOnHold)
                         AdvanceCharge(i, slot, fixedDeltaTime);
                     else
-                        TryCastBufferedPress(slot);
+                        CastBufferedPress(slot);
                 }
             }
 
@@ -3359,14 +3216,14 @@ namespace FallingWizard.Player
 
             void ReadButton(int slotIndex, Slot slot, float deltaTime)
             {
-                bool pressed = slot.Action.WasPressedThisFrame();
+                bool wasPressed = slot.Action.WasPressedThisFrame();
 
                 slot.IsHeld = slot.Action.IsPressed();
 
                 if (slot.Action.WasReleasedThisFrame() && slot.HeldFor > 0f)
                     slot.ReleasedAfter = slot.HeldFor;
 
-                if (pressed)
+                if (wasPressed)
                 {
                     slot.BufferLeft = slot.Ability.pressBuffer;
                     slot.HasFired = false;
@@ -3445,7 +3302,7 @@ namespace FallingWizard.Player
                 Explain(slotIndex, slot.Ability, DescribeRefusal(slot));
             }
 
-            void TryCastBufferedPress(Slot slot)
+            void CastBufferedPress(Slot slot)
             {
                 if (slot.BufferLeft <= 0f || !IsReadyToCast(slot))
                     return;

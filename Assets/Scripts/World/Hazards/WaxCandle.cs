@@ -18,32 +18,19 @@ namespace FallingWizard.World
         static readonly List<RaycastHit2D> Hits = new List<RaycastHit2D>();
 
         [Header("Dripping")]
-        [Tooltip("The wax drop this candle drips: a prefab with a small trigger collider, a " +
-                 "Kinematic Rigidbody 2D, a Wax Drop and its art. Leave it empty and the " +
-                 "candle drips nothing and says so in the console.")]
+        [Tooltip("The wax drop prefab this candle drips. Empty drips nothing.")]
         public WaxDrop dropPrefab;
 
-        [Tooltip("Seconds from one drop forming to the next. Each drop hangs as a warning and " +
-                 "then falls, so the stretch between one drop landing and the next one letting " +
-                 "go is the window to get past underneath.")]
+        [Tooltip("Seconds from one drop forming to the next.")]
         [Min(ShortestGap)] public float secondsBetweenDrops = 2.5f;
 
-        [Tooltip("Where in its rhythm this candle starts, as a fraction of the gap between " +
-                 "drops. A row of candles all left at 0 drip together, which is one obstacle; " +
-                 "set them to 0, 0.33 and 0.66 and they drip in turn, which is a corridor you " +
-                 "have to time.")]
+        [Tooltip("Where in its rhythm it starts, as a fraction of the gap between drops.")]
         [Range(0f, 1f)] public float phase = 0f;
 
-        [Tooltip("Seconds it holds its rhythm back after the level begins, so every drop comes " +
-                 "this much later. Give matching candles different numbers and they drip one " +
-                 "after another instead of together. It adds to Phase, so you can use both. " +
-                 "0 starts at once.")]
+        [Tooltip("Seconds it waits after the level begins before dripping, on top of Phase.")]
         [Min(0f)] public float startDelaySeconds = 0f;
 
-        [Tooltip("Where drops form, relative to the candle - under the lip of the candle or its " +
-                 "holder. For a candle standing on a ledge, move it out past the edge: a drop " +
-                 "that forms inside the floor splashes the moment it lets go. Select the candle " +
-                 "to see the spot and a line down to where its drops land.")]
+        [Tooltip("Where drops form, relative to the candle. Keep it out past any floor.")]
         public Vector2 spoutOffset = new Vector2(0f, -0.5f);
 
         [NonSerialized] float clock;
@@ -57,8 +44,8 @@ namespace FallingWizard.World
             clock = phase * Interval - startDelaySeconds;
 
             if (dropPrefab == null)
-                Debug.LogWarning($"{name}: WaxCandle has no Drop Prefab, so it never drips. " +
-                                 "Drag the wax drop prefab into it.", this);
+                Debug.LogWarning($"{name}: WaxCandle has no Drop Prefab, so it never drips.",
+                                 this);
         }
 
         void Update()

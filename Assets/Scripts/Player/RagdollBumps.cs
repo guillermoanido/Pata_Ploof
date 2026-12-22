@@ -6,9 +6,8 @@ namespace FallingWizard.Player
     public class RagdollBumps : MonoBehaviour
     {
         [Header("Effect")]
-        [Tooltip("Spawned wherever the tumbling wizard bumps into something - the floor, a wall " +
-                 "or a ceiling. The Ragdoll Bump Stars prefab, or any effect of your own. Leave " +
-                 "it empty for none.")]
+        [Tooltip("Spawned where the tumbling wizard bumps into something, e.g. Ragdoll Bump " +
+                 "Stars. Empty for none.")]
         public GameObject bumpEffect;
 
         [Tooltip("Seconds before each spawned effect is cleared away. Keep it longer than the " +
@@ -16,8 +15,8 @@ namespace FallingWizard.Player
         [Min(0f)] public float secondsToKeepEachBump = 2f;
 
         [Header("When")]
-        [Tooltip("Slowest hit that still makes stars, in boxes per second, so rolling to a stop " +
-                 "does not leave a trail of them. Wall bounces always count.")]
+        [Tooltip("Slowest hit that still makes stars, in boxes per second. Wall bounces always " +
+                 "count.")]
         [Min(0f)] public float minimumBumpSpeed = 3f;
 
         [Tooltip("Shortest gap between two bursts, in seconds.")]

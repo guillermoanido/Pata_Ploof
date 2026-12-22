@@ -96,7 +96,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unlitLook: {fileID: 1960000011}
   litLook: {fileID: 1960000021}
-  code: {fileID: 0}
   wizardSpot: {fileID: 1960000062}
 --- !u!1 &1960000011
 GameObject:

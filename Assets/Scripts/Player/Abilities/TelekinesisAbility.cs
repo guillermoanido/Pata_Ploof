@@ -16,13 +16,8 @@ namespace FallingWizard.Player
         static readonly List<Collider2D> InReach = new List<Collider2D>();
 
         [Header("Reach")]
-        [Tooltip("How far the push of magic reaches, in boxes, all round the wizard. A mage is " +
-                 "one box. It is the same at every rank: upgrades make things stay stopped " +
-                 "longer, never reach further. Doors, hazards and moving platforms answer through " +
-                 "walls; books only come when nothing solid is in the way. While the spell is " +
-                 "ready and has something to act on, the wizard's 'Telekinesis Aura' and " +
-                 "'Telekinesis Reach' children are switched on, and the particle circle of the " +
-                 "second is sized to this number, so it draws the edge of the reach.")]
+        [Tooltip("How far the magic reaches around the wizard, in boxes. Books need a clear " +
+                 "line; doors and hazards do not.")]
         [Min(ShortestReach)] public float reach = 4f;
 
         [Header("Ranks")]
@@ -48,9 +43,7 @@ namespace FallingWizard.Player
                 return $"you are {wizard.State} and cannot reach for anything";
 
             if (CountThingsToMove(wizard) == 0)
-                return $"nothing within {reach} boxes of you to open, stop or fetch: no shut " +
-                       "Magic Door, no moving platform, trap or hazard with Can Sleep ticked that " +
-                       "is awake, and no Knowledge without a wall or a shut door in the way";
+                return $"nothing within {reach} boxes to open, stop or fetch";
 
             return null;
         }

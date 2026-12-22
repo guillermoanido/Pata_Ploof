@@ -52,20 +52,6 @@ namespace FallingWizard.Core
             Debug.Log($"Falling Wizard saves live in {Folder}");
         }
 
-        public static bool Exists(string fileName)
-        {
-            try
-            {
-                return File.Exists(PathFor(fileName));
-            }
-            catch (Exception error)
-            {
-                Debug.LogWarning($"Could not look for the save file '{fileName}' in {Folder}, so " +
-                                 $"the game will act as though there is no save there. {error.Message}");
-                return false;
-            }
-        }
-
         public static SaveRead Read<T>(string fileName, out T data) where T : class
         {
             data = null;
@@ -92,8 +78,7 @@ namespace FallingWizard.Core
         {
             if (data == null)
             {
-                Debug.LogWarning($"Refusing to write nothing to '{fileName}'. Something asked to " +
-                                 "save before it had anything to save, which would have emptied the file.");
+                Debug.LogWarning($"Refusing to write nothing to '{fileName}'.");
                 return false;
             }
 
@@ -107,9 +92,8 @@ namespace FallingWizard.Core
             }
             catch (Exception error)
             {
-                Debug.LogWarning($"Could not save to {path}, so anything earned this session will " +
-                                 $"be gone when the game closes. {error.Message}");
-                TryDelete(temporaryPath);
+                Debug.LogWarning($"Could not save to {path}. {error.Message}");
+                DeleteQuietly(temporaryPath);
                 return false;
             }
         }
@@ -125,8 +109,7 @@ namespace FallingWizard.Core
             }
             catch (Exception error)
             {
-                Debug.LogWarning($"Could not delete the save file at {path}, so the progress it " +
-                                 $"holds will come back on the next launch. {error.Message}");
+                Debug.LogWarning($"Could not delete {path}; it comes back next launch. {error.Message}");
                 return false;
             }
         }
@@ -145,10 +128,8 @@ namespace FallingWizard.Core
             }
             catch (Exception error)
             {
-                Debug.LogWarning($"The save file at {path} exists but could not be opened, so " +
-                                 $"nothing will be written over it this session and the game has " +
-                                 $"started from a blank save. Close whatever is holding the file " +
-                                 $"and relaunch. {error.Message}");
+                Debug.LogWarning($"Could not open {path}; starting blank and leaving it untouched. " +
+                                 error.Message);
                 return SaveRead.Unreadable;
             }
         }
@@ -161,7 +142,7 @@ namespace FallingWizard.Core
             }
             catch (Exception error)
             {
-                Debug.LogWarning($"The save file at {path} is not readable JSON. {error.Message}");
+                Debug.LogWarning($"{path} is not readable JSON. {error.Message}");
                 return null;
             }
         }
@@ -172,17 +153,14 @@ namespace FallingWizard.Core
 
             try
             {
-                TryDelete(kept);
+                DeleteQuietly(kept);
                 File.Move(path, kept);
-
-                Debug.LogWarning($"The save file at {path} could not be understood, so it has been " +
-                                 $"set aside as {kept} and the game has started from a blank save. " +
-                                 "Open that file if you want to see what went wrong, then delete it.");
+                Debug.LogWarning($"{path} could not be understood; it was set aside as {kept}.");
             }
             catch (Exception error)
             {
-                Debug.LogWarning($"The save file at {path} could not be understood and could not " +
-                                 $"be moved aside either. It will be written over. {error.Message}");
+                Debug.LogWarning($"{path} could not be understood or set aside; it will be written " +
+                                 $"over. {error.Message}");
             }
         }
 
@@ -222,7 +200,7 @@ namespace FallingWizard.Core
         {
             string backup = path + BackupExtension;
 
-            TryDelete(backup);
+            DeleteQuietly(backup);
             File.Move(path, backup);
 
             try
@@ -235,10 +213,10 @@ namespace FallingWizard.Core
                 throw;
             }
 
-            TryDelete(backup);
+            DeleteQuietly(backup);
         }
 
-        static void TryDelete(string path)
+        static void DeleteQuietly(string path)
         {
             try
             {
@@ -261,9 +239,7 @@ namespace FallingWizard.Core
                 if (IsWritable(beside))
                     return beside;
 
-                Debug.LogWarning($"Cannot write to {beside} - the game is installed somewhere " +
-                                 "read-only, which usually means Program Files. Saving to the " +
-                                 "operating system's save folder instead.");
+                Debug.LogWarning($"Cannot write to {beside}; saving to the system's save folder instead.");
             }
 
             return Path.GetFullPath(Path.Combine(Application.persistentDataPath, FolderName));

@@ -7,7 +7,8 @@ namespace FallingWizard.Core
     public static class GameSettings
     {
         public const float NormalTextSize = 1f;
-        public const float LargestTextSize = 2f;
+
+        const float LargestTextSize = 2f;
 
         const string FileName = "settings.json";
 
@@ -18,6 +19,8 @@ namespace FallingWizard.Core
         const string LegacyResolutionWidthKey = "settings.resolution.width";
         const string LegacyResolutionHeightKey = "settings.resolution.height";
 
+        static readonly GuardedSaveFile file = new GuardedSaveFile(FileName, "settings");
+
         static float volume = 1f;
         static bool isFullscreen = true;
         static int resolutionIndex;
@@ -26,9 +29,6 @@ namespace FallingWizard.Core
         static float textSize = NormalTextSize;
         static List<Resolution> resolutions;
         static bool hasFinishedTutorial;
-
-        static bool isSettingsFileUnreadable;
-        static bool hasWarnedAboutUnreadable;
 
         public static event Action FontChanged;
 
@@ -118,30 +118,15 @@ namespace FallingWizard.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void Load()
         {
-            isSettingsFileUnreadable = false;
-            hasWarnedAboutUnreadable = false;
-
-            SettingsData data = ReadStoredSettings();
-
-            if (data == null)
-                data = MakeDefaultSettings();
-
-            ApplySettings(data);
-
+            ApplySettings(ReadStoredSettings() ?? MakeDefaultSettings());
             IsLoaded = true;
         }
 
         public static void Save()
         {
-            if (isSettingsFileUnreadable)
-            {
-                WarnOnceAboutNotSaving();
-                return;
-            }
-
             Resolution chosen = Resolutions[resolutionIndex];
 
-            SaveFile.Write(FileName, new SettingsData
+            file.Write(new SettingsData
             {
                 version = FormatVersion,
                 volume = volume,
@@ -166,14 +151,10 @@ namespace FallingWizard.Core
 
         static SettingsData ReadStoredSettings()
         {
-            switch (SaveFile.Read(FileName, out SettingsData stored))
+            switch (file.Read(out SettingsData stored))
             {
                 case SaveRead.Loaded:
                     return stored;
-
-                case SaveRead.Unreadable:
-                    isSettingsFileUnreadable = true;
-                    return null;
 
                 case SaveRead.Missing:
                     return ImportLegacyPlayerPrefs();
@@ -189,7 +170,7 @@ namespace FallingWizard.Core
 
             SettingsData data = ReadLegacyPlayerPrefs();
 
-            if (SaveFile.Write(FileName, data))
+            if (file.Write(data))
                 DeleteLegacyPlayerPrefs();
 
             return data;
@@ -199,18 +180,15 @@ namespace FallingWizard.Core
             PlayerPrefs.HasKey(LegacyVolumeKey) || PlayerPrefs.HasKey(LegacyFullscreenKey) ||
             PlayerPrefs.HasKey(LegacyResolutionWidthKey);
 
-        static SettingsData ReadLegacyPlayerPrefs()
+        static SettingsData ReadLegacyPlayerPrefs() => new SettingsData
         {
-            return new SettingsData
-            {
-                version = FormatVersion,
-                volume = PlayerPrefs.GetFloat(LegacyVolumeKey, 1f),
-                fullscreen = PlayerPrefs.GetInt(LegacyFullscreenKey, Screen.fullScreen ? 1 : 0) == 1,
-                resolutionWidth = PlayerPrefs.GetInt(LegacyResolutionWidthKey, Screen.width),
-                resolutionHeight = PlayerPrefs.GetInt(LegacyResolutionHeightKey, Screen.height),
-                language = string.Empty,
-            };
-        }
+            version = FormatVersion,
+            volume = PlayerPrefs.GetFloat(LegacyVolumeKey, 1f),
+            fullscreen = PlayerPrefs.GetInt(LegacyFullscreenKey, Screen.fullScreen ? 1 : 0) == 1,
+            resolutionWidth = PlayerPrefs.GetInt(LegacyResolutionWidthKey, Screen.width),
+            resolutionHeight = PlayerPrefs.GetInt(LegacyResolutionHeightKey, Screen.height),
+            language = string.Empty,
+        };
 
         static void DeleteLegacyPlayerPrefs()
         {
@@ -221,17 +199,14 @@ namespace FallingWizard.Core
             PlayerPrefs.Save();
         }
 
-        static SettingsData MakeDefaultSettings()
+        static SettingsData MakeDefaultSettings() => new SettingsData
         {
-            return new SettingsData
-            {
-                version = FormatVersion,
-                volume = 1f,
-                fullscreen = Screen.fullScreen,
-                resolutionWidth = Screen.width,
-                resolutionHeight = Screen.height,
-            };
-        }
+            version = FormatVersion,
+            volume = 1f,
+            fullscreen = Screen.fullScreen,
+            resolutionWidth = Screen.width,
+            resolutionHeight = Screen.height,
+        };
 
         static void ApplySettings(SettingsData data)
         {
@@ -249,33 +224,13 @@ namespace FallingWizard.Core
             ApplyResolution();
         }
 
-        static void WarnOnceAboutNotSaving()
-        {
-            if (hasWarnedAboutUnreadable)
-                return;
-
-            hasWarnedAboutUnreadable = true;
-            Debug.LogWarning($"Not saving settings: the file at {SaveFile.PathFor(FileName)} " +
-                             "could not be read when the game started, and writing over it " +
-                             "would throw away whatever is in there. Changes made this " +
-                             "session will not be kept.");
-        }
-
-        static void ApplyResolution()
-        {
-            if (!DisplaySettingsSupported)
-                return;
-
-            Resolution chosen = Resolutions[resolutionIndex];
-            FullScreenMode mode = isFullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
-            Screen.SetResolution(chosen.width, chosen.height, mode, chosen.refreshRateRatio);
-        }
-
         static int FindResolutionIndex(int width, int height)
         {
             for (int i = 0; i < Resolutions.Count; i++)
+            {
                 if (Resolutions[i].width == width && Resolutions[i].height == height)
                     return i;
+            }
 
             return Resolutions.Count - 1;
         }
@@ -310,6 +265,16 @@ namespace FallingWizard.Core
                 return first.width.CompareTo(second.width);
 
             return first.height.CompareTo(second.height);
+        }
+
+        static void ApplyResolution()
+        {
+            if (!DisplaySettingsSupported)
+                return;
+
+            Resolution chosen = Resolutions[resolutionIndex];
+            FullScreenMode mode = isFullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+            Screen.SetResolution(chosen.width, chosen.height, mode, chosen.refreshRateRatio);
         }
 
         [Serializable]

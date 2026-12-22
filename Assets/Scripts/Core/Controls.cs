@@ -14,7 +14,6 @@ namespace FallingWizard.Core
         public const string GamepadScheme = "Gamepad";
 
         const string PausePath = "UI/Pause";
-        const string SkipPath = "UI/Skip";
         const string CancelPath = "UI/Cancel";
 
         const string LoadoutPath = "UI/Loadout";
@@ -22,13 +21,11 @@ namespace FallingWizard.Core
         const string SubmitPath = "UI/Submit";
 
         const float SmallestMouseMove = 2f;
-        const float SmallestMenuTilt = 0.5f;
         const int NoReveal = -1;
 
         static readonly HashSet<InputAction> WatchedActions = new HashSet<InputAction>();
 
         static InputAction pause;
-        static InputAction skip;
         static InputAction cancel;
         static InputAction loadout;
         static InputAction navigate;
@@ -44,8 +41,6 @@ namespace FallingWizard.Core
         public static bool IsUsingKeys { get; private set; }
 
         public static bool WasPausePressed => pause != null && pause.WasPressedThisFrame();
-
-        public static bool WasSkipPressed => skip != null && skip.WasPressedThisFrame();
 
         public static bool WasCancelPressed => cancel != null && cancel.WasPressedThisFrame();
 
@@ -67,7 +62,6 @@ namespace FallingWizard.Core
             revealOnFrame = NoReveal;
 
             pause = FindAndWatch(PausePath);
-            skip = FindAndWatch(SkipPath);
             cancel = FindAndWatch(CancelPath);
             loadout = FindAndWatch(LoadoutPath);
             navigate = FindAndWatch(NavigatePath);
@@ -98,8 +92,6 @@ namespace FallingWizard.Core
                 events.SetSelectedGameObject(target);
         }
 
-        public static string Glyph(InputAction action) => GlyphFor(action, Scheme);
-
         public static string GlyphFor(InputAction action, string scheme)
         {
             if (action == null)
@@ -115,25 +107,6 @@ namespace FallingWizard.Core
             InputActionAsset actions = InputSystem.actions;
             return actions != null ? actions.FindAction(path) : null;
         }
-
-        public static Vector2Int ReadMenuStep()
-        {
-            if (navigate == null || IsLetterKey(navigate.activeControl))
-                return Vector2Int.zero;
-
-            Vector2 tilt = navigate.ReadValue<Vector2>();
-
-            if (tilt.magnitude < SmallestMenuTilt)
-                return Vector2Int.zero;
-
-            if (Mathf.Abs(tilt.x) > Mathf.Abs(tilt.y))
-                return tilt.x > 0f ? Vector2Int.right : Vector2Int.left;
-
-            return tilt.y > 0f ? Vector2Int.up : Vector2Int.down;
-        }
-
-        static bool IsLetterKey(InputControl control) =>
-            control is KeyControl key && key.keyCode >= Key.A && key.keyCode <= Key.Z;
 
         static bool WasAButtonPressedOn(InputDevice device)
         {
@@ -196,6 +169,16 @@ namespace FallingWizard.Core
                 return KeyboardScheme;
 
             return Scheme;
+        }
+
+        static void OnDeviceChange(InputDevice device, InputDeviceChange change)
+        {
+            bool isLost = change == InputDeviceChange.Removed || change == InputDeviceChange.Disconnected;
+
+            if (device is Gamepad && isLost && Scheme == GamepadScheme)
+                Scheme = KeyboardScheme;
+
+            SchemeChanged?.Invoke();
         }
 
         static void WatchTheMenus()
@@ -312,16 +295,6 @@ namespace FallingWizard.Core
         {
             Canvas canvas = button.GetComponentInParent<Canvas>();
             return canvas != null ? canvas.rootCanvas.sortingOrder : 0;
-        }
-
-        static void OnDeviceChange(InputDevice device, InputDeviceChange change)
-        {
-            bool isLost = change == InputDeviceChange.Removed || change == InputDeviceChange.Disconnected;
-
-            if (device is Gamepad && isLost && Scheme == GamepadScheme)
-                Scheme = KeyboardScheme;
-
-            SchemeChanged?.Invoke();
         }
     }
 }

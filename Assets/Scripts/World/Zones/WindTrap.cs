@@ -26,95 +26,52 @@ namespace FallingWizard.World
         static readonly Vector2 TurbinePush = new Vector2(12f, 0f);
 
         [Header("Turbine")]
-        [Tooltip("Seconds it sits shut between blasts. This is the window the player has to get " +
-                 "across, so read it next to how long the crossing is: at a run of 4 boxes a " +
-                 "second, 2.5 seconds is ten boxes of ground. The last part of it is spent " +
-                 "opening, so the genuinely safe stretch is this minus Shutter Travel.")]
+        [Tooltip("Seconds it sits shut between blasts, including the Shutter Travel warning.")]
         [Min(0f)] public float shutSeconds = 2.5f;
 
-        [Tooltip("Seconds it blows at full strength, with the Blowing Look switched on. Short is " +
-                 "kinder than weak: a brief hard gale is something you time, a long soft one is " +
-                 "something you wait out.")]
+        [Tooltip("Seconds it blows at full strength.")]
         [Min(0f)] public float openSeconds = 1.25f;
 
-        [Tooltip("Seconds it spends winding up before it blows, with the Warning Look switched " +
-                 "on the whole time. It is taken out of the shut time rather than added on - so " +
-                 "Open Seconds really is how long it blows - and the push eases away over the " +
-                 "same time once a blast ends. THIS IS THE WHOLE WARNING. Set it to 0 and the " +
-                 "trap fires with no tell at all, which is the one way to make this thing " +
-                 "unfair. Half a second is about as short as a player can act on.")]
+        [Tooltip("Seconds of warning before it blows, taken from the shut time. 0 gives no " +
+                 "warning.")]
         [Min(0f)] public float shutterTravel = 0.6f;
 
-        [Tooltip("Where in the cycle this one starts, as a fraction of the whole thing. A row " +
-                 "of turbines all left at 0 fire in unison, which is one obstacle; set them to " +
-                 "0, 0.33 and 0.66 and they fire in a stagger you have to run through, which is " +
-                 "a corridor. It is a fraction rather than seconds so that retuning the timings " +
-                 "later keeps the stagger.")]
+        [Tooltip("Where in the cycle it starts, from 0 to 1. Stagger traps with 0, 0.33 and " +
+                 "0.66.")]
         [Range(0f, 1f)] public float phase = 0f;
 
         [Header("Blast")]
-        [Tooltip("The punch, in boxes per second, landed once on the step the trap reaches full " +
-                 "strength. The push holds the wizard at a speed for as long as they are in " +
-                 "it; this is added to whatever they are already doing and then let go of, " +
-                 "which is what makes this a launcher rather than a fan: (0,14) throws them 3.3 " +
-                 "boxes up, and (7,0) fires them sideways at nearly twice " +
-                 "a run. It turns with the object, like the push. It only catches someone who " +
-                 "was already inside when it fired - walk into a running turbine and you get " +
-                 "the gale instead.")]
+        [Tooltip("One-off push when the blast starts, in boxes per second, for a wizard already " +
+                 "inside. Turns with the object.")]
         public Vector2 kick = new Vector2(7f, 0f);
 
-        [Tooltip("Seconds the wizard cannot steer for after the punch, so the launch is the " +
-                 "arc it looked like rather than something they immediately drive out of. Keep " +
-                 "it short - a sixth of a second reads as being hit, half a second reads as the " +
-                 "controller having come unplugged. Note that sideways wind is also suspended " +
-                 "for this long, by design: the punch owns those few frames and the gale takes " +
-                 "over afterwards.")]
+        [Tooltip("Seconds the wizard cannot steer after the kick.")]
         [Min(0f)] public float kickLockout = 0.15f;
 
-        [Tooltip("Send them tumbling as well as flying. Off by default, because a turbine you " +
-                 "can steer out of is a ride and a turbine that knocks you down is a tax. Turn " +
-                 "it on for one placed over a drop you meant them to fall down.")]
+        [Tooltip("Also sends the wizard tumbling.")]
         public bool tumbles = false;
 
-        [Tooltip("How much of the push reaches a wizard who is ALREADY tumbling, as a fraction. " +
-                 "This is not a taste setting. Wind on a ragdoll is added straight to their " +
-                 "speed every step with nothing pushing back - there is no running to clamp it " +
-                 "and no drag to bleed it off - so at 1 a strong sideways trap accelerates a " +
-                 "tumbling wizard forever and posts them off the edge of the level, and the " +
-                 "Bubble spell multiplies that by three and a half. A quarter still carries " +
-                 "them through the blast without the trap owning them.")]
+        [Tooltip("Fraction of the push felt by a tumbling wizard. Keep it low; above about 0.25 " +
+                 "it flings them out of the level.")]
         [Range(0f, 1f)] public float tumbleScale = 0.25f;
 
         [Header("Look")]
-        [Tooltip("A child object switched on while the trap is shut and not winding up, and off " +
-                 "the rest of the time: the mouth closed. Never put the trap itself here, or it " +
-                 "switches itself off. Leave it empty and nothing shows while it is shut.")]
+        [Tooltip("Child shown while the trap is shut. Never the trap itself.")]
         public GameObject shutLook;
 
-        [Tooltip("A child object switched on only while the trap is winding up - the Shutter " +
-                 "Travel seconds just before it blows - and off the rest of the time. This is " +
-                 "the one thing the player learns to read, so fill it with art or an animation " +
-                 "nothing else in the level uses. Its animation starts over each time it is " +
-                 "switched on, so a clip as long as Shutter Travel opens the mouth just as the " +
-                 "blast arrives. Leave it empty and there is no warning to see.")]
+        [Tooltip("Child shown during Shutter Travel; its clip restarts each time.")]
         public GameObject warningLook;
 
-        [Tooltip("A child object switched on only while the trap blows at full strength, and " +
-                 "off the rest of the time. Fill it with your own art or animation and size it " +
-                 "to the trigger collider, because that collider is where the wind reaches. It " +
-                 "goes off the moment the blast ends, while the push eases away over Shutter " +
-                 "Travel. Leave it empty and nothing shows.")]
+        [Tooltip("Child shown while the trap blows. Size the trigger collider to where the wind " +
+                 "reaches.")]
         public GameObject blowingLook;
 
         [Header("Telekinesis")]
-        [Tooltip("Telekinesis can hold this trap shut for a few seconds. It stays shut and calm " +
-                 "while it sleeps, and when it wakes it starts winding up again from shut, so the " +
-                 "warning always comes first. Untick for a trap the level needs to always blow.")]
+        [Tooltip("Telekinesis can hold this trap shut. Untick for a trap that must always blow.")]
         public bool canSleep = true;
 
-        [Tooltip("A child object shown while Telekinesis holds the trap shut, on top of its own " +
-                 "art. A copy of the Star Sparkles prefab fits here. Leave it empty and the trap " +
-                 "looks the same asleep or awake.")]
+        [Tooltip("Child shown while Telekinesis holds the trap shut. Empty looks the same " +
+                 "asleep.")]
         public GameObject asleepLook;
 
         [NonSerialized] float clock;
@@ -247,13 +204,13 @@ namespace FallingWizard.World
                 return;
 
             PlayerLogic logic = wizard.Logic;
-            bool tumbling = logic.State == PlayerState.Ragdoll;
+            bool isTumbling = logic.State == PlayerState.Ragdoll;
 
-            float strength = openness * (tumbling ? tumbleScale : 1f);
+            float strength = openness * (isTumbling ? tumbleScale : 1f);
 
             logic.Push(WorldPush * strength, rampup, groundScale);
 
-            if (openness < 1f || tumbling || clock > armedUntil)
+            if (openness < 1f || isTumbling || clock > armedUntil)
                 return;
 
             armedUntil = NotArmed;
@@ -278,49 +235,37 @@ namespace FallingWizard.World
         void WarnAboutSettingsLeftAtZero()
         {
             if (shutSeconds <= 0f && openSeconds <= 0f)
-                Debug.LogWarning("WindTrap has a shut time and an open time of 0, so it has no " +
-                                 "cycle at all and simply blows forever. Give it some of each, " +
-                                 "or use a plain Wind zone instead - that is what one is.", this);
+                Debug.LogWarning("WindTrap has no shut or open time, so it blows forever.",
+                                 this);
 
             if (push.sqrMagnitude < Epsilon && kick.sqrMagnitude < Epsilon)
-                Debug.LogWarning("WindTrap has a push and a kick of 0, so it opens and closes " +
-                                 "and does nothing to anyone standing in it. Put a number in " +
-                                 "Kick to throw the wizard, or in Push to hold them.", this);
+                Debug.LogWarning("WindTrap has no push and no kick, so it does nothing.", this);
         }
 
         void WarnAboutTheShutterTravel()
         {
             if (shutSeconds > 0f && shutterTravel <= 0f)
-                Debug.LogWarning("WindTrap has a Shutter Travel of 0, so it snaps from shut to " +
-                                 "full blast in a single frame and the Warning Look never " +
-                                 "shows. Half a second is about the shortest tell that is " +
-                                 "still fair.", this);
+                Debug.LogWarning("WindTrap has no Shutter Travel, so it gives no warning.",
+                                 this);
 
             if (shutterTravel > shutSeconds * Half && shutSeconds > 0f)
-                Debug.LogWarning("WindTrap's Shutter Travel is more than half its shut time, so " +
-                                 "it is always winding up or easing off and never properly " +
-                                 "shut. It is clamped at runtime, but the numbers in the " +
-                                 "inspector will not be the ones you get.", this);
+                Debug.LogWarning("WindTrap's Shutter Travel is over half its shut time and " +
+                                 "is clamped.", this);
         }
 
         void WarnAboutTumblingWizards()
         {
             if (affectsRagdolled && tumbleScale > RiskyTumbleScale && HasStrongPush)
-                Debug.LogWarning("WindTrap pushes harder than 6 boxes a second and lets more " +
-                                 "than half of it reach a tumbling wizard. Wind on a ragdoll " +
-                                 "has nothing pushing back, so it keeps accumulating - a trip " +
-                                 "inside this one is a wizard leaving the level sideways. Drop " +
-                                 "Tumble Scale.", this);
+                Debug.LogWarning("WindTrap's strong push reaches tumbling wizards and can fling " +
+                                 "them out of the level. Lower Tumble Scale.", this);
         }
 
         void WarnAboutLooksThatSwitchTheTrapOff()
         {
             if (WouldSwitchItselfOff(shutLook) || WouldSwitchItselfOff(warningLook) ||
                 WouldSwitchItselfOff(blowingLook))
-                Debug.LogWarning("WindTrap has a Look that is the trap itself or one of its " +
-                                 "parents, so switching that look off would switch the whole " +
-                                 "trap off with it. Make the art a child of the trap and drag " +
-                                 "the child in instead.", this);
+                Debug.LogWarning("WindTrap has a look that is the trap or its parent; use a " +
+                                 "child object.", this);
         }
 
         void AdvanceTheCycle()
@@ -342,30 +287,30 @@ namespace FallingWizard.World
 
         void ShowTheRightLook()
         {
-            bool warning = IsWindingUp;
-            bool blowing = IsOpen;
+            bool isWarning = IsWindingUp;
+            bool isBlowing = IsOpen;
 
-            if (warning != isShowingWarning || blowing != isShowingBlowing)
-                SwitchLooks(warning, blowing);
+            if (isWarning != isShowingWarning || isBlowing != isShowingBlowing)
+                SwitchLooks(isWarning, isBlowing);
         }
 
-        void SwitchLooks(bool warning, bool blowing)
+        void SwitchLooks(bool isWarning, bool isBlowing)
         {
-            isShowingWarning = warning;
-            isShowingBlowing = blowing;
+            isShowingWarning = isWarning;
+            isShowingBlowing = isBlowing;
 
-            ShowLook(shutLook, !warning && !blowing);
-            ShowLook(warningLook, warning);
-            ShowLook(blowingLook, blowing);
-            ShowStreaks(blowing);
+            ShowLook(shutLook, !isWarning && !isBlowing);
+            ShowLook(warningLook, isWarning);
+            ShowLook(blowingLook, isBlowing);
+            ShowStreaks(isBlowing);
         }
 
-        void ShowStreaks(bool blowing)
+        void ShowStreaks(bool isBlowing)
         {
             if (streaks == null)
                 return;
 
-            if (blowing)
+            if (isBlowing)
                 streaks.Play();
             else
                 streaks.Stop(true, ParticleSystemStopBehavior.StopEmitting);

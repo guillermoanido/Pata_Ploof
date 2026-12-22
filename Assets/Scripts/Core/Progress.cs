@@ -28,21 +28,16 @@ namespace FallingWizard.Core
         static readonly HashSet<string> taken = new HashSet<string>();
         static readonly HashSet<string> completedLevels = new HashSet<string>();
 
-        static string runId = string.Empty;
+        static readonly GuardedSaveFile file = new GuardedSaveFile(FileName, "progress");
 
-        static bool isSaveFileUnreadable;
-        static bool hasWarnedAboutUnreadable;
+        static string runId = string.Empty;
 
         public static int Scrap { get; private set; }
 
         public static int BonusHearts { get; private set; }
 
-        public static int TimeOfDay { get; private set; }
 
         public static bool IsSpendingFree { get; set; }
-
-        public static bool HasAnythingToLose =>
-            Scrap > 0 || BonusHearts > 0 || taken.Count > 0 || completedLevels.Count > 0;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay() => Clear();
@@ -50,16 +45,8 @@ namespace FallingWizard.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void LoadOnPlay() => Load();
 
-        public static int Rank(string key)
-        {
-            if (string.IsNullOrEmpty(key))
-                return 0;
-
-            if (ranks.TryGetValue(key, out int rank))
-                return rank;
-
-            return 0;
-        }
+        public static int Rank(string key) =>
+            !string.IsNullOrEmpty(key) && ranks.TryGetValue(key, out int rank) ? rank : 0;
 
         public static bool Owns(string key) => Rank(key) > 0;
 
@@ -187,22 +174,11 @@ namespace FallingWizard.Core
             Save();
         }
 
-        public static void SetTimeOfDay(int time)
-        {
-            if (TimeOfDay == time)
-                return;
-
-            TimeOfDay = time;
-            Save();
-        }
 
         public static void ResetSave()
         {
             Clear();
-
-            if (SaveFile.Delete(FileName))
-                UnblockSaving();
-
+            file.Delete();
             DeleteLegacyPlayerPrefs();
         }
 
@@ -256,29 +232,7 @@ namespace FallingWizard.Core
             equipped[second] = firstKey;
         }
 
-        static void Save()
-        {
-            if (isSaveFileUnreadable)
-            {
-                WarnOnceAboutNotSaving();
-                return;
-            }
-
-            SaveFile.Write(FileName, Pack());
-        }
-
-        static void WarnOnceAboutNotSaving()
-        {
-            if (hasWarnedAboutUnreadable)
-                return;
-
-            hasWarnedAboutUnreadable = true;
-            Debug.LogWarning($"Not saving: the save file at {SaveFile.PathFor(FileName)} " +
-                             "could not be read when the game started, and writing a fresh " +
-                             "one over it would throw away whatever is in there. Nothing " +
-                             "earned this session will be kept. Relaunch once whatever is " +
-                             "holding that file has let go of it.");
-        }
+        static void Save() => file.Write(Pack());
 
         static SaveData Pack()
         {
@@ -288,7 +242,7 @@ namespace FallingWizard.Core
                 runId = runId,
                 scrap = Scrap,
                 bonusHearts = BonusHearts,
-                timeOfDay = TimeOfDay,
+
                 loadout = new string[SlotCount],
             };
 
@@ -324,27 +278,18 @@ namespace FallingWizard.Core
         {
             SaveFile.Announce();
 
-            UnblockSaving();
-
-            switch (SaveFile.Read(FileName, out SaveData data))
+            switch (file.Read(out SaveData data))
             {
                 case SaveRead.Loaded:
                     Unpack(data);
                     return;
 
                 case SaveRead.Unreadable:
-                    isSaveFileUnreadable = true;
                     return;
             }
 
             if (!TryImportLegacyPlayerPrefs())
                 Unpack(null);
-        }
-
-        static void UnblockSaving()
-        {
-            isSaveFileUnreadable = false;
-            hasWarnedAboutUnreadable = false;
         }
 
         static void Unpack(SaveData data)
@@ -355,14 +300,13 @@ namespace FallingWizard.Core
             runId = data.runId ?? string.Empty;
             Scrap = Mathf.Max(0, data.scrap);
             BonusHearts = Mathf.Max(0, data.bonusHearts);
-            TimeOfDay = Mathf.Max(0, data.timeOfDay);
+
 
             UnpackRanks(data.ranks);
             FillLoadout(data.loadout);
             Refill(taken, data.taken);
             Refill(completedLevels, data.completedLevels);
         }
-
 
         static void UnpackRanks(List<RankEntry> entries)
         {
@@ -407,18 +351,15 @@ namespace FallingWizard.Core
 
             ReadLegacyPlayerPrefs();
 
-            if (!SaveFile.Write(FileName, Pack()))
+            if (!file.Write(Pack()))
             {
-                Debug.LogWarning("Old progress was found in PlayerPrefs but could not be written to " +
-                                 $"{SaveFile.PathFor(FileName)}. It has been left where it is and " +
-                                 "the import will be tried again on the next launch.");
+                Debug.LogWarning($"Old PlayerPrefs progress could not be written to {file.Path}; " +
+                                 "it is kept and imported again next launch.");
                 return true;
             }
 
             DeleteLegacyPlayerPrefs();
-
-            Debug.Log($"Progress saved by an older build was imported into {SaveFile.PathFor(FileName)} " +
-                      "and the PlayerPrefs it came from have been deleted.");
+            Debug.Log($"Old PlayerPrefs progress was moved into {file.Path}.");
             return true;
         }
 
@@ -480,7 +421,6 @@ namespace FallingWizard.Core
             runId = string.Empty;
             Scrap = 0;
             BonusHearts = 0;
-            TimeOfDay = 0;
         }
 
         [Serializable]
@@ -490,7 +430,7 @@ namespace FallingWizard.Core
             public string runId;
             public int scrap;
             public int bonusHearts;
-            public int timeOfDay;
+
             public string[] loadout;
             public List<RankEntry> ranks;
             public List<string> taken;

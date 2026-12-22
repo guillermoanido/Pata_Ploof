@@ -7,17 +7,13 @@ namespace FallingWizard.Core
     {
         const string PrefabName = "Music Player";
 
-        [Tooltip("The song played in the levels. It loops, and keeps playing from level to level " +
-                 "without starting over.")]
+        [Tooltip("The song looped through the levels, carrying on from one level to the next.")]
         public AudioClip song;
 
-        [Tooltip("How loud the song is next to everything else. The Volume setting in the " +
-                 "Settings menu still turns the whole game up and down on top of this.")]
+        [Tooltip("The song's loudness, before the Volume setting.")]
         [Range(0f, 1f)] public float loudness = 0.6f;
 
-        [Tooltip("Scenes where the music stops. Every other scene - the levels and the Level " +
-                 "Select between them - keeps it playing. Coming back from one of these starts " +
-                 "the song from the beginning.")]
+        [Tooltip("Scenes where the music stops; leaving one starts the song again from the top.")]
         public string[] silentScenes = { "Main Menu", "Cutscene" };
 
         static MusicPlayer instance;
@@ -34,8 +30,7 @@ namespace FallingWizard.Core
 
             if (prefab == null)
             {
-                Debug.LogWarning($"There is no '{PrefabName}' prefab in a Resources folder, so " +
-                                 "the game plays no music.");
+                Debug.LogWarning($"No '{PrefabName}' prefab in a Resources folder, so there is no music.");
                 return;
             }
 

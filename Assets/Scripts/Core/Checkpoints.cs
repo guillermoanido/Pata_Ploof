@@ -1,28 +1,22 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using Random = UnityEngine.Random;
 
 namespace FallingWizard.Core
 {
     public static class Checkpoints
     {
-        public const int CodeLength = 5;
-
-        public const string Letters = "BCDFGHJKNPRSTXZ";
-
         const string FileName = "checkpoints.json";
 
-        const int FormatVersion = 1;
+        const int FormatVersion = 2;
 
         const int MostPerLevel = 30;
 
-        static readonly List<Checkpoint> saved = new List<Checkpoint>();
+        static readonly List<Checkpoint> lanterns = new List<Checkpoint>();
+        static readonly List<Checkpoint> worldStarts = new List<Checkpoint>();
+        static readonly GuardedSaveFile file = new GuardedSaveFile(FileName, "lanterns and world starts");
 
         static Checkpoint dueBack;
-
-        static bool isFileUnreadable;
-        static bool hasWarnedAboutUnreadable;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay() => Forget();
@@ -32,44 +26,71 @@ namespace FallingWizard.Core
         {
             Forget();
 
-            SaveRead read = SaveFile.Read(FileName, out SaveData data);
-            isFileUnreadable = read == SaveRead.Unreadable;
+            if (file.Read(out SaveData data) != SaveRead.Loaded)
+                return;
 
-            if (read == SaveRead.Loaded && data.checkpoints != null)
-                saved.AddRange(data.checkpoints.FindAll(IsWhole));
+            KeepTheWholeOnes(data.checkpoints, lanterns);
+            KeepTheWholeOnes(data.worldStarts, worldStarts);
         }
 
-        public static string Save(string level)
+        public static void SaveAt(string level, Vector2 spot)
         {
-            Checkpoint checkpoint = Keep(level);
+            Checkpoint lantern = Keep(level);
+
+            lantern.hasSpot = true;
+            lantern.x = spot.x;
+            lantern.y = spot.y;
 
             Write();
-            return checkpoint.code;
         }
 
-        public static string SaveAt(string level, Vector2 spot)
+        public static void SaveFirstArrival(int world, string level)
         {
-            Checkpoint checkpoint = Keep(level);
+            if (HasWorldStart(world))
+                return;
 
-            checkpoint.hasSpot = true;
-            checkpoint.x = spot.x;
-            checkpoint.y = spot.y;
+            Progress.SaveData progress = Progress.TakeSnapshot();
+            progress.runId = string.Empty;
+
+            worldStarts.Add(new Checkpoint
+            {
+                level = level,
+                world = world,
+                savedAt = DateTime.UtcNow.Ticks,
+                progress = progress,
+            });
 
             Write();
-            return checkpoint.code;
         }
 
-        public static bool TryGoBack(out string level)
+        public static bool HasWorldStart(int world) =>
+            worldStarts.Exists(start => start.world == world);
+
+        public static void RollBackTheRun()
         {
-            dueBack = saved.FindLast(checkpoint =>
-                checkpoint.hasSpot && Progress.IsThisRun(checkpoint.progress.runId));
+            if (TryFindLastLantern(out Checkpoint lantern))
+                Progress.Restore(lantern.progress);
+            else
+                Progress.ResetSave();
+        }
 
-            level = dueBack != null ? dueBack.level : string.Empty;
+        public static List<Checkpoint> PlacesToComeBackTo()
+        {
+            var places = new List<Checkpoint>(worldStarts);
 
-            if (dueBack != null)
-                Progress.Restore(dueBack.progress);
+            if (TryFindLastLantern(out Checkpoint lantern))
+                places.Add(lantern);
 
-            return dueBack != null;
+            places.Sort((first, second) => second.savedAt.CompareTo(first.savedAt));
+            return places;
+        }
+
+        public static string GoBackTo(Checkpoint place)
+        {
+            Progress.Restore(place.progress);
+            dueBack = place.hasSpot ? place : null;
+
+            return place.level;
         }
 
         public static bool TryTakeSpot(string level, out Vector2 spot)
@@ -82,119 +103,84 @@ namespace FallingWizard.Core
             return due != null && due.level == level;
         }
 
-        public static bool TryFind(string code, out Checkpoint found)
-        {
-            found = saved.Find(checkpoint => checkpoint.code == code);
-            return found != null;
-        }
-
         public static void EraseAll()
         {
-            if (SaveFile.Delete(FileName))
-                Forget();
-            else
-                saved.Clear();
+            file.Delete();
+            Forget();
         }
 
         static void Forget()
         {
-            saved.Clear();
+            lanterns.Clear();
+            worldStarts.Clear();
             dueBack = null;
-            isFileUnreadable = false;
-            hasWarnedAboutUnreadable = false;
+        }
+
+        static void KeepTheWholeOnes(List<Checkpoint> read, List<Checkpoint> into)
+        {
+            if (read != null)
+                into.AddRange(read.FindAll(IsWhole));
         }
 
         static bool IsWhole(Checkpoint checkpoint) =>
             checkpoint != null && checkpoint.progress != null && checkpoint.progress.version > 0 &&
-            !string.IsNullOrEmpty(checkpoint.code) && !string.IsNullOrEmpty(checkpoint.level);
+            !string.IsNullOrEmpty(checkpoint.level) && (checkpoint.hasSpot || checkpoint.IsWorldStart);
 
         static Checkpoint Keep(string level)
         {
             string run = Progress.NameThisRun();
-            Checkpoint checkpoint = TakeOut(run, level) ??
-                                    new Checkpoint { code = MakeUnusedCode(), level = level };
+            Checkpoint lantern = TakeOut(run, level) ?? new Checkpoint { level = level };
 
-            checkpoint.progress = Progress.TakeSnapshot();
-            saved.Add(checkpoint);
+            lantern.savedAt = DateTime.UtcNow.Ticks;
+            lantern.progress = Progress.TakeSnapshot();
+            lanterns.Add(lantern);
 
             DropTheOldestIn(level);
-            return checkpoint;
+            return lantern;
         }
 
         static Checkpoint TakeOut(string run, string level)
         {
-            Checkpoint known = saved.Find(checkpoint =>
+            Checkpoint known = lanterns.Find(checkpoint =>
                 checkpoint.progress.runId == run && checkpoint.level == level);
 
-            saved.Remove(known);
+            lanterns.Remove(known);
             return known;
-        }
-
-        static string MakeUnusedCode()
-        {
-            string code = MakeCode();
-
-            while (TryFind(code, out _))
-                code = MakeCode();
-
-            return code;
-        }
-
-        static string MakeCode()
-        {
-            var unused = new List<char>(Letters);
-            var code = new char[CodeLength];
-
-            for (int i = 0; i < CodeLength; i++)
-            {
-                int pick = Random.Range(0, unused.Count);
-                code[i] = unused[pick];
-                unused.RemoveAt(pick);
-            }
-
-            return new string(code);
         }
 
         static void DropTheOldestIn(string level)
         {
-            List<Checkpoint> inLevel = saved.FindAll(checkpoint => checkpoint.level == level);
+            List<Checkpoint> inLevel = lanterns.FindAll(checkpoint => checkpoint.level == level);
 
             for (int i = 0; i < inLevel.Count - MostPerLevel; i++)
-                saved.Remove(inLevel[i]);
+                lanterns.Remove(inLevel[i]);
         }
 
-        static void Write()
+        static void Write() => file.Write(new SaveData
         {
-            if (isFileUnreadable)
-            {
-                WarnOnceAboutNotSaving();
-                return;
-            }
+            version = FormatVersion,
+            checkpoints = lanterns,
+            worldStarts = worldStarts,
+        });
 
-            SaveFile.Write(FileName, new SaveData { version = FormatVersion, checkpoints = saved });
-        }
-
-        static void WarnOnceAboutNotSaving()
+        static bool TryFindLastLantern(out Checkpoint lantern)
         {
-            if (hasWarnedAboutUnreadable)
-                return;
-
-            hasWarnedAboutUnreadable = true;
-            Debug.LogWarning($"Not saving checkpoint codes: {SaveFile.PathFor(FileName)} could not be " +
-                             "read when the game started, and writing over it would throw away " +
-                             "every code in there. Codes given now only work until the game closes. " +
-                             "Relaunch once whatever is holding that file has let go of it.");
+            lantern = lanterns.FindLast(checkpoint => Progress.IsThisRun(checkpoint.progress.runId));
+            return lantern != null;
         }
 
         [Serializable]
         public class Checkpoint
         {
-            public string code;
             public string level;
+            public int world;
             public bool hasSpot;
             public float x;
             public float y;
+            public long savedAt;
             public Progress.SaveData progress;
+
+            public bool IsWorldStart => world > 0;
         }
 
         [Serializable]
@@ -202,6 +188,7 @@ namespace FallingWizard.Core
         {
             public int version;
             public List<Checkpoint> checkpoints;
+            public List<Checkpoint> worldStarts;
         }
     }
 }

@@ -13,66 +13,41 @@ namespace FallingWizard.World
         const float ReachBelowTheFeet = 0.1f;
 
         [Header("Plate")]
-        [Tooltip("Seconds the wizard has to stand on the plate before it throws them. Step off " +
-                 "sooner and the count starts again from nothing next time. It counts while any " +
-                 "part of the wizard is over this object's collider, so they are on it for the " +
-                 "plate's width PLUS their own: walking across a 1-box plate takes most of a " +
-                 "second, running across takes under half. Try it at a walk before settling on " +
-                 "a number. 0 throws them the moment they step on.")]
+        [Tooltip("Seconds the wizard must stand on the plate before it throws them. 0 throws at " +
+                 "once.")]
         [Min(0f)] public float secondsToLaunch = 1f;
 
-        [Tooltip("How high it throws the wizard, in boxes. Worked out from gravity, so 3 really " +
-                 "is three boxes. CAREFUL ABOVE 3: the fall back down is measured from the top of " +
-                 "the throw, and falls of more than 3 boxes cost hearts (the wizard's Safe Fall " +
-                 "Distance), so above 3 the landing starts to hurt. So does a throw of 3 that " +
-                 "comes down somewhere lower than the plate.")]
+        [Tooltip("How high it throws the wizard, in boxes. Above 3 the landing costs hearts.")]
         [Min(0f)] public float launchHeight = 3f;
 
-        [Tooltip("Sideways speed added to the throw, in boxes per second. Positive throws them " +
-                 "right, negative left, 0 straight up. It is always the same way, whichever way " +
-                 "they walked on. In the air their own steering takes over at once, so small " +
-                 "numbers are a nudge rather than a throw - with Tumbles on there is no steering, " +
-                 "and the same number carries them much further.")]
+        [Tooltip("Sideways speed added to the throw, in boxes per second. Positive is right, 0 " +
+                 "straight up.")]
         public float sidewaysPush = 0f;
 
-        [Tooltip("Send the wizard tumbling as well as up, like the Bouncy Hat does. The tumble adds " +
-                 "its own shove the way they are facing, on top of the push above, and they " +
-                 "cannot steer until they get up. Off by default: a plate that lifts you is a " +
-                 "ride, a plate that knocks you down is a tax.")]
+        [Tooltip("Also sends the wizard tumbling, so they cannot steer until they get up.")]
         public bool tumbles = false;
 
-        [Tooltip("Seconds after a throw before it can start counting again. Until then it shows " +
-                 "its Launched Look and takes no notice of the wizard. It mostly matters for low " +
-                 "throws, which can land them back on the plate before this runs out.")]
+        [Tooltip("Seconds after a throw before it can count again.")]
         [Min(0f)] public float rearmSeconds = 0.5f;
 
         [Header("Look")]
-        [Tooltip("Shown while nobody is stood on the plate. Make it a child object and fill it " +
-                 "with your own art or animation - the plate only ever switches it on and off. " +
-                 "Never the plate itself or one of its parents, or the plate switches itself off " +
-                 "with it. Leave it empty for no idle look.")]
+        [Tooltip("Child shown while nobody stands on the plate. Never the plate itself or a " +
+                 "parent. Empty for none.")]
         public GameObject idleLook;
 
-        [Tooltip("Shown while the wizard is stood on the plate and it is counting down to the " +
-                 "throw. A child object again, switched on and off and nothing else. Its " +
-                 "animation starts over each time it is switched on, so a clip as long as " +
-                 "Seconds To Launch makes the plate sink as the count runs out.")]
+        [Tooltip("Child shown while the plate counts down; its clip restarts each time.")]
         public GameObject pressedLook;
 
-        [Tooltip("Shown for Rearm Seconds right after the throw: the plate springing back up. A " +
-                 "child object again, switched on and off and nothing else. Leave it empty and " +
-                 "nothing shows while it re-arms.")]
+        [Tooltip("Child shown for Rearm Seconds after a throw. Empty for none.")]
         public GameObject launchedLook;
 
         [Header("Telekinesis")]
-        [Tooltip("Telekinesis can jam this plate for a few seconds: it stays up and does not " +
-                 "count or throw while it sleeps, so the wizard can stand on it safely. Untick " +
-                 "for a plate the level needs to always throw.")]
+        [Tooltip("Telekinesis can jam this plate so it does not throw. Untick for a plate that " +
+                 "must always throw.")]
         public bool canSleep = true;
 
-        [Tooltip("A child object shown while Telekinesis holds the plate jammed, on top of its " +
-                 "own art. A copy of the Star Sparkles prefab fits here. Leave it empty and the " +
-                 "plate looks the same asleep or awake.")]
+        [Tooltip("Child shown while Telekinesis holds the plate jammed. Empty looks the same " +
+                 "asleep.")]
         public GameObject asleepLook;
 
         [NonSerialized] Collider2D hitbox;
@@ -99,10 +74,8 @@ namespace FallingWizard.World
         {
             if (WouldSwitchThePlateOff(idleLook) || WouldSwitchThePlateOff(pressedLook) ||
                 WouldSwitchThePlateOff(launchedLook))
-                Debug.LogWarning($"{name}: a PressurePlate look is the plate itself or one of its " +
-                                 "parents, so switching that look off switches the whole plate " +
-                                 "off with it. Put the art on a child object and use that " +
-                                 "instead.", this);
+                Debug.LogWarning($"{name}: a look is the plate or its parent; use a child " +
+                                 "object.", this);
         }
 
         void Awake()
@@ -114,29 +87,15 @@ namespace FallingWizard.World
 
         void FixedUpdate()
         {
-            if (IsAsleep)
-            {
-                PopBackUp();
-                return;
-            }
-
-            if (IsRearming)
+            if (IsRearming && !IsAsleep)
                 return;
 
             PlayerCharacter wizard = PlayerCharacter.Instance;
 
-            if (!IsStoodOnBy(wizard))
-            {
+            if (IsAsleep || !IsStoodOnBy(wizard))
                 PopBackUp();
-                return;
-            }
-
-            secondsStoodOn += Time.fixedDeltaTime;
-
-            if (secondsStoodOn >= secondsToLaunch)
-                LaunchTheWizard(wizard.Logic);
             else
-                ShowTheRightLook(PlateLook.Pressed);
+                CountDownToLaunch(wizard);
         }
 
         public bool TrySleep(float seconds)
@@ -171,6 +130,16 @@ namespace FallingWizard.World
         static bool IsTouching(Bounds plate, Bounds body) =>
             body.min.x <= plate.max.x && body.max.x >= plate.min.x &&
             body.max.y >= plate.min.y && body.min.y - plate.max.y <= ReachBelowTheFeet;
+
+        void CountDownToLaunch(PlayerCharacter wizard)
+        {
+            secondsStoodOn += Time.fixedDeltaTime;
+
+            if (secondsStoodOn >= secondsToLaunch)
+                LaunchTheWizard(wizard.Logic);
+            else
+                ShowTheRightLook(PlateLook.Pressed);
+        }
 
         void LaunchTheWizard(PlayerLogic wizard)
         {

@@ -7,16 +7,11 @@ namespace FallingWizard.UI
     [RequireComponent(typeof(RectTransform))]
     public class GrowWithText : MonoBehaviour
     {
-        [Tooltip("How much of the Text Size setting this box grows by, with everything inside it - " +
-                 "frame, buttons and words alike. 0.5 grows it half as much as the text: at Text " +
-                 "Size 150% it is 25% bigger. 1 grows it as much as the text, 0 not at all. The " +
-                 "words then grow inside it too, as far as they fit. It multiplies the Scale you " +
-                 "gave this object, so set Scale as you like.")]
+        [Tooltip("Fraction of the Text Size setting this box grows by: 1 as much as the text, 0 " +
+                 "not at all.")]
         [Range(0f, 1f)] public float share = 0.5f;
 
-        [Tooltip("Room always kept between this box and the edge of the screen, in canvas pixels. " +
-                 "It stops growing before it comes closer than this, so on a small or oddly " +
-                 "shaped screen it may grow less than Share asks, or not at all.")]
+        [Tooltip("Room kept between this box and the screen edge, in canvas pixels.")]
         [Min(0f)] public float screenMargin = 16f;
 
         RectTransform screen;

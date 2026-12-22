@@ -78,9 +78,7 @@ namespace FallingWizard.Localization
             if (TryFind(key, out string text))
                 return text;
 
-            Warn(key, $"Nothing in {TextBook.AssetPath} is keyed '{key}', so the key itself is " +
-                      "being shown. Either it is misspelt where it is asked for, or it needs a " +
-                      "line of its own in that file.");
+            Warn(key, $"No line in {TextBook.AssetPath} is keyed '{key}', so the key is shown.");
 
             return key;
         }
@@ -136,27 +134,17 @@ namespace FallingWizard.Localization
             }
             catch (FormatException)
             {
-                Warn(key, $"'{key}' is written with a placeholder the game does not fill in: " +
-                          $"\"{pattern}\". It is given {values.Length} value(s), so the highest " +
-                          $"number it may use is {{{values.Length - 1}}}.");
+                Warn(key, $"'{key}' (\"{pattern}\") uses a placeholder above {{{values.Length - 1}}}.");
                 return null;
             }
         }
 
         public static class Keys
         {
-            public const string SettingsControls = "settings.controls";
-            public const string SettingsResetSave = "settings.resetSave";
-            public const string SettingsResetSaveTitle = "settings.resetSave.title";
-            public const string SettingsResetSaveBlurb = "settings.resetSave.blurb";
             public const string SettingsResetSaveStatus = "settings.resetSave.status";
-            public const string SettingsResetSaveConfirm = "settings.resetSave.confirm";
-            public const string SettingsResetSaveCancel = "settings.resetSave.cancel";
 
-            public const string SkillTitle = "skill.title";
             public const string SkillPurse = "skill.purse";
             public const string SkillPrice = "skill.price";
-            public const string SkillNoBook = "skill.noBook";
             public const string SkillDive = "skill.dive";
             public const string SkillBack = "skill.back";
             public const string SkillHintPick = "skill.hint.pick";
@@ -171,15 +159,10 @@ namespace FallingWizard.Localization
             public const string DeathBlurb = "death.blurb";
             public const string DeathStartAgain = "death.startAgain";
             public const string DeathMainMenu = "death.mainMenu";
+            public const string DeathLantern = "death.lantern";
+            public const string DeathWorld = "death.world";
 
             public const string LevelsFindings = "levels.findings";
-
-            public const string CodeEnter = "code.enter";
-            public const string CodeWrong = "code.wrong";
-            public const string CodeReplaceTitle = "code.replace.title";
-            public const string CodeReplaceBlurb = "code.replace.blurb";
-            public const string CodeReplaceConfirm = "code.replace.confirm";
-            public const string CodeReplaceCancel = "code.replace.cancel";
 
             public const string PotionsTitle = "potions.title";
             public const string PotionsBlurb = "potions.blurb";

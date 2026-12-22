@@ -7,16 +7,13 @@ namespace FallingWizard.UI
 {
     public class ButtonPrompt : MonoBehaviour
     {
-        [Tooltip("The input action to show, like Player/Spell1 or UI/Pause. Leave it empty where " +
-                 "a script picks the action - the HUD, the skill screen and the controls sheet do.")]
+        [Tooltip("Input action to show, like Player/Spell1. Empty when a script picks it.")]
         public string action = "";
 
-        [Tooltip("Whose button to show. Current follows whatever the player last touched, so it " +
-                 "shows the key on a keyboard and the pad button on a controller.")]
+        [Tooltip("Whose button to show. Current follows the last device used.")]
         public Device device = Device.Current;
 
-        [Tooltip("Shows the button's picture. The pictures live in Resources/Button Icons: swap " +
-                 "them there and every prompt in the game follows.")]
+        [Tooltip("Shows the button's picture from Resources/Button Icons.")]
         public Image icon;
 
         [Tooltip("Shown instead, as the button's name in words, for a button Button Icons has no " +

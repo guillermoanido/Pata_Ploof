@@ -6,17 +6,13 @@ namespace FallingWizard.World
     public class Cushion : Zone
     {
         [Header("Cushion")]
-        [Tooltip("Only a wizard dropping in faster than this, in boxes per second, puffs the dust. " +
-                 "Walking onto it or standing on it stays quiet; a tumble it stops always puffs. " +
-                 "The cushion only catches a wizard who is in the air and not rising, so standing " +
-                 "on it does nothing and a trap can still throw you off it.")]
+        [Tooltip("A wizard landing faster than this, in boxes per second, puffs the dust. A " +
+                 "stopped tumble always puffs.")]
         [Min(0f)] public float puffSpeed = 2f;
 
         [Header("Look")]
-        [Tooltip("A child object switched on for Dust Seconds each time the cushion catches the " +
-                 "wizard, then off again. Its animation or particles start over each time, so a " +
-                 "dust puff that plays once fits here. It starts as a Star Sparkles copy; swap in " +
-                 "your own dust. Leave it empty for none.")]
+        [Tooltip("Child switched on for Dust Seconds each time it catches the wizard. Empty for " +
+                 "none.")]
         public GameObject dustLook;
 
         [Tooltip("How long the Dust Look shows after each catch, in seconds.")]

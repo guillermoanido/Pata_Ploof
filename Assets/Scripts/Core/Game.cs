@@ -7,9 +7,9 @@ namespace FallingWizard.Core
     public static class Game
     {
         public const string FirstLevelScene = "1-1";
-        public const string TutorialScene = "Tutorial";
-        public const string LevelSelectScene = "Level Select";
 
+        const string TutorialScene = "Tutorial";
+        const string LevelSelectScene = "Level Select";
         const string MainMenuScene = "Main Menu";
 
         static bool isPausedByAScreen;
@@ -79,6 +79,18 @@ namespace FallingWizard.Core
 #endif
         }
 
+        static void ClearPause() => ApplyPause(false);
+
+        static void ApplyPause(bool paused)
+        {
+            isPausedByAScreen = paused;
+            AudioListener.pause = paused;
+            RunOrStopTheClock();
+        }
+
+        static void RunOrStopTheClock() =>
+            Time.timeScale = isPausedByAScreen || isChangingScene ? 0f : 1f;
+
         static void HoldTheWorld()
         {
             isChangingScene = true;
@@ -90,9 +102,6 @@ namespace FallingWizard.Core
             isChangingScene = false;
             RunOrStopTheClock();
         }
-
-        static void RunOrStopTheClock() =>
-            Time.timeScale = isPausedByAScreen || isChangingScene ? 0f : 1f;
 
         static void Load(string sceneName)
         {
@@ -112,15 +121,6 @@ namespace FallingWizard.Core
             isHoldingTheWizard = false;
             Ui.ReleaseScreen();
             SceneManager.LoadScene(sceneName);
-        }
-
-        static void ClearPause() => ApplyPause(false);
-
-        static void ApplyPause(bool paused)
-        {
-            isPausedByAScreen = paused;
-            AudioListener.pause = paused;
-            RunOrStopTheClock();
         }
     }
 }

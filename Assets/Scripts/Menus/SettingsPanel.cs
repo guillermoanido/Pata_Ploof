@@ -30,30 +30,20 @@ namespace FallingWizard.Menus
                  "controller down the other.")]
         [SerializeField] Button controlsButton;
 
-        [Tooltip("The language row's dropdown. This rig exists twice - once inside the Pause Menu " +
-                 "prefab and once inside the Main Menu scene - so leaving it empty is allowed and " +
-                 "the panel simply carries on with no language row, rather than throwing on Awake " +
-                 "while the second copy is still being wired up.")]
+        [Tooltip("The language row's dropdown. Empty hides the row.")]
         [SerializeField] TMP_Dropdown languageDropdown;
 
-        [Tooltip("The Pixel Font row's toggle: ticked shows every text in the pixel font, " +
-                 "unticked in the plain one. The two fonts are set in Resources/Game Fonts. " +
-                 "Leave it empty and the panel simply has no font row.")]
+        [Tooltip("The Pixel Font row's toggle. Empty hides the row.")]
         [SerializeField] Toggle pixelFontToggle;
 
-        [Tooltip("The Text Size row's slider. It grows every menu and HUD text, in either font, " +
-                 "by its value: 1 is the size you built them at, 1.5 is half as big again. Set " +
-                 "its range on the Slider itself (Min Value 1, Max Value at most 2). A text never " +
-                 "grows past what fits in its box, so build every text to fit at 1 and it fits " +
-                 "at any size. Leave it empty and the panel simply has no text size row.")]
+        [Tooltip("The Text Size row's slider; 1 is the built size. Set Min 1 and Max at most 2 " +
+                 "on the Slider. Empty hides the row.")]
         [SerializeField] Slider textSizeSlider;
 
         [Tooltip("Shows the Text Size slider's value as a percentage.")]
         [SerializeField] TMP_Text textSizeValueLabel;
 
-        [Tooltip("Rows that only make sense on desktop. Hidden on consoles, which pick their own " +
-                 "output mode. The language row does NOT belong in here - a console player picks " +
-                 "their language too.")]
+        [Tooltip("Rows hidden on consoles. Keep the language row out of it.")]
         [SerializeField] GameObject[] desktopOnlyRows;
 
         public event Action Closed;

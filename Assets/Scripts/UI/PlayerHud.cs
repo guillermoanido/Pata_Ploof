@@ -14,15 +14,11 @@ namespace FallingWizard.UI
         [Tooltip("Spell slots are laid out under here, in spellbook order.")]
         public RectTransform spellBar;
 
-        [Tooltip("One spell slot, copied once per button. Restyle this and they all follow. Each " +
-                 "copy goes where the template sits in the spell bar, so anything placed after " +
-                 "the template - like the bar's right end - stays at the end as the bar grows.")]
+        [Tooltip("One spell slot, copied per button where the template sits.")]
         public HudSlot slotTemplate;
 
         [Header("Knowledge")]
-        [Tooltip("The Knowledge counter: the book icon and the digits beside it, under one " +
-                 "object. It is switched off while there is no wizard. Leave it empty for no " +
-                 "counter.")]
+        [Tooltip("The Knowledge counter. Empty for none.")]
         public GameObject knowledgeCounter;
 
         [Tooltip("The digits that read out how much Knowledge is in the purse, drawn with the " +
@@ -30,9 +26,7 @@ namespace FallingWizard.UI
         public DigitRow knowledgeDigits = new DigitRow();
 
         [Header("Potions")]
-        [Tooltip("The potion counter under the Knowledge one. It is switched off while there is " +
-                 "no wizard, and fills itself in through its own Potion Counter component. Leave " +
-                 "it empty for no counter.")]
+        [Tooltip("The potion counter. Empty for none.")]
         public GameObject potionCounter;
 
         [Header("Spells")]
@@ -40,9 +34,7 @@ namespace FallingWizard.UI
                  "player can see there is room for more.")]
         public bool showEmptySlots = true;
 
-        [Tooltip("Show the button under each spell, as a picture from Resources/Button Icons. It " +
-                 "follows whichever device is in use, so it shows the E key on a keyboard and the " +
-                 "pad button on a controller without anyone touching a setting.")]
+        [Tooltip("Shows each spell's button under its slot, for the device in use.")]
         public bool showButtons = true;
 
         public Color emptyTint = new Color(1f, 1f, 1f, 0.18f);
@@ -52,21 +44,16 @@ namespace FallingWizard.UI
         [Tooltip("Wipe drawn over a spell while it is running or cooling down.")]
         public Color chargeTint = new Color(0.25f, 0.65f, 1f, 0.55f);
 
-        [Tooltip("The same wipe, while a spell is being WOUND UP rather than recovering. A " +
-                 "different colour because the two mean opposite things: one is filling up to " +
-                 "something you choose to release, the other is draining back to ready.")]
+        [Tooltip("The wipe colour while a spell is winding up.")]
         public Color windupTint = new Color(1f, 0.85f, 0.35f, 0.7f);
 
         [Header("Health")]
-        [Tooltip("One health blip, copied once per heart the wizard can have, and placed where " +
-                 "this template sits - so the hat before it stays in front. The template itself " +
-                 "stays switched off. Leave it empty for no health bar.")]
+        [Tooltip("One health blip, copied per heart where the template sits. Empty for no health " +
+                 "bar.")]
         public Image blipTemplate;
 
-        [Tooltip("The same for a golden heart: one gained on top of Starting Health, from a Heart " +
-                 "Upgrade or from finding every potion. Place it after the ordinary blip, so the " +
-                 "golden ones come last. It stays switched off too. Leave it empty and they look " +
-                 "like the others.")]
+        [Tooltip("The blip for a golden heart; place it after the ordinary one. Empty uses the " +
+                 "ordinary one.")]
         public Image goldenBlipTemplate;
 
         [Tooltip("Colour of a blip for a heart already lost. Hearts still held show the sprite " +
@@ -74,8 +61,7 @@ namespace FallingWizard.UI
         public Color lostTint = new Color(0.35f, 0.18f, 0.28f, 1f);
 
         [Header("Pace")]
-        [Tooltip("The pace sign: the boot and the Walk button under it, in one object. It is " +
-                 "switched off while there is no wizard. Leave it empty for no sign.")]
+        [Tooltip("The pace sign. Empty for none.")]
         public GameObject paceSign;
 
         [Tooltip("A child of the pace sign shown while the wizard runs, which is how they start. " +
@@ -105,25 +91,25 @@ namespace FallingWizard.UI
                 goldenBlipTemplate.gameObject.SetActive(false);
 
             if (spellBar == null || slotTemplate == null)
-                Debug.LogError("The HUD is missing part of its rig. It wants a spell bar with one " +
-                               "HudSlot to copy, which stays switched off.", this);
+                Debug.LogError("The HUD needs a spell bar with a switched-off HudSlot to copy.",
+                               this);
         }
 
         void LateUpdate()
         {
             BindToCurrentWizard();
 
-            bool showing = boundWizard != null;
+            bool isShowing = boundWizard != null;
 
             if (spellBar != null)
-                spellBar.gameObject.SetActive(showing);
+                spellBar.gameObject.SetActive(isShowing);
 
-            ShowKnowledge(showing);
-            ShowPotions(showing);
-            ShowHealthBar(showing);
-            ShowPace(showing);
+            ShowKnowledge(isShowing);
+            ShowPotions(isShowing);
+            ShowHealthBar(isShowing);
+            ShowPace(isShowing);
 
-            if (!showing)
+            if (!isShowing)
                 return;
 
             RebuildSpellBarIfChanged();
@@ -142,33 +128,33 @@ namespace FallingWizard.UI
             builtVersion = NotBuilt;
         }
 
-        void ShowKnowledge(bool showing)
+        void ShowKnowledge(bool isShowing)
         {
             if (knowledgeCounter != null)
-                knowledgeCounter.SetActive(showing);
+                knowledgeCounter.SetActive(isShowing);
 
-            if (showing)
+            if (isShowing)
                 knowledgeDigits.Show(Progress.Scrap);
         }
 
-        void ShowPotions(bool showing)
+        void ShowPotions(bool isShowing)
         {
             if (potionCounter != null)
-                potionCounter.SetActive(showing && PotionHunt.Total > 0);
+                potionCounter.SetActive(isShowing && PotionHunt.Total > 0);
         }
 
-        void ShowHealthBar(bool showing)
+        void ShowHealthBar(bool isShowing)
         {
             if (blipTemplate != null)
-                blipTemplate.transform.parent.gameObject.SetActive(showing);
+                blipTemplate.transform.parent.gameObject.SetActive(isShowing);
         }
 
-        void ShowPace(bool showing)
+        void ShowPace(bool isShowing)
         {
-            bool isWalking = showing && boundWizard.Logic.Steering.IsWalking;
+            bool isWalking = isShowing && boundWizard.Logic.Steering.IsWalking;
 
-            Show(paceSign, showing);
-            Show(runningLook, showing && !isWalking);
+            Show(paceSign, isShowing);
+            Show(runningLook, isShowing && !isWalking);
             Show(walkingLook, isWalking);
         }
 

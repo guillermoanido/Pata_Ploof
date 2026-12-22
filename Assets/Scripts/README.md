@@ -28,12 +28,12 @@ coming back down it can never hurt you.
 
 | Folder | What lives there |
 | --- | --- |
-| `Core/` | `Game` (pause, scene flow, quit), `GameSettings`, `Controls` (every input lookup, plus which device is in use), `Progress` (the save: Knowledge, spells, loadout, hearts, finished levels, taken pickups, the time of day), `Checkpoints` (the codes, and the lantern to come back to), `Keepsakes` (what outlives a death: the potions and their reward), `PotionHunt` (how many there are and what they give), `SaveFile` |
-| `Player/` | `PlayerCharacter` (the Unity side), `PlayerLogic` (everything the wizard does), `Staff`, `StaffFlight` (how it floats), `PlayerAnimator`, `RagdollBumps` |
+| `Core/` | `Game` (pause, scene flow, quit), `GameSettings`, `Controls` (every input lookup, plus which device is in use), `Progress` (the save: Knowledge, spells, loadout, hearts, finished levels, taken pickups), `Checkpoints` (the lanterns and the world starts to come back to), `Keepsakes` (what outlives a death: the potions and their reward), `PotionHunt` (how many there are and what they give), `SaveFile` and `GuardedSaveFile` |
+| `Player/` | `PlayerCharacter` (the Unity side), `PlayerLogic` (everything the wizard does), `Staff`, `StaffFlight` (how it floats), `PlayerAnimator`, `RagdollBumps`, `BookString` (the books trailing the wizard) |
 | `Player/Abilities/` | `Ability` and the spells, `AbilityBook` |
 | `Localization/` | `Loc`, `TextBook`, `GameText` (the words), `LocalizedText` |
-| `World/` | `Item` (the base of everything the wizard touches), `SaveKey` (the names the save remembers things by), with subfolders: `Hazards/` (`Hazard`, `TripHazard`, `BouncyHat`, `SteamVent`, `WaxDrop`, `WaxCandle`, `PressurePlate`), `Zones/` (`Zone`, `WindZone2D`, `WindTrap`, `SlipperyFloor`), `Pickups/` (`Pickup`, `TimedReward`), `Level/` (`ShopStop`, `WorldCheckpoint`, `DayLight`, `LevelExit`, `MovingPlatform`, `MagicHand`, `StaffPlatform`, `MagicDoor`, `Furniture`, `LevelCatalogue`), `Camera/` (`FollowCamera`) |
-| `UI/` | `PlayerHud`, `HudSlot`, `FlingArrow`, `SelectedLook`, `ButtonPrompt`, `ButtonIcons`, `GameFonts`, `FontSwitcher` and `GrowWithText`, `PotionCounter`, `QuickReset`, `Ui` (with `BlipRow`) and the screens (`ChoiceScreen`, `SkillScreen` with its `SpellCard` and `SpellSlot`, `CodeScreen`, `ControlsScreen`, `LevelCompleteScreen`) and `ScreenTransition` (the fade between screens) |
+| `World/` | `Item` (the base of everything the wizard touches), `SaveKey` (the names the save remembers things by), with subfolders: `Hazards/` (`Hazard`, `TripHazard`, `BouncyHat`, `SteamVent`, `WaxDrop`, `WaxCandle`, `PressurePlate`), `Zones/` (`Zone`, `WindZone2D`, `WindTrap`, `SlipperyFloor`), `Pickups/` (`Pickup`, `TimedReward`), `Level/` (`WorldCheckpoint`, `WorldStart`, `CloudDrift`, `LevelExit`, `MovingPlatform`, `MagicHand`, `StaffPlatform`, `MagicDoor`, `Furniture`, `LevelCatalogue`), `Camera/` (`FollowCamera`) |
+| `UI/` | `PlayerHud`, `HudSlot`, `FlingArrow`, `SelectedLook`, `ButtonPrompt`, `ButtonIcons`, `GameFonts`, `FontSwitcher` and `GrowWithText`, `PotionCounter`, `QuickReset`, `Ui` (with `BlipRow`) and the screens (`ChoiceScreen`, `SkillScreen` with its `SpellCard` and `SpellSlot`, `ControlsScreen`, `LevelCompleteScreen`) and `ScreenTransition` (the pixel wipe between screens) |
 | `Menus/` | `MenuScreen`, `SettingsPanel`, the three menus and `LevelFindings` (what a level still hides) |
 | `Editor/` | `LevelCatalogueBaker` and `LevelCatalogueWatcher` (see *Level Select > What is left to find*), `PixelArtImporter` (import settings for everything in `Assets/Art/Sprites`) and `PotionCountCheck` (warns when the potions in the levels and the total disagree); editor only, never in the build |
 
@@ -122,12 +122,12 @@ decides for itself whether it applies:
 
 ```csharp
 wizard.TryTrip();                                // rocks
-wizard.TryBounce(heightInBoxes, sideways, resetsFall);  // Bouncy Hat
+wizard.TryBounce(heightInBoxes, sideways, shouldResetFall);  // Bouncy Hat
 wizard.TryFling(velocity);                       // the Fling spell, straight into a tumble
 wizard.Push(boxesPerSecond, rampup, groundScale);    // wind, every step you are inside it
 wizard.Shove(velocity, controlLockout);          // one-off knock
 wizard.Hurt(hearts);  wizard.Heal(hearts);
-wizard.TryPlantStaff(mode);  wizard.RecoverStaff();  wizard.DropFromStaff();
+wizard.RecoverStaff();  wizard.DropFromStaff();
 ```
 
 `Movement.Run` writes `linearVelocityX` absolutely every physics step, so an `AddForce` from
@@ -354,35 +354,41 @@ run (see *Checkpoints* below):
 | Taken pickups | `Progress.taken` | yes, on disk | gone, so every pickup is back |
 | Potions and their reward | `Keepsakes` | yes, in their own file | **kept** |
 | Settings | `GameSettings` | yes, on disk | **kept** |
-| Checkpoint codes | `Checkpoints` | yes, on disk | **kept** |
+| Checkpoint lanterns and world starts | `Checkpoints` | yes, in their own file | **kept** |
 
 **Knowledge goes straight into the purse** the moment a pickup is touched, and is spent at the
 skill screen. There is no carrying and no banking: what you picked up is yours, and it is saved
 straight away, so quitting halfway down and coming back carries on with everything you had.
+The books trailing the wizard are only a picture of what was picked up (see *The string of books*).
 
-**Dying starts the game again from nothing.** `PlayerCharacter.OnDied` calls `Progress.ResetSave()`
-the moment the last heart goes, waits `secondsBeforeDeathMessage` so the death can be seen, then
-`ShowDeathMessage` opens a `ChoiceScreen` saying so (`death.title`, `death.blurb`) with three buttons:
-**Start again** goes straight to the first level, exactly like Play on the Main Menu,
-**Enter code** opens the code screen (see *Checkpoint codes*), and **Main menu** goes back there. The save file is deleted and every list above is emptied. The wipe happens at the moment of death rather than when a button is pressed, so
-pausing, quitting or walking away from the message cannot dodge it.
+**Dying rolls the run back and asks where to carry on.** The moment the last heart goes,
+`PlayerCharacter.OnDied` calls `Checkpoints.RollBackTheRun()`: with a `Checkpoint` lantern touched in
+this run, the save goes back to how it was at the touch; without one, it is wiped
+(`Progress.ResetSave()`). Doing it at the moment of death means pausing, quitting or walking away
+from the message cannot dodge it. `secondsBeforeDeathMessage` later, `ShowDeathMessage` opens a
+`ChoiceScreen` (`death.title`, `death.blurb`) with one button per place the wizard can carry on
+from, newest first, and the newest one picked: **Last lantern** (`death.lantern`, the last lantern
+touched in this run) and **World 2**, **World 3**… (`death.world`, every world start ever reached,
+see *World starts*). Then **Start again** wipes the run and goes to the first level, exactly like
+Play on the Main Menu, and **Main menu** goes back there, keeping the rolled-back run.
 
 ### Checkpoints
 
 **Worlds 2 and 3 have a lantern to come back to.** `Prefabs/Checkpoint` is a lantern on the floor.
 Touching it lights it and keeps the run as it is at that moment. After that, dying does **not** wipe
-the run: `secondsBeforeDeathMessage` later the level loads again with the wizard standing at the
-lantern, with full health, and with exactly what they had when they touched it. No message is shown.
+the run, and the death message offers **Last lantern** first: it loads the level again with the
+wizard standing at the lantern, with full health, and with exactly what they had when they touched it.
 
 - **What comes back** is everything `Progress` saves, as it was at the touch: Knowledge, spells and
-  their upgrades, the loadout, bonus hearts, finished levels, taken pickups and the time of day.
+  their upgrades, the loadout, bonus hearts, finished levels and taken pickups.
 - **What is lost** is everything gained after the touch: Knowledge, spells, upgrades and finished
   levels. Pickups taken after it are standing there again.
 - **It is the last lantern touched in this run that counts**, wherever the wizard dies. Touch one
   again to keep what was gained since.
-- **World 1 and the Tutorial keep the old rule** (death starts the game again) only because no
-  Checkpoint stands in them. Drop one in and that level has one too; delete one and that stretch is
-  back to the old rule.
+- **Touching it delivers the string of books**: the books trailing the wizard pop, since they are
+  now kept (see *The string of books*).
+- **World 1 and the Tutorial have no lantern**, so a death there offers only the world starts,
+  Start again and Main menu. Drop one in and that level has one too.
 - **Restart** (the quick reset) and picking a level on the Level Select start at the top of the
   level, as always. Only a death brings the wizard to the lantern.
 - Settings ▸ Reset Save forgets the lanterns too.
@@ -392,47 +398,44 @@ One stands in each level of worlds 2 and 3: `2-1` at (10, -32), `2-2` at (-14.2,
 the floor.
 
 The prefab is the `WorldCheckpoint` script with a **Wizard Spot**: the child where the wizard stands
-after coming back (move it to change the spot; empty the field and the object only gives a code,
-like the crystal ball). `Unlit Look` and `Lit Look` are the two children it switches between; the
+after coming back (move it to change the spot; empty the field and the wizard stands where the
+lantern stands). `Unlit Look` and `Lit Look` are the two children it switches between; the
 lit one holds the bright lantern, Star Sparkles and a `Glow` point light. The art is the Lantern
 furniture as a stand-in. The trigger is the Box Collider 2D on the root.
 
-In code it is three small methods in `Checkpoints`: `SaveAt` (the touch), `TryGoBack` (the death,
-called by `PlayerCharacter.OnDied`) and `TryTakeSpot` (the level starting, called by
-`PlayerCharacter.Awake` before anything measures a fall). `FollowCamera.Start` puts the camera on
+In code it is small methods in `Checkpoints`: `SaveAt` (the touch), `RollBackTheRun` (the death,
+called by `PlayerCharacter.OnDied`), `PlacesToComeBackTo` and `GoBackTo` (the death message's
+buttons) and `TryTakeSpot` (the level starting, called by `PlayerCharacter.Awake` before anything
+measures a fall). `FollowCamera.Start` puts the camera on
 the wizard straight away after a return.
 
-### Checkpoint codes
+### World starts
 
-The way back after a death is a **code to remember**, like the passwords of old console games. The
-first level of each world (`1-1`, `2-1`, `3-1`) has a `World Checkpoint`: a crystal ball near the
-start. Touching it lights it up and shows five random letters over it, without stopping the game.
-The letters stay until the level is left and **are shown nowhere else**. Remembering them is the game.
+**Reaching a world for the first time saves the run, once and for good.** The first level of each
+world (`1-1`, `2-1`, `3-1`) has a `World Checkpoint`: a crystal ball near the start, running the
+`WorldStart` script. Its **World** field says which world the level begins (2 in `2-1`, 3 in
+`3-1`). The first time a wizard arrives in that level, `Checkpoints.SaveFirstArrival` keeps
+everything `Progress` saves as it is right then, and the ball lights up. Arriving again, even with
+far more Knowledge, changes nothing: the first arrival is kept until Settings > Reset Save.
 
-**Enter code**, on the Main Menu and on the death message, opens `CodeScreen`. A right code puts the
-whole run back as it was at the ball, writes it as the save, and goes on to the skill screen and that
-world's first level. A wrong one says so and lets the player try again. If the run being played has
-anything to lose, it asks first.
+From then on **every death offers "World 2"** (and "World 3", and so on). Picking it puts the whole
+run back as it was on that first arrival and loads the world's first level from its usual start. It
+counts as a new run (a blank `runId`), so lanterns touched before are not offered again until the
+wizard touches one.
 
-- **What a code holds** is everything `Progress` saves (`Progress.TakeSnapshot` and
-  `Progress.Restore`). Anything kept in another file is not part of it.
-- **One code per world per run.** A run is told apart by `runId` in the save: a random name given the
-  first time a ball is touched, gone when the save is wiped. Touching the same ball again in the same
-  run keeps the letters and updates what they bring back. Entering a code goes back to *its* run, so
-  its ball shows the same letters again.
-- **The letters** are 15 consonants with no look-alikes (`Checkpoints.Letters`), so a code never
-  spells a word, and no code has the same letter twice. The cheat key, M, does nothing while the
-  code screen is open, as it can be typed by mistake there.
-- **The codes live in `Saves/checkpoints.json`.** Death leaves them alone; Settings > Reset Save
-  erases them. Each level keeps its 30 newest (`MostPerLevel`), so the codes of many short runs
-  through world 1 never push out one from world 3.
-- **Another checkpoint** is the prefab dropped into a level, on the floor. It needs no settings: the
-  code leads to the level it stands in.
+- **World 1 saves nothing** (Start again already goes there), so the ball in `1-1` is decoration and
+  stays unlit.
+- **Nothing is saved while cheats (M) are on**, so jumping ahead to test never locks in an empty
+  start.
+- **They live in `Saves/checkpoints.json`** with the lanterns. Death and quitting leave them alone;
+  Settings > Reset Save (`Progress.EraseEverything`) erases them. Each level keeps its 30 newest
+  lanterns (`MostPerLevel`).
+- **A new world** needs no code: drop `World Checkpoint` into its first level and type the world's
+  number in **World**.
 
-`World Checkpoint` has two children it switches between: `Unlit Look` and `Lit Look`. The second holds the
-bright ball, Star Sparkles and the `Code` text, laid out like a Level Hint. The art is a placeholder,
-the Crystal Ball furniture with the unlit one tinted dark. The text boxes have a fixed height of 16,
-so Text Size does not change them and they keep matching the level's pixels.
+`World Checkpoint` switches between two children: `Unlit Look` and `Lit Look` (the bright ball, Star
+Sparkles and a `Glow` light). The art is a placeholder, the Crystal Ball furniture with the unlit
+one tinted dark.
 
 ### Pickups
 
@@ -544,20 +547,56 @@ to change the red. Changing Seconds Allowed needs no new art, up to 9:59, and th
 reads it, so a level can have its own limit. To change what a reward gives, select its pickup in the
 prefab, or in one level to change only that level.
 
-### Shop stops
+### The string of books
 
-A `ShopStop` is the place to spend Knowledge mid-level. Walk into one — alive, with no other
-screen open — and it opens the skill screen with `SkillScreen.OpenInLevel`, which pauses the game.
-Buy spells and upgrades, rearrange the loadout, and leave with the back button or Escape: the
-screen's close callback reloads the spellbook so the wizard has exactly what is on the slots, and
-unpauses, and the wizard carries on from where they stand. It does not save a position, heal, or
-end anything.
+**Every Knowledge book the wizard picks up follows them on a string**, like the strawberries in
+Celeste. The first book hangs from the wizard and each next one from the book before it. They trail
+along the way the wizard went: behind them on a run, above them in a fall, bobbing a little. With no
+book counter on the HUD, the string is how the player sees what they found in this level; the Level
+Complete tally gives the total.
 
-`Item` reports one entry per visit, so standing in a shop stop does not reopen the screen. Walk
-out and back in to open it again.
+**It is only a picture.** The Knowledge goes into the purse the moment the book is touched, and the
+pickup is remembered as taken, exactly as before. The book on the string is the pickup's own `Art`
+child: `Pickup.TryCollect` hands it over (`HangTheArtOn`) before the pickup is destroyed, so whatever
+art you put on a Knowledge pickup is what trails behind. It keeps no collider and no `Pickup`, so it
+can never be taken twice. Books walked into, pulled by Mage Hand or taken from a Timed Reward all
+join; Knowledge paid out by a full Heart or a known Spell has no book. A Knowledge pickup with its
+sprite on the root, and no `Art` child, still pays but adds nothing to the string.
 
-Drag in `Assets/Prefabs/Shop Stop.prefab`: a trigger box one box wide and one and a half tall,
-with a `ShopStop` on it and a placeholder block on its `Art` child for you to swap for real art.
+**Where the books pop.** Touching a **Checkpoint lantern** or the **Level Exit** delivers the string:
+the book nearest the wizard pops (spawning `Book Pop`, the wizard's Impact Stars as a one-off) and
+the rest slide up and follow, one every **Seconds Between Pops**. At the exit the Level Complete
+screen waits for the last one; at a lantern the wizard plays on while they pop. So the string is
+always exactly the books a death would put back:
+- **World 1, or before any lantern:** dying rolls the run back to a world start or wipes it, books
+  and all.
+- **After a lantern:** the books taken before it popped there and are kept. Those on the string are
+  lost with the death: their pickups stand in the level again, and the wizard comes back to the
+  lantern with an empty string.
+
+**Tuning: PLAYER ▸ `Book String`.**
+
+| Field | What it does |
+| --- | --- |
+| Spacing (0.75) | boxes from the wizard to the first book, and between books |
+| Loose Books (3) | how many hang at full Spacing; the rest bunch at Bunched Spacing (0.2), so twelve books stay about 4 boxes long |
+| Follow Speed (10) | higher follows tightly, lower lags and floats |
+| Most Stretch (1.5) | how far a book may lag, in times its spacing, before it is dragged along; keeps a fast fall from stretching the string across the screen |
+| Sway Height (0.08), Sway Speed (1) | each book's gentle bob, a little after the one before |
+| Seconds Between Pops (0.2) | how fast the books are delivered |
+| Pop Effect, Seconds To Keep Each Pop | what spawns where a book pops, and when it is cleared away |
+
+The string is the `Line Renderer` on `Book String`: its width (one pixel, 1/32), colour (twine) and
+sorting order (1, the books' own, drawn just behind them) are yours to change there. Keep **Use
+World Space** ticked. Move `Book String` to change where the string leaves the wizard; it sits on the
+PLAYER root so it neither flips nor tumbles. Its material is `Sprite-Lit-Default`, like every
+sprite, so the string darkens with the books in an unlit room.
+
+In code: `BookString`, reached as `PlayerCharacter.Books`. `Hang` is called by `Pickup.TryCollect`;
+`Deliver` by `LevelExit` and `WorldCheckpoint`, and returns how many seconds the popping takes. A
+book stays where it is until the one ahead gets further than its spacing, then eases after it
+(`Book.Follow`), which is what makes the string trail the path.
+
 
 ### The storybook look
 
@@ -592,13 +631,6 @@ real: the title, the blurb, the Knowledge line and the two buttons (`Confirm But
 its Game Text line through a `Localized Text`, so select one to edit its English and Spanish. The
 Knowledge line is the only one the game writes (`settings.resetSave.status`, `{0}` is the number).
 Escape or the controller's back button cancels.
-
-**The code screen is `Assets/Resources/Code Screen`**, at sorting order 200.
-Letters are typed on a keyboard, which moves on by itself, with Backspace to go back. Up and down
-change a letter and left and right move, on the arrows, the D-pad or the stick; W, A, S and D are
-only letters here (`Controls.ReadMenuStep` skips letter keys). Holding a direction repeats, at the
-pace set on the prefab. The buttons are for the mouse and show the key that does the same. The
-cursor rests on the `Boxes` row (a `Selectable` that leads nowhere) so a press never reaches the menu behind.
 
 **Settings is one prefab too, `Assets/Prefabs/Settings Panel.prefab`.** The Pause Menu prefab and
 the Main Menu scene each hold a copy of it, so edit the prefab and both follow. Its `Page` child is
@@ -731,9 +763,9 @@ level ending*).
 
 The `Menu Canvas` Canvas Scaler matches **Height** (Match 1), so the column has the same 1080 of
 height on every screen shape; with Match 0.5 an ultra-wide screen would leave it only about 935.
-The buttons are 0.111 apart (Play 0.51, then 0.40, 0.29, 0.18, and Exit 0.067), which at Text
+The four buttons are 0.111 apart (Play 0.455, then 0.344, 0.233, and Exit 0.122), which at Text
 Size 200% still leaves a gap between them and under the title. Moving them closer makes them
-touch at 200%; to fit a sixth button, lower the five buttons' **Share** on Grow With Text.
+touch at 200%. There is room for a fifth: put it 0.111 above or below the others.
 
 `BoldPixels SDF` is **Dynamic**: it only came with plain English letters, so it draws any other
 letter (á, ñ, ¿...) from `BoldPixels.ttf` the first time it is needed. That is why the asset changes
@@ -896,12 +928,12 @@ so a long drop still hurts.
   tumble until they land and slow down, exactly like a trip, then get back up. A throw that ends
   more than `safeFallDistance` below its highest point still costs hearts.
 
-**`IsRooted` is set from `ModifyStats`, never from `OnHeld`.** `TryCast` runs before `Rebuild`, and
+**`IsRooted` is set from `ModifyStats`, never from `OnHeld`.** `CastReadySpells` runs before `Rebuild`, and
 `Rebuild` opens with `stats.Reset()` — anything written during the hold is wiped on the next line,
 and the wizard walks away while aiming with nothing in the console to say why.
 
 **The release is latched in `Observe` and consumed before the hook runs.** `Observe` is an Update
-and `TryCast` is a FixedUpdate: polling `WasReleasedThisFrame` from a fixed-step hook misses the
+and `CastReadySpells` is a FixedUpdate: polling `WasReleasedThisFrame` from a fixed-step hook misses the
 edge on a slow frame and fires twice on a fast one.
 
 A held spell wants **`pressBuffer: 0`**. Anything else and `WhyNot` complains to the console every
@@ -1009,9 +1041,9 @@ PLAYER in `1-1` has been refitted to its collider: `groundCheckOffset` went from
 `(0, -0.596875)` to `(-0.050636888, -0.5525605)`, and `groundCheckSize.x` from `0.703125` to
 `0.64969389`.
 
-Both probes hang from one `ProbeOrigin`. The ground check reads it, the ledge check reads it,
-and `TryFindLedgeEdge` reports its lip relative to it — otherwise a collider with an x offset of
-its own leaves the two disagreeing about which foot is over the drop.
+Both probes hang from one `ProbeOrigin`. The ground check and the ledge check both read it —
+otherwise a collider with an x offset of its own leaves the two disagreeing about which foot is
+over the drop.
 
 ## The vine
 
@@ -1041,7 +1073,7 @@ so `TryGrab` puts the *swing* where it should be at once and leaves the *wizard*
 gap between the two is `slack`, and it is eased to nothing over `reelSeconds` while the swing is
 already running. The slack is part of the step's own target, so the pull is never mistaken for a
 wall, and no single step asks for more than `MaxHaulSpeed`. If something does stop them, they are
-still off the swing when the reeling ends, and `Ride` lets go.
+still off the swing when the reeling ends, and `TryRide` lets go.
 
 **It is a real pendulum**, which is one line of the fixed tick:
 
@@ -1196,13 +1228,12 @@ overwrote the target, so dropping one spell onto another lost the second one sil
 `Progress.Place` trades them instead. `Equip` keeps its meaning for the paths that want it.
 
 **And you could barely reach the screen.** It used to open only from a rest site or the death
-screen, both of which ended the run first. Now picking a level on the **Level Select** opens it, and walking into a **shop stop** opens it
-mid-level. **Play** on the main menu and **Start again** on the death message do not: they go
+screen, both of which ended the run first. Now picking a level on the **Level Select** opens it. **Play** on the main menu and **Start again** on the death message do not: they go
 straight into the game. The **Spellbook** button (`UI/Loadout`, Tab) also opens it mid-level from anywhere, **only while cheats (M) are on**, but
 that one is a **debug tool** for testing loadouts, not part of the game, so like the other cheat
 keys it is left off the controls sheet. The button's door is the
-nested `SkillScreen.Door`, installed once when the game starts; the shop stop and the button both
-go through `SkillScreen.OpenInLevel`.
+nested `SkillScreen.Door`, installed once when the game starts; it goes through
+`SkillScreen.OpenInLevel`.
 
 ## Prefabs
 
@@ -1273,10 +1304,10 @@ flat colour, so each one is visible the moment it lands and is waiting for a spr
 | `Star Slap Hand` | The hand Star Slap shows where it lands. Already wired into the spell; not for placing by hand. | Default |
 | `Furniture/…` | Decoration a Star Slap knocks flying: the wizard walks through it. See *Star Slap > Furniture*. | Default |
 | `Star Sparkles` | Stars hanging around whatever it sits on. The stand-in for any effect without art yet; scale it to fit. | Default |
-| `World Checkpoint` | Gives the code that brings the run back. One in the first level of each world. See *Checkpoint codes*. | Default |
-| `Checkpoint` | A lantern. Once touched, a death brings the wizard back to it instead of wiping the run. One in each level of worlds 2 and 3. See *Checkpoints*. | Default |
+| `World Checkpoint` | Saves the run the first time a wizard reaches its world, for the death message's "World N". One in the first level of each world; set **World**. See *World starts*. | Default |
+| `Checkpoint` | A lantern. Once touched, a death offers to bring the wizard back to it instead of wiping the run. One in each level of worlds 2 and 3. See *Checkpoints*. | Default |
 | `Spell Pickup` | Unlocks the spell chosen in its **Spell** field. The only way to get a spell. See *Pickups*. | Default |
-| `Day Light` | The level's light: three children, one per time of day, each with its own Global Light 2D. One in every level. See *Light and time of day*. | Default |
+| `Day Light` | The level's light: the `Midday` Global Light 2D. Two more children, switched off, are the time of day for later. One in every level. See *Light and time of day*. | Default |
 | `Level Exit` | The bottom. Marks the level completed, shows its **Ending Look** and the Level Complete screen, then opens the Level Select, or the ending screen when **Is Final Exit** is ticked. | Default |
 
 The steampunk set for the second world lives in `Assets/Prefabs/Mid Level Hazards`, and is set up
@@ -1332,29 +1363,40 @@ left. Play then goes straight into the first level.
 - **The menu is on the left.** `Background` is the same drawing mirrored (Scale X is -1) so the
   tower stands on the right and the left is free. Set it back to 1 to unflip it.
 
-### The fade between screens
+### The pixel wipe between screens
 
 Every change of scene goes through `Game.Load`, and that plays
-`Assets/Resources/Screen Transition`: a canvas above everything else (order 5000) with one child,
-`Cover`, a plain dark Image that fills the screen.
+`Assets/Resources/Screen Transition`: a canvas above everything else (order 5000). Its `Cover` is
+a black Image drawn by a pixel-wipe material, and its `Loading` corner holds the wizard's running
+silhouette beside `transition.loading`.
 
 | State | Clip | What it does |
 | --- | --- | --- |
-| Cover | `Transition Cover` | Fades `Cover` in, over 0.25 s. |
-| Covered | `Transition Covered` | Keeps the screen hidden. The scene is swapped here. |
-| Uncover | `Transition Uncover` | Fades `Cover` out, over 0.35 s. |
+| Cover | `Transition Cover` | Black blocks fill the screen from the left, over 0.5 s. |
+| Covered | `Transition Covered` | The running wizard and "Loading...", for at least 0.8 s. The scene is swapped here. |
+| Loading | `Transition Loading` | The same, looping until the next screen is ready. |
+| Uncover | `Transition Uncover` | The blocks clear from the left, over 0.5 s. |
 | Hidden | `Transition Hidden` | `Cover` is switched off. |
 
-- **Restyle `Cover`** in the prefab: change its colour, or put a picture of your own under it.
-  Anything under `Cover` fades with it.
+- **The wipe is a material**, `Assets/Art/Transition/Transition Wipe` (shader `Pataploof/Pixel
+  Wipe`): **Blocks Down The Screen** sets the block size, **Jaggedness** how far blocks scatter
+  ahead of the edge, **Crumble** how many half-size blocks break the edge, and **Seed** picks
+  another pattern. Blocks stay square on any screen shape.
+- **The cover's colour is the RGB of the `Cover` Image's Color.** Its alpha is not transparency
+  but how far the wipe has got: 0 clear, 0.5 all black, 1 cleared again. The clips animate it, so
+  retime or ease the wipe there, in the Animation window.
+- **The silhouette is the wizard's own run frames** (`Loading Wizard Run`, copied from
+  `Run.anim`), drawn flat in the `Wizard` Image's Color by `Transition Silhouette`. If the run is
+  redrawn, copy the new frames into that clip too. Size it with its Layout Element (128), set its
+  speed on the Run state of `Loading Wizard.controller`, and move the whole corner with `Loading`.
 - **The game stands still while it plays.** Time is stopped, the wizard takes no buttons
   (`Game.IsPaused` is true) and `Cover` blocks the mouse. The same goes for a restart, a death and
   the way back to the menu.
-- **The first screen fades in as well**, because the Animator starts in Covered. To skip that
+- **The first screen clears in as well**, because the Animator starts in Loading. To skip that
   while testing levels, right-click `Hidden` in the Animator window and choose **Set as Layer
   Default State**.
-- **Keep the tags** `Covered` and `Hidden` on those two states: `ScreenTransition` watches for
-  them. If the fade has not got there after **Give Up After Seconds** (4), the game carries on
+- **Keep the tags**: `Covered` on Covered and Loading, `Hidden` on Hidden. `ScreenTransition`
+  watches for them. If the wipe has not got there after **Give Up After Seconds** (4), the game carries on
   without it and says so in the Console, so a broken Animator cannot leave the screen dark.
   Without the prefab, scenes change at once.
 - **A scene change asked for while the screen is still clearing** (a click on the Level Select
@@ -1369,7 +1411,8 @@ Reaching a `Level Exit` ends the level in three steps:
    stops where they touched the exit (in the air too, so a fall never carries them out of the
    level), nothing can hurt them, and the exit's **Ending Look** is switched on: a copy of Star Sparkles to start
    with, so put fireworks or a flag of your own there. It lasts **Ending Seconds** (1, on the
-   Level Exit). On an exit stretched sideways (2-1, 2-2) the Ending Look has an X Scale that
+   Level Exit), or longer while the books on the wizard's string pop one by one (see *The string
+   of books*). On an exit stretched sideways (2-1, 2-2) the Ending Look has an X Scale that
    undoes the stretch (its usual 2, divided by how much wider than tall the exit is), so the
    sparkles stay round; do the same if you stretch another exit.
 2. **The Level Complete screen** (`Assets/Resources/Level Complete`) comes up and the game stops.
@@ -1377,12 +1420,15 @@ Reaching a `Level Exit` ends the level in three steps:
    (`complete.title`) flies in from the left, the `Tally` panel appears, then its rows one at a
    time, then the Continue button.
 3. **Continue** (`complete.continue`) goes on to the Level Select, or to the ending on the final
-   exit. Left alone, the screen carries on by itself after **Close After Seconds** (12; 0 waits).
+   exit. The screen waits for it (**Close After Seconds** is 0); give that a number of seconds to
+   have it carry on by itself.
 
 - **The confirm button during the reveal** jumps to the end of it.
 - **`Tally` is the same panel as on the Level Select** (a `LevelFindings`), filled for the level
   just played, with `complete.found` as its title. A row hides itself in a level that has none of
   its kind. In a level with nothing to find, only Continue is left.
+- **This is where the player sees the Knowledge books** they found in the level, out of the
+  total. The HUD does not count them during play.
 - **Continue cannot be pressed until it shows.** The clip unticks **Interactable** on the button's
   Canvas Group until then, and `LevelCompleteScreen` waits for that tick.
 - **The banner shrinks to fit** its 1500 x 150 box, so a longer translation or a bigger Text Size
@@ -1424,15 +1470,18 @@ from Build Settings stays locked and says so in the console. Selection starts on
 level.
 
 **Picking a level opens the skill screen first** (after the travel dots), to spend Knowledge before it starts; its Dive button, or Escape, starts the level.
+**The skill screen only starts doing this once 1-1 is completed**, so a new player plays the tutorial
+and the first level without it. Before that, picking a level goes straight in. The level is
+**Skills After Level** on the Level Select's `LevelSelectMenu` (empty: before every level).
 
 **Only finished levels and the next one can be picked.** A locked level's button cannot be pressed,
 and its **Locked Look** (a child of the button, a dark cover to start with) is shown over it; swap
 in a padlock or your own art. **Cheats (M) open every level** - that is what the "CHEATS ON" label
 in the corner means - and make the wizard unable to die, so nothing is wiped while they are on.
 
-**Dying wipes the whole save**: Knowledge, spells and upgrades, bonus hearts, taken pickups and
-finished levels, back to a fresh start. Only a checkpoint code brings them back, or a `Checkpoint`
-lantern touched in that run (see *Checkpoints*).
+**Dying rolls the save back**: to the last `Checkpoint` lantern of the run if there is one,
+otherwise to a fresh start, and the death message offers the world starts too (see *Checkpoints*
+and *World starts*).
 
 ### What is left to find
 
@@ -1497,9 +1546,9 @@ Project window, add it to File > Build Settings, and add it to a world in the Wo
 
 ## Saving
 
-Every level starts the wizard where the scene places them, and dying shows a message and starts the
-whole game again with nothing, unless the player remembers a code (see *Checkpoint codes*) or
-touched a `Checkpoint` lantern in this run, which brings them back to it (see *Checkpoints*).
+Every level starts the wizard where the scene places them, and dying shows a message offering the
+last lantern touched in this run and every world start reached (see *Checkpoints* and *World
+starts*), or starting the whole game again with nothing.
 
 **Everything is written the moment it changes.** Picking up Knowledge or a heart, buying,
 upgrading, moving a spell and finishing a level each save on the spot, so quitting halfway down and
@@ -1507,8 +1556,8 @@ coming back carries on with everything you had. The save is also **read back** �
 `Progress.Load()` runs on `BeforeSceneLoad`, after `ResetOnPlay` clears the statics.
 `Progress.ResetSave()` wipes it — on a death with no Checkpoint to go back to, and from Settings ▸ Reset Save — and lets saving
 start again if the old file could not be read. Settings live in their own file and survive both.
-Checkpoint codes live in their own file too, and only Reset Save (`Progress.EraseEverything`) erases
-them.
+Lanterns and world starts live in their own file too (`checkpoints.json`), and only Reset Save
+(`Progress.EraseEverything`) erases them.
 Potions live in `keepsakes.json` and survive a death, but not Settings ▸ Reset Save
 (`Progress.EraseEverything`).
 
@@ -1525,8 +1574,10 @@ stale save so well that a long-forgotten Glide once reappeared.
 it in, so a crash mid-write cannot truncate the save; it sorts the ranks and the taken list so a diff
 means something; and it answers **three** ways, not two — `Missing`, `Loaded` and `Unreadable`. That
 third one is the whole point. A save that exists but will not open must never read back as "nothing
-saved", or the next purchase writes a blank over it. A build keeps the same promise beside the
-executable, dropping to the OS save folder only when that is read-only.
+saved", or the next purchase writes a blank over it. `GuardedSaveFile` keeps that promise for each
+file (`progress.json`, `checkpoints.json`, `keepsakes.json`, `settings.json`): once a file could not
+be read at launch it refuses to write over it, and says so once. A build keeps the same promise
+beside the executable, dropping to the OS save folder only when that is read-only.
 
 ## Tripping
 
@@ -1650,7 +1701,7 @@ the staff refuses anything `stepHeight` or lower (`ClimbRefusal.LowEnoughToStepU
 brushing a slope or a half step never turns a walk into a climb.
 
 It is a **held** button, and that is the only way to use it: hold, and the staff leaves the hand and
-floats (see *Floating the staff*). Beside a wall it finds the ledge, plants itself and takes the wizard
+drifts a box ahead of the wizard, where it floats (see *Floating the staff*). Beside a wall it finds the ledge, plants itself and takes the wizard
 on without any steering. Let go early and it comes back.
 
 However it was planted, it ends with the wizard hanging on the same pole, driven by the same stick.
@@ -1673,19 +1724,22 @@ while the wizard hangs, so the art's left/right flip keeps them looking at the p
 
 ### Floating the staff
 
-Hold the button, standing on the ground, and the staff leaves the hand. The wizard stands still and
-**Move steers the staff**. Let go with nothing found and it flies back. The numbers are on the
+Hold the button, standing on the ground, and the staff leaves the hand at once and drifts **Send
+Forward** boxes (1) in front of the wizard, at hand height, then waits there. The wizard stands
+still and **Move steers the staff**: the first push takes over from the drift. Let go with nothing
+found and it flies back. The numbers are on the
 **Staff** asset under **Floating**, the same for every rank; `StaffFlight` does the flying.
 
 - **It never passes through walls.** It stops at solid ground and shut Magic Doors, stays within
   `leash` boxes of the wizard, and stays where they can see it: pushed behind a corner, it slides
   along the edge of what they can see. Ground it starts out touching only blocks its lower part, so a
-  long staff raised into a low ceiling can still leave.
+  staff that starts against a low ceiling can still leave. The drift forward is ordinary flight,
+  so walls stop it too.
 - **It looks for a place all the time.** A ledge within `catchDistance` to either side, or, pushed
   down onto a Wooden Platform, the planks. One that stays in reach for `settleSeconds` is taken, so
   you can fly past a ledge you do not want. The staff swings in over `placeSeconds` and a puff plays.
 - **Nobody climbs higher than before.** `Movement.TryFindLipAt` measures the climb from the ground
-  under the staff (or, across a narrow gap, from as far back as they could still get on), against the same height the staff reaches raised in the hand
+  under the staff (or, across a narrow gap, from as far back as they could still get on), against the same height the staff reaches when it is raised in the hand in the air
   (`Pole.HighestClimb`), and the wizard must fit on top. A higher ledge is taken only when the
   wizard is already up there and would climb down from it. Getting on measures it again from the
   wizard's real feet.
@@ -1717,7 +1771,7 @@ played when it has swung into place.
 
 ### Finding a ledge
 
-Floating or raised in the hand, the staff looks the same way, to half of `catchDistance` and then to
+Floating, or raised in the hand in the air, the staff looks the same way, to half of `catchDistance` and then to
 all of it on each side (in the hand, only the side the wizard faces):
 
 1. **Is there a top there?** `Movement.TryFindTopOfWall` looks down through the height of the Climb
@@ -1732,6 +1786,8 @@ with the staff raised by `raiseHeight` (0.6), is the highest ledge that staff ca
 (`Pole.HighestClimb`). Raised, every level's box runs from 0.7 above the feet (just over `stepHeight`)
 to that level's top, 1.64, 2.14 or 2.64. If you move or resize one, keep its raised bottom between
 `stepHeight` and 1 box above the feet, and its top where that level's climb should end.
+The floating staff starts at hand height, 0.6 below that, so a ledge in the top 0.6 of the reach
+needs a short push up before the staff finds it, and a low one is found straight away.
 
 Tiles use `ColliderType.Sprite`, so their outlines follow the sprite's alpha. A tile whose art
 starts a few pixels in leaves a gap the staff can miss; switching the load-bearing ones to
@@ -1757,15 +1813,10 @@ a pixel at the prefab's speed. Climbing down off a platform's edge and climbing 
 work this way, and topping out leaves the wizard standing on the platform, which carries them from
 there as normal.
 
-`Staff.cs` can still lay the pole flat as a **Bridge** — `StaffMode.Bridge`, `TryPlantAsBridge`, and a
-separate solid collider on a child on the Ground layer, because the staff itself is on the Player
-layer, which the ground check deliberately ignores. Nothing casts it since the Staff Bridge spell
-was retired. It is left in because it works and is one small class away from coming back.
-
-The guards it left behind are still earning their keep. `IsStaffFree` says whether the pole is busy,
-and `TryPlantStaff` refuses a pole already in the ground. Without that, standing on your own bridge puts you at a lip with `IsAtEdge`
-true and the Staff spell would happily re-plant the same pole as a ladder, pulling the floor out
-from under you.
+The staff no longer lays flat as a bridge. `StaffMode.Bridge` is kept only so the enum stays in
+order, and the Staff keeps its old Bridge Collider switched off. `IsStaffFree` still says whether
+the pole is busy. (The bridge code was removed on 2026-12-22; it is in git history if it is ever
+wanted back.)
 
 ## Hazards
 
@@ -1782,7 +1833,7 @@ Item                      finds the wizard in its trigger; shared Look helpers
 │   ├── WindZone2D        pushes you (WindTrap: on a timer)
 │   └── SlipperyFloor     takes your grip
 ├── Pickup                collectables: Gives Knowledge or a Heart
-├── ShopStop              opens the skill screen mid-level
+
 └── LevelExit             the way out
 ```
 
@@ -1996,7 +2047,7 @@ frame, open the Look's clip in the Animation window and drag the frame onto the 
 ## HUD
 
 **The HUD is a prefab, `Assets/Prefabs/HUD.prefab`, and every level holds one instance of it.**
-Open the prefab to change the spell bar, the health row or the scrap count, and all nine levels
+Open the prefab to change the spell bar, the health row or the potion count, and all nine levels
 follow. A new level only needs the prefab dragged in. It is an ordinary screen-space `Canvas` you
 can open up and restyle:
 
@@ -2013,18 +2064,11 @@ HUD              Canvas (Overlay, order 10) + CanvasScaler + PlayerHud
 │   │   └── Charges      one blip per cast left this level, above the box
 │   │       └── Charge Blip  TEMPLATE: the empty blip, with its Full child on top
 │   └── Right End    switched off: the old wooden shelf's other end
-├── Knowledge    top-right, HorizontalLayoutGroup + ContentSizeFitter
-│   ├── Icon         the Knowledge pickup's book (Upgrade.png), 128 x 128: 32 pixels at 4x
-│   └── Digit        TEMPLATE: children 0 to 9, the Timer Digits sprites at 4x (32 x 44)
-├── Potions      under it, the same kind of row + PotionCounter
+├── Potions      top-right, HorizontalLayoutGroup + ContentSizeFitter + PotionCounter
 │   ├── Potion Found, All Potions Found    the flares, switched off; each plays its clip once
 │   ├── Word         shown while Icon has no sprite
 │   ├── Icon         EMPTY: drop your potion sprite here, 64 x 64
 │   └── Found Digit, Slash, Total Digit
-├── Pace         bottom-right, above Quick Reset: the boot
-│   ├── Running Look     shown while running (Boot Running.png)
-│   ├── Walking Look     shown in walk mode (Boot Walking.png)
-│   └── Button           ButtonPrompt for Player/Walk
 └── Quick Reset  bottom-right, QuickReset
     └── Sign         the button's picture and the words
         └── Hold Bar     shown while the button is held, with its Fill on top
@@ -2039,12 +2083,12 @@ Slots are **copies of the template**, made at runtime, one per spell. Restyle th
 sprite, size, colour, add a border — and every slot follows. `PlayerHud` only ever fills them in;
 it never builds layout. The icon each slot shows is the spell's own `icon`.
 
-The **Knowledge** counter shows the one purse: the book icon, then the number drawn with the same
-digit art as the timed reward clock. It has no words, so it reads the same in every language. The
-digits are a `DigitRow` (in `Ui.cs`, next to `BlipRow`): `Digit` is copied once per digit the
-number needs and the script only switches its `0` to `9` children on and off, so redraw the
-digits by swapping those sprites. Move or restyle the whole row in the HUD prefab, or clear
-`knowledgeCounter` to show none. In code the purse is still `Progress.Scrap`.
+**The HUD does not count Knowledge.** The books found in a level are shown at its end, on the
+Knowledge row of the Level Complete screen (found / total). The purse is shown on the Skill Screen
+(`skill.purse`). `PlayerHud` still has **Knowledge Counter** and **Knowledge Digits**: to show the
+purse during play again, place a row with the book icon and a `Digit` template (children `0` to
+`9`, the Timer Digits sprites) and drag them in. The digits are a `DigitRow` (in `Ui.cs`, next to
+`BlipRow`). In code the purse is still `Progress.Scrap`.
 
 The **Potions** counter shows how many are found out of how many there are. It has no picture yet, so
 it shows the word (`hud.potions`) instead; give `Icon` a Source Image and the picture takes its place.
@@ -2052,10 +2096,10 @@ Finding a potion switches on `Potion Found`, a burst of stars, and the last one 
 `All Potions Found`, a bigger one. Both are ordinary animations in `Assets/Animations/HUD`, running on
 unscaled time so a menu does not freeze them: redraw or retime them there.
 
-**The boot says whether the wizard runs or walks.** `Pace` holds two pictures, `Running Look` and
-`Walking Look`, and `PlayerHud` only switches between them. Swap the Source Image on either for your
-own art, or clear **Pace Sign** on `PlayerHud` and delete `Pace` to have no boot. The warning triangle
-over the hat (*Walking Look* on PLAYER) says the same thing and is separate.
+**There is no boot on the HUD.** Walk mode shows only as the warning triangle over the hat
+(*Walking Look* on PLAYER). `PlayerHud` still has **Pace Sign**, **Running Look** and **Walking
+Look**: to bring a sign back, place an object with two picture children (Boot Running.png and Boot
+Walking.png are still in `Art/Sprites/Icons/UI`) and drag them in.
 
 **Hold R to start the level over** (the right stick pressed in, on a controller). `Quick Reset` fills
 its bar while the button is held and calls `Game.RestartLevel` after **Hold Seconds** (0.8); letting go
@@ -2118,12 +2162,9 @@ Walk over hazards without tripping.
   everything else. The cream text is the menus' cream.
 - **Fade:** the `Canvas Group`'s **Alpha** (0.9) fades the whole hint.
 
-`1-1` has two, both with the `Tip` line deleted so each is just a button and a word or two:
-
-- **Walk Hint**, above the first rake, where the wizard lands (1.45, -9.5): Shift, `hint.toggle`
-  "(toggle)".
-- **Staff Climb Hint** (−1.5, −1.5), in the starting room left of the shaft: the Staff button
-  (`Player/Spell1`) with `hint.staff.hold` "Hold to float and climb".
+`1-1` has one, with the `Tip` line deleted so it is just a button and a word: **Walk Hint**, above
+the first rake, where the wizard lands (1.45, -9.5): Shift, `hint.toggle` "(toggle)". (The Staff
+Climb Hint was removed; `hint.staff.hold` is still in Game Text, unused.)
 
 `Button Prompt.prefab` is the bare picture: it stretches its icon to fill a fixed box, so it isn't
 pixel-matched. Use Level Hint in levels.
@@ -2226,7 +2267,7 @@ it arrives. Both ends are worked out for the screen being used, so it never jump
 **The light is Unity's own 2D lighting** (the Universal Render Pipeline's 2D Renderer, already in
 the project: no plugin to install). Everything is a **Light 2D** component on an object in a prefab,
 so it is all tuned in the Inspector: Color, Intensity, and for a point light its Inner and Outer
-Radius. There are no light scripts apart from the tiny `DayLight` below.
+Radius. There are no light scripts.
 
 **Every sprite, tilemap and particle in the levels is lit**: they all use `Sprite-Lit-Default`.
 Nothing is unlit on purpose. The HUD and every menu are UI canvases, which lights never touch, so
@@ -2234,7 +2275,8 @@ they always look the same. To make one thing ignore the light (a glow of its own
 renderer the material `Sprite-Unlit-Default`.
 
 **`Prefabs/Day Light` is the level's light, and there is one in every level.** It has three
-children, and exactly one is switched on while playing:
+children. **The time of day is removed for now**: only `Midday` is on. `Early Day` and `Late Day`
+stay in the prefab, switched off, for when it comes back:
 
 | Child | Global Light 2D | Also holds |
 | --- | --- | --- |
@@ -2242,17 +2284,11 @@ children, and exactly one is switched on while playing:
 | `Midday` | white, intensity 1 | nothing: the level as it was drawn |
 | `Late Day` | orange, intensity 0.92 | `Sky Tint`, a stronger orange sheet over the sky |
 
-- **To change how a time of day looks**, open the prefab, select that child and change its Light 2D.
-  Every level follows. `Sky Tint` is the plain `Square` sprite, stretched, behind everything but the
-  sky (Order in Layer -950): change its Color, or delete it.
-- **Anything you put under a child shows only at that time**: a sky of your own, sun rays, other
-  clouds. That is the way to give a time of day its own art.
-- **There is no night**: it would need darker art, and a fourth child here.
-- **Which time** is `Pick` on the prefab's root. **Random** (the default) picks one when a run
-  starts and keeps it for the whole run, in every level, until the wizard dies; the next run gets a
-  different one. It is saved with the run (`Progress.TimeOfDay`), so quitting and coming back keeps
-  it. **Early Day / Midday / Late Day** force that time, which is the way to look at one while you
-  tune it. Set it on the prefab for every level, or on one level's Day Light for that level only.
+- **To change the light of every level**, open the prefab, select `Midday` and change its Light 2D.
+- **To look at another time of day**, switch `Midday` off and the other child on. `Sky Tint` is
+  the plain `Square` sprite, stretched, behind everything but the sky (Order in Layer -950).
+- **To bring the random time of day back**, restore `DayLight.cs` from git (it was removed on
+  2026-12-22, with `Progress.TimeOfDay`), add it to the prefab's root and drag the three children in.
 - A level with no Day Light has no light at all and draws black. Drop the prefab in at the root.
 
 **Point lights** are children called `Glow` or `Glow Light`. Move, recolour or delete each one:
@@ -2262,7 +2298,7 @@ children, and exactly one is switched on while playing:
 | `PLAYER` > `Glow Light` | a soft warm circle around the wizard |
 | `Furniture/Lantern` > `Glow` | the lantern |
 | `Mid Level Hazards/Wax Candle` > `Glow` | the candle flame |
-| `World Checkpoint` > `Lit Look` > `Glow` | the crystal ball once it is lit |
+| `World Checkpoint` > `Lit Look` > `Glow` | the world-start ball once its world is saved |
 | `Checkpoint` > `Lit Look` > `Glow` | the lantern once it is lit |
 | `Spell Pickup` > `Glow` | the spell waiting to be picked up |
 
@@ -2315,18 +2351,24 @@ that level.
 
 - **`Sky`** is `BG-export` at its own size, 200×150 boxes, centred 40 boxes down, so it covers a
   whole level. Its Order in Layer is -1000.
-- **Two cloud layers.** Each is an empty object with a `CloudDrift` on it and the clouds as its
+- **Three cloud layers.** Each is an empty object with a `CloudDrift` on it and the clouds as its
   children:
-  - `Far Clouds` holds the small clouds, from order -900, all the way down.
-  - `Near Clouds` holds the big ones, from -700, down to about -66.
+  - `Far Clouds` holds the small, paler clouds, from order -900, all the way down.
+  - `Mid Clouds` holds every other big cloud, slightly pale, from about -800.
+  - `Near Clouds` holds the rest of the big ones, from -700.
 
   Inside a layer, the lower a cloud is, the higher its order, so each cloud overlaps the one above it.
-- **Thicker further down.** About 6 big clouds sit in the first 18 boxes, and 35 between -50 and
-  -66. Below that there are only small ones.
+- **Thicker further down.** Few big clouds near the top, more lower down, and only small ones at
+  the very bottom (no cloud bank).
 - **`CloudDrift`** slides every child sideways at **Speed** boxes a second, and wraps it round
-  inside **Loop Width**, centred on the layer. Far clouds are slower (0.4) than near ones (0.8),
-  which makes the sky look deep. The clouds only move in Play mode, so the editor shows them
-  where you put them.
+  inside **Loop Width**, centred on the layer. Far clouds are slower (0.3) than mid (0.55) and
+  near ones (0.8). The clouds only move in Play mode, so the editor shows them where you put them.
+- **Parallax** (X, Y) on `CloudDrift` is how much the layer travels with the camera: 0 stays put
+  like the level, 1 is glued to the camera. Sky (1, 0.25), Far (0.5, 0.5), Mid (0.35, 0.35), Near
+  (0.2, 0.2). The layer sits exactly where you placed it when the camera is centred on it. A camera
+  that falls 80 boxes passes only 80 × (1 − Y) boxes of a layer, which is why each layer's clouds
+  are laid out squashed by that much. It moves in whole pixels after the camera, so it never
+  jitters. With Speed 0 it works on a single picture too, like the Sky.
   - Keep Loop Width wider than anything the camera sees, or clouds pop across. 150 covers `1-1`,
     the widest level.
   - Select a layer to see its loop edges as two yellow lines.
