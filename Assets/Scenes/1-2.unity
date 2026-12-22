@@ -51343,7 +51343,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1970000001, guid: 7c1e5a90b4d24f6e9a3b8c2d1e0f4b12, type: 3}
       propertyPath: m_Name
-      value: Spell Pickup (Mage Hand)
+      value: Spell Pickup (Glide)
       objectReference: {fileID: 0}
     - target: {fileID: 1970000002, guid: 7c1e5a90b4d24f6e9a3b8c2d1e0f4b12, type: 3}
       propertyPath: m_LocalPosition.x
@@ -51388,11 +51388,11 @@ PrefabInstance:
     - target: {fileID: 1970000004, guid: 7c1e5a90b4d24f6e9a3b8c2d1e0f4b12, type: 3}
       propertyPath: spell
       value: 
-      objectReference: {fileID: 11400000, guid: 31b9fdde0c515f66baed76d98608061c, type: 2}
+      objectReference: {fileID: 11400000, guid: 6c76da3e40c8727b822c3db2879e5a62, type: 2}
     - target: {fileID: 1970000013, guid: 7c1e5a90b4d24f6e9a3b8c2d1e0f4b12, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 1752313724658198474, guid: a6eef8dc9ca01b04891d8738ca935b7b, type: 3}
+      objectReference: {fileID: 7119002349883303594, guid: a6eef8dc9ca01b04891d8738ca935b7b, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

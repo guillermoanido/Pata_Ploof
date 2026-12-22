@@ -315,8 +315,9 @@ and silently kill every clamp on the chain.
 
 ### Order and unlocking
 
-`Assets/Resources/Spellbook.asset` is the single source of truth. `spells` is the skill screen's
-list, top to bottom — **drag to reorder, nothing in any scene depends on it**. `known` is granted
+`Assets/Resources/Spellbook.asset` is the single source of truth. `spells` lists every spell, in
+the order they are found. The skill screen's own order is the order of the cards under `Cards` in
+`Skill Screen` (see *The Skill Screen is laid out for real*). `known` is granted
 free on a new game; the Staff belongs there and nothing else has to.
 
 Everything else is **found in the tower**: a `Spell Pickup` standing in a level unlocks its spell
@@ -327,12 +328,14 @@ Where each spell is found now:
 
 | Spell | Level | Where |
 | --- | --- | --- |
-| Mage Hand | `1-2` | (3, -1.5), on the starting platform |
-| Glide | `1-3` | (11.5, -1.5), on the starting platform |
+| Mage Hand | `1-1` | (3, -1.5), on the starting platform |
+| Glide | `1-2` | (3, -1.5), on the starting platform |
 | Fling | `2-1` | (-3, -1.5), on the starting platform |
 | Star Slap | `2-1` | (12, -31.5), beside the Checkpoint |
 | Telekinesis | `2-2` | (1.68, 33.4), in the first fall |
-| Falling Star | `2-3` | (0.97, -1.4), on the first landing |
+| Falling Star | `2-3` | (0.97, -1.4), on the first landing; 2-3's spell is not final yet |
+
+`1-3` has no spell of its own.
 
 Move one by dragging it in its scene. To hand out a different spell, change **Spell** on it.
 
@@ -663,9 +666,13 @@ each with its icon, name and description. Both are prefabs of their own in `Asse
 - The slots are numbered in the order they sit under `Slots`: the first is button 1.
 
 The cards sit **two to a row** (`Cards`, a Grid Layout Group: change Cell Size to resize every
-card). A card shows its states with Look objects you can redraw:
+card), **in the order the spells are found**: Staff, Mage Hand, Glide, Fling, Star Slap,
+Telekinesis, Falling Star. Drag a card up or down under `Cards` to move it. A card shows its states
+with Look objects you can redraw:
 
-- **Locked Look** (a padlock on the icon) while the spell has not been found in the tower yet.
+- **Locked Look** greys the whole card out while the spell has not been found in the tower yet: a
+  grey see-through cover (change its Image **Color** to make it lighter or darker) with the
+  padlock, `Lock`, on the icon's corner.
 - **Equipped Look** (the button's own picture, top right) while the spell sits in a slot.
 - **Pips**, one per rank: the `Pip` template is the empty blip, its `Full` child the filled one.
 

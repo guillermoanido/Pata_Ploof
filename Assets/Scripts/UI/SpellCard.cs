@@ -18,7 +18,7 @@ namespace FallingWizard.UI
                  "slot holding this spell shows the same picture.")]
         public Image icon;
 
-        [Tooltip("Child shown while the spell has not been found yet.")]
+        [Tooltip("Greys the card out while the spell has not been found yet.")]
         public GameObject lockedLook;
 
         [Tooltip("Shown while the spell sits in one of the slots. A child object, switched on " +

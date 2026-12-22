@@ -1097,12 +1097,12 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 31107}
-  - {fileID: 31104}
-  - {fileID: 31105}
   - {fileID: 31110}
+  - {fileID: 31104}
+  - {fileID: 31109}
+  - {fileID: 31105}
   - {fileID: 31111}
   - {fileID: 31108}
-  - {fileID: 31109}
   m_Father: {fileID: 3100000012}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
