@@ -11,7 +11,7 @@ namespace FallingWizard.EditorTools
 {
     public class PotionCountCheck : IPreprocessBuildWithReport
     {
-        const string PotionPrefabPath = "Assets/Prefabs/Potion.prefab";
+        const string PotionPrefabPath = "Assets/Prefabs/Pickups/Potion.prefab";
         const string ObjectSeparator = "\n--- ";
 
         static readonly Regex IdPattern = new Regex(@"propertyPath: id\s+value: (\S.*)");

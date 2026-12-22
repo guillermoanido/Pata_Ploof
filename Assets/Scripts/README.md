@@ -1,7 +1,7 @@
 # Falling Wizard — scripts
 
 Unity 6.3, URP 2D, new Input System only. Everything reads the project-wide actions in
-`Assets/InputSystem_Actions`, already bound to keyboard and gamepad, so PC and consoles work from
+`Assets/Settings/InputSystem_Actions`, already bound to keyboard and gamepad, so PC and consoles work from
 the same code with no branches.
 
 ## The unit everything is measured in
@@ -23,6 +23,28 @@ Every number in the game is expressed in boxes or boxes per second:
 
 The climb being under the damage floor is deliberate: going up something the staff can reach and
 coming back down it can never hurt you.
+
+## Project folders
+
+Everything in `Assets` is grouped by what it is, then by where it is used:
+
+| Folder | What lives there |
+| --- | --- |
+| `Animations/` | `Wizard` (the wizard's clips and `Player.controller`), `Spells` (the Fling and Star Slap hands), `Hazards`, `HUD`, `UI` |
+| `Art/Sprites/` | Your sprites, by what they draw: `Wizard`, `Hazards`, `Pickups`, `Furniture`, `Effects`, `UI`, `Icons`, `Backgrounds`. Anything dropped anywhere in here is imported as pixel art (32 per unit, no blur) |
+| `Art/` (the rest) | `Tilesets` (tile sheets and the `Level Tiles` atlas), `Backgrounds` (the big level backdrops), `Placeholders`, `UI Kit`, `Transition` (the wipe shaders), `Fonts` |
+| `Audio/Music/` | The songs |
+| `Prefabs/` | `Wizard` (PLAYER, Star Slap Hand), `Level` (exits, lanterns, doors, light, sky, hints, platforms), `Pickups`, `World 1` and `World 2` (each world's hazards and props), `Furniture`, `Effects`, `UI` |
+| `Resources/` | Only what the code loads by name. Never rename or move these files |
+| `Scenes/` | `Levels` (1-1 to 3-3 and Tutorial) and `Menus` (Main Menu, Level Select, Cutscene) |
+| `Scripts/` | The code, this README and `Spanish Text.txt` |
+| `Settings/` | Render pipeline, input actions, the wizard's physics material |
+| `Spells/` | One asset per spell: costs, ranks and numbers |
+| `Tilemaps/` | `Palettes` (the Tile Palette window's palettes), `Brushes`, `Sheets` (the images the tiles are cut from) and `Tiles` (one folder per sheet). The `Level Tiles` atlas packs this whole folder |
+| `_Unused/` | Art, prefabs and scenes nothing in the game uses, kept so you can look before deleting. Delete the folder whenever you like |
+
+Move things inside Unity's Project window, or move each file together with its `.meta`: the `.meta`
+holds the ID every scene and prefab uses to find it, so references survive any move.
 
 ## Layout
 
@@ -287,7 +309,7 @@ The Staff is yours from the start and welded to E; everything else fights over t
 | **Falling Star** | While tumbling, dive into the ground and bounce back up on your feet. Once per level. | a second dive / a third dive |
 | **Fling** | Standing on the ground, hold to aim up or down (never more than 45° up), let go to be thrown into a tumble. | harder throw / fling in mid-air, hanging still while you aim |
 
-Each spell's picture is its asset's **Icon**, a slice of `Assets/Art/Sprites/Skills.png`: seven
+Each spell's picture is its asset's **Icon**, a slice of `Assets/Art/Sprites/Pickups/Skills.png`: seven
 32 x 32 icons (Falling Star, Glide, Star Slap, Telekinesis, Fling, Mage Hand, Staff, left to right).
 The HUD, the skill screen's slots and its cards all draw them at 64 x 64, exactly 2x, so the pixels
 stay square. Redraw one in that sheet, or drag a different sprite into the asset's Icon, and every
@@ -439,7 +461,7 @@ Play on the Main Menu, and **Main menu** goes back there, keeping the rolled-bac
 
 ### Checkpoints
 
-**Worlds 2 and 3 have a lantern to come back to.** `Prefabs/Checkpoint` is a lantern on the floor.
+**Worlds 2 and 3 have a lantern to come back to.** `Prefabs/Level/Checkpoint` is a lantern on the floor.
 Touching it lights it and keeps the run as it is at that moment. After that, dying does **not** wipe
 the run, and the death message offers **Last lantern** first: it loads the level again with the
 wizard standing at the lantern, with full health, and with exactly what they had when they touched it.
@@ -514,9 +536,9 @@ There is **one `Pickup` script** for every collectable. Its **Gives** setting pi
 | Potion | One potion for the hunt, kept for good. See *Potions* below. |
 | Spell | Unlocks the spell in its **Spell** field and puts it on the first free button. **Amount** is not used. |
 
-**A Spell pickup is the only way to get a spell.** Drag in `Assets/Prefabs/Spell Pickup` and choose
-its **Spell** (from `Assets/Abilities`), then drag that spell's icon (a slice of
-`Assets/Art/Sprites/Skills.png`) onto the `Art` child's Sprite Renderer, or any other sprite you
+**A Spell pickup is the only way to get a spell.** Drag in `Assets/Prefabs/Pickups/Spell Pickup` and choose
+its **Spell** (from `Assets/Spells`), then drag that spell's icon (a slice of
+`Assets/Art/Sprites/Pickups/Skills.png`) onto the `Art` child's Sprite Renderer, or any other sprite you
 like. The script never changes the art. A wizard who already has the
 spell gets `knowledgeIfFull` Knowledge instead. It has a `Glow` point light and Star Sparkles as
 children; delete or restyle them freely.
@@ -541,7 +563,7 @@ the position across a quarter-box boundary and quietly rename the pickup between
 being touched. For the same reason **only the art bobs** — `FindArtToBob` refuses to bob a
 `SpriteRenderer` sitting on the root, because that would walk the trigger around with it.
 
-Drag in `Assets/Prefabs/Knowledge` and `Assets/Prefabs/Heart Upgrade`
+Drag in `Assets/Prefabs/Pickups/Knowledge` and `Assets/Prefabs/Pickups/Heart Upgrade`
 and they work as they land: a trigger `CircleCollider2D`, the component, and an `Art` child to drop
 a sprite onto. The code never changes that sprite — what you put there is what is drawn.
 
@@ -563,7 +585,7 @@ Every level hides one **potion**, and finding all of them gives the player a gol
   **Seconds Before Message** later (1.5, on the HUD's `Potions`) a message says so (`potions.title`,
   `potions.blurb`). A wizard who dies or leaves first gets the message in the next level. The heart
   comes on top of `maxBonusHearts` and is there at the start of every run.
-- **Its picture is yours to draw.** In `Assets/Prefabs/Potion` the `Art` child has no sprite, so
+- **Its picture is yours to draw.** In `Assets/Prefabs/Pickups/Potion` the `Art` child has no sprite, so
   until then it shows only as a `Star Sparkles`. Drop your sprite on `Art`, delete the sparkles if
   you like, and put the same sprite on the HUD counter's `Icon` (see *HUD*).
 
@@ -579,7 +601,7 @@ Every level hides one **potion**, and finding all of them gives the player a gol
 
 ### Timed rewards
 
-`Assets/Prefabs/Timed Reward` is one Knowledge and one Heart Upgrade the wizard can only grab
+`Assets/Prefabs/Pickups/Timed Reward` is one Knowledge and one Heart Upgrade the wizard can only grab
 within **60 seconds** of the level starting. Every level has one, on the way to its exit. Drag it to
 move it: its root sits on the floor, at the middle of the pair.
 
@@ -606,7 +628,7 @@ stops while the game is paused or a menu is open.
 
 **Nothing here is drawn by the script.** It only switches objects on and off. `Faded Scrap` and
 `Faded Heart` are ordinary sprites with the alpha turned down on their Sprite Renderers, so restyle
-them there. The digits are slices of `Art/Sprites/Timer Digits.png`, drawn by hand because the
+them there. The digits are slices of `Art/Sprites/UI/Timer Digits.png`, drawn by hand because the
 project has no pixel font: redraw that sheet and every timer follows. The sheet is white, and the
 `Stopped Clock` digits are red because of the Color on their own Sprite Renderers, so that is where
 to change the red. Changing Seconds Allowed needs no new art, up to 9:59, and the red clock always
@@ -698,7 +720,7 @@ its Game Text line through a `Localized Text`, so select one to edit its English
 Knowledge line is the only one the game writes (`settings.resetSave.status`, `{0}` is the number).
 Escape or the controller's back button cancels.
 
-**Settings is one prefab too, `Assets/Prefabs/Settings Panel.prefab`.** The Pause Menu prefab and
+**Settings is one prefab too, `Assets/Prefabs/UI/Settings Panel.prefab`.** The Pause Menu prefab and
 the Main Menu scene each hold a copy of it, so edit the prefab and both follow. Its `Page` child is
 the parchment; the rows, dropdowns, toggle, slider and buttons are inside it.
 
@@ -784,7 +806,7 @@ the game writes into itself (the volume percentage, a price).
 Words the game builds while playing - "Knowledge: 5", "4 Knowledge", the hints - are lines in Game
 Text too, with `{0}` where the number or name goes; keep the `{0}` when you change them.
 
-`Assets/Spanish Text.txt` is a plain copy of every line, English and Spanish, for reading through or
+`Assets/Scripts/Spanish Text.txt` is a plain copy of every line, English and Spanish, for reading through or
 sending to someone. It is not read by the game, so it goes out of date as soon as Game Text changes.
 
 ### Fonts
@@ -873,7 +895,7 @@ step, so neither gravity, wind nor the stick bends the line. It gives up early i
 going down at all, so wedging into a corner cannot leave them hanging in a dive forever.
 
 **The trail** is the `Falling Star Trail` child of PLAYER, an instance of
-`Prefabs/Falling Star Trail.prefab` (built from Star Sparkles, with the same star sprite). It throws
+`Prefabs/Effects/Falling Star Trail.prefab` (built from Star Sparkles, with the same star sprite). It throws
 a burst of 16 stars as the dive starts, then streams them along the line in World space, about 12
 per box travelled. When the dive ends it stops emitting (`WizardEffect.LetFade`), and the stars
 already out shrink and fade over half a second where they are. Tune it in the prefab: Emission for
@@ -881,7 +903,7 @@ how thick, Start Lifetime for how long the streak hangs.
 
 ## Star Slap: push off walls
 
-The spell's id is `slap`; its script is `StarSlapAbility` and its asset `Abilities/Star Slap`.
+The spell's id is `slap`; its script is `StarSlapAbility` and its asset `Spells/Star Slap`.
 
 **Falling Star saves you; Star Slap moves you.** It has no charges, only a 0.75 s `cooldown`, so it
 can never be what stops a fall: it never pushes the wizard up and never restarts the fall count.
@@ -921,7 +943,7 @@ removed after `handSeconds` (0.35 s):
 
 ```
 Star Slap Hand      root = where the hand lands
-├── Look            the hand: StarSlap.png frames 0-3, played once by Animations/Player/Star Slap Hand.controller
+├── Look            the hand: StarSlap.png frames 0-3, played once by Animations/Spells/Star Slap Hand.controller
 └── Sparkles        a small copy of Star Sparkles, the burst on impact
 ```
 
@@ -931,7 +953,7 @@ stays on top. Keep its sorting order above the wizard's (6); the placeholder use
 
 ### Furniture
 
-`Assets/Prefabs/Furniture` holds a prefab per sprite on `Art/Sprites/Muebles.png`: Teapot,
+`Assets/Prefabs/Furniture` holds a prefab per sprite on `Art/Sprites/Furniture/Muebles.png`: Teapot,
 Armchair, Side Table, Bookcase, Chest, Crystal Ball, Sofa, Gramophone and Lantern. **Furniture is
 decoration**: the wizard walks straight through it, and nothing stands on it. A Star Slap is the only
 thing that moves it.
@@ -1251,15 +1273,15 @@ nothing is shown.
 Spell effects work the same way, as children of the wizard found by name: **Glide Canopy** (under
 `Visual`, so it faces the right way), **Falling Star Trail** (anywhere under the wizard), and an
 object with a **Fling Arrow** component (a direct child of the wizard, art pointing right). The Fling Arrow's **Hand Look** is the `Fling Hand` under the arrow itself, behind the wizard: it switches on
-while you aim, its Animator (`Animations/Player/Fling Hand.controller`) plays **Summon** (frames 0-3)
+while you aim, its Animator (`Animations/Spells/Fling Hand.controller`) plays **Summon** (frames 0-3)
 once and then loops **Hold** (frames 3-7) until you let go. Missing one just means that effect does
 not show.
 
 **Placeholder art ships in the prefabs**, so every effect shows something until the real art
 arrives.
 
-**Star Sparkles is the default for anything without art yet.** `Assets/Prefabs/Star Sparkles.prefab`
-is the wizard's Impact Stars turned into a gentle loop: your star sprite (`Art/Sprites/VFX.png`),
+**Star Sparkles is the default for anything without art yet.** `Assets/Prefabs/Effects/Star Sparkles.prefab`
+is the wizard's Impact Stars turned into a gentle loop: your star sprite (`Art/Sprites/Effects/VFX.png`),
 circling slowly around a ring. Its emitter is in **Shape** scaling mode, so scaling the object
 stretches the ring around whatever it sits on while the stars stay the same size. Every copy is a
 nested prefab, so editing Star Sparkles itself changes them all; a copy can still override its own
@@ -1312,7 +1334,7 @@ nested `SkillScreen.Door`, installed once when the game starts; it goes through
 
 ## Prefabs
 
-**Wooden Platform** (`Assets/Prefabs/Wooden Platform.prefab`) is solid planks on the Ground layer
+**Wooden Platform** (`Assets/Prefabs/Level/Wooden Platform.prefab`) is solid planks on the Ground layer
 with a `StaffPlatform` on them. **You walk on it, and the staff takes you straight down through it
 from wherever you stand.**
 
@@ -1369,7 +1391,7 @@ flat colour, so each one is visible the moment it lands and is waiting for a spr
 | `Ice` | Ground that does not hold you. Nothing else changes. | Hazard |
 | `Stairs` | `TripHazard`: lay it over a staircase. Take them fast and you tumble down them. | Hazard |
 | `Bouncy Hat` | `BouncyHat`: bounces you three boxes and sends you tumbling. | Hazard |
-| `Cushion` | A soft landing: drop onto it from any height and take no fall damage, and a tumble ends the moment it lands - the wizard stands up still. It only catches a wizard falling into it: standing on it, a trap's launch still carries them off. A drop or a stopped tumble puffs its **Dust Look**, a `Dust Puff` (a one-shot burst of the `Dust` sprite; restyle it in `Prefabs/Dust Puff`). Pass-through, one box wide and half a box tall on the floor; resize its collider for a bigger one. | Hazard |
+| `Cushion` | A soft landing: drop onto it from any height and take no fall damage, and a tumble ends the moment it lands - the wizard stands up still. It only catches a wizard falling into it: standing on it, a trap's launch still carries them off. A drop or a stopped tumble puffs its **Dust Look**, a `Dust Puff` (a one-shot burst of the `Dust` sprite; restyle it in `Prefabs/Effects/Dust Puff`). Pass-through, one box wide and half a box tall on the floor; resize its collider for a bigger one. | Hazard |
 | `Wind` | Pushes you the way its arrows point. Rotate it to aim it; scale it or resize its collider to make it bigger, and the streaks fill the whole area. | Hazard |
 | `Wind Trap` | The same push, on a timer: a wall mouth that opens and blows left. Shut, Warning and Blowing Looks. It shoves, it never hurts. | Hazard |
 | `Magic Hand` | The knot Mage Hand catches. It only glows once Mage Hand is found and in a slot. | Default |
@@ -1385,7 +1407,7 @@ flat colour, so each one is visible the moment it lands and is waiting for a spr
 | `Day Light` | The level's light: the `Midday` Global Light 2D. Two more children, switched off, are the time of day for later. One in every level. See *Light and time of day*. | Default |
 | `Level Exit` | The bottom. Marks the level completed, shows its **Ending Look** and the Level Complete screen, then opens the Level Select, or the ending screen when **Is Final Exit** is ticked. | Default |
 
-The steampunk set for the second world lives in `Assets/Prefabs/Mid Level Hazards`, and is set up
+The steampunk set for the second world lives in `Assets/Prefabs/World 2`, and is set up
 by hand like every other prefab. `Steam Vent`, `Pressure Plate` and `Wind Trap` already carry your
 frames and animations (see [Animations > Hazards](#hazards-1)). Any coloured box left in the
 others is a child called `Stand-in`: put your art beside it and delete it.
@@ -1520,9 +1542,9 @@ number:
 | 2, the middle | `levels.mid` | `2-1`, `2-2`, `2-3` |
 | 3, the bottom | `levels.bottom` | `3-1`, `3-2`, `3-3` |
 
-**Edit the map in `Assets/Prefabs/Level Select.prefab`.** The `Level Select.unity` scene only holds
+**Edit the map in `Assets/Prefabs/UI/Level Select.prefab`.** The `Level Select.unity` scene only holds
 the camera, the event system and one copy of that prefab. The prefab is a paper-coloured backdrop
-(`Black Screen`) and a `Tower Map` image showing `Art/Sprites/LevelSelect.png` at 1440x1080. Each
+(`Black Screen`) and a `Tower Map` image showing `Art/Sprites/UI/LevelSelect.png` at 1440x1080. Each
 world's name is a plain label to the left of its part of the tower, and each level is a small button
 named after its scene, placed on a feature of the tower (spires, windows, turret, balcony, door).
 Its label carries a `LocalizedText` (`levels.level1` to `levels.level9`, which read just 1 to 9
@@ -1768,7 +1790,7 @@ can never move again.
 
 ## The staff
 
-**How every staff climbs is set in one place: the Staff spell asset** (`Assets/Abilities/Staff`),
+**How every staff climbs is set in one place: the Staff spell asset** (`Assets/Spells/Staff`),
 under **Climbing and Planting**:
 
 - **Climbing**: Slide Speed, Swing Depth, Drop Hold Time, Mount Seconds
@@ -2150,7 +2172,7 @@ frame, open the Look's clip in the Animation window and drag the frame onto the 
 
 ## HUD
 
-**The HUD is a prefab, `Assets/Prefabs/HUD.prefab`, and every level holds one instance of it.**
+**The HUD is a prefab, `Assets/Prefabs/UI/HUD.prefab`, and every level holds one instance of it.**
 Open the prefab to change the spell bar, the health row or the potion count, and all nine levels
 follow. A new level only needs the prefab dragged in. It is an ordinary screen-space `Canvas` you
 can open up and restyle:
@@ -2240,7 +2262,7 @@ four-button diamond with one button tinted, which could not be told apart at gam
 - A button with no row shows its name as text instead (the prompt's `Fallback` label), so a new
   binding never shows a blank. Add a row to give it a picture.
 
-**To teach a button in a level, drag in `Assets/Prefabs/Level Hint.prefab`.** It reads as part of
+**To teach a button in a level, drag in `Assets/Prefabs/Level/Level Hint.prefab`.** It reads as part of
 the tower's art: the button's picture and one line of words beside it, with a second line under
 them.
 
@@ -2378,7 +2400,7 @@ Nothing is unlit on purpose. The HUD and every menu are UI canvases, which light
 they always look the same. To make one thing ignore the light (a glow of its own, say), give its
 renderer the material `Sprite-Unlit-Default`.
 
-**`Prefabs/Day Light` is the level's light, and there is one in every level.** It has three
+**`Prefabs/Level/Day Light` is the level's light, and there is one in every level.** It has three
 children. **The time of day is removed for now**: only `Midday` is on. `Early Day` and `Late Day`
 stay in the prefab, switched off, for when it comes back:
 
@@ -2401,7 +2423,7 @@ stay in the prefab, switched off, for when it comes back:
 | --- | --- |
 | `PLAYER` > `Glow Light` | a soft warm circle around the wizard |
 | `Furniture/Lantern` > `Glow` | the lantern |
-| `Mid Level Hazards/Wax Candle` > `Glow` | the candle flame |
+| `World 2/Wax Candle` > `Glow` | the candle flame |
 | `World Checkpoint` > `Lit Look` > `Glow` | the world-start ball once its world is saved |
 | `Checkpoint` > `Lit Look` > `Glow` | the lantern once it is lit |
 | `Spell Pickup` > `Glow` | the spell waiting to be picked up |
@@ -2447,7 +2469,7 @@ of it. A plain sprite behind it goes lower still, like the sky below. The old `B
 Keep background art on `Default`. All three sorting layers are lit by `Day Light`, but `BG` and
 `Background` sit after `Default`, so anything on them draws in front of the whole game.
 
-**Sky.** World 1's levels share one prefab, `Prefabs/Top Level/World 1 Sky`. It sits at the top of
+**Sky.** World 1's levels share one prefab, `Prefabs/Level/World 1 Sky`. It sits at the top of
 each level (y 0), centred on it sideways: x 39 in `1-1`, 2 in `1-2`, 3 in `1-3`. Edit it in Prefab
 Mode and all three levels follow. Move something in one scene only and it becomes an override for
 that level.
@@ -2482,7 +2504,7 @@ that level.
   - The big clouds are `Clouds_0`, `Clouds_4` and `Clouds_5`. The small ones are `Clouds_1` and
     `Clouds_3`.
 
-**Roofs.** The red roofs in `Tilemaps/World1.png` are cut as whole roofs, not 32×32 pieces:
+**Roofs.** The red roofs in `Tilemaps/Sheets/World1.png` are cut as whole roofs, not 32×32 pieces:
 `Roof Round` and `Roof Pointy` are three tiles wide, `Roof Small` two. Each is one tile in the
 `Mundo 1 final` palette, with its pivot in its left-hand tile. A roof lives in that left cell and
 its art spills over the cells to its right. Pick it, paint it and erase it by that left cell.
@@ -2493,7 +2515,7 @@ its art spills over the cells to its right. Pick it, paint it and erase it by th
 - **Roof Brush** does the joining for you. Pick **Roof Brush** in the Tile Palette's brush list,
   take the **Box Fill** tool, and drag across the row the roof should cover. It lays a joined roof
   exactly that wide, replacing whatever was in the box, and previews it while you drag.
-  - **Which roofs it uses** is set on `Tilemaps/Roof Brush.asset`, or in the palette's brush panel.
+  - **Which roofs it uses** is set on `Tilemaps/Brushes/Roof Brush.asset`, or in the palette's brush panel.
     `Roof Pattern` is laid left to right, repeating; `Filler Roof` goes in the middle when the
     pattern cannot fill the width exactly. Each roof's width comes from its own sprite.
   - **Any width from two cells up** comes out exact with Round, Pointy and Small. A box one cell
