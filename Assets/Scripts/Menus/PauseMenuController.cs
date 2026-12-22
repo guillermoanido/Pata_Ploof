@@ -7,10 +7,19 @@ namespace FallingWizard.Menus
     public class PauseMenuController : MenuScreen
     {
         [Header("Buttons")]
+        [Tooltip("Closes the pause menu; selected first.")]
         [SerializeField] Button resumeButton;
+
+        [Tooltip("Starts the level over.")]
         [SerializeField] Button restartButton;
+
+        [Tooltip("Opens Settings.")]
         [SerializeField] Button settingsButton;
+
+        [Tooltip("Leaves the level for the main menu.")]
         [SerializeField] Button mainMenuButton;
+
+        [Tooltip("Quits the game.")]
         [SerializeField] Button quitButton;
 
         protected override Selectable DefaultSelection => resumeButton;

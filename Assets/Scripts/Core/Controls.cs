@@ -61,18 +61,8 @@ namespace FallingWizard.Core
             menuFocus = null;
             revealOnFrame = NoReveal;
 
-            pause = FindAndWatch(PausePath);
-            cancel = FindAndWatch(CancelPath);
-            loadout = FindAndWatch(LoadoutPath);
-            navigate = FindAndWatch(NavigatePath);
-            submit = FindAndWatch(SubmitPath);
-
-            InputSystem.onActionChange -= OnActionChange;
-            InputSystem.onActionChange += OnActionChange;
-            InputSystem.onDeviceChange -= OnDeviceChange;
-            InputSystem.onDeviceChange += OnDeviceChange;
-            InputSystem.onAfterUpdate -= WatchTheMenus;
-            InputSystem.onAfterUpdate += WatchTheMenus;
+            FindTheMenuActions();
+            ListenToTheInputSystem();
         }
 
         public static InputAction Player(string action) => FindAndWatch($"Player/{action}");
@@ -106,6 +96,25 @@ namespace FallingWizard.Core
         {
             InputActionAsset actions = InputSystem.actions;
             return actions != null ? actions.FindAction(path) : null;
+        }
+
+        static void FindTheMenuActions()
+        {
+            pause = FindAndWatch(PausePath);
+            cancel = FindAndWatch(CancelPath);
+            loadout = FindAndWatch(LoadoutPath);
+            navigate = FindAndWatch(NavigatePath);
+            submit = FindAndWatch(SubmitPath);
+        }
+
+        static void ListenToTheInputSystem()
+        {
+            InputSystem.onActionChange -= OnActionChange;
+            InputSystem.onActionChange += OnActionChange;
+            InputSystem.onDeviceChange -= OnDeviceChange;
+            InputSystem.onDeviceChange += OnDeviceChange;
+            InputSystem.onAfterUpdate -= WatchTheMenus;
+            InputSystem.onAfterUpdate += WatchTheMenus;
         }
 
         static bool WasAButtonPressedOn(InputDevice device)

@@ -10,19 +10,25 @@ namespace FallingWizard.Localization
         public const string ResourcePath = "Language/Game Text";
 
         [Tooltip("Every line of words in the game, in English and Spanish, found by Key.")]
-        public List<Line> lines = new List<Line>();
+        [SerializeField] List<Line> lines = new List<Line>();
 
-        public Line Find(string key) => lines.Find(line => line != null && line.key == key);
+        public IReadOnlyList<Line> Lines => lines;
 
         [Serializable]
         public class Line
         {
             [Tooltip("The name labels ask for this line by; renaming it breaks those labels.")]
-            public string key = "";
+            [SerializeField] string key = "";
 
-            [TextArea(1, 8)] public string english = "";
+            [Tooltip("The words shown when the game is in English.")]
+            [SerializeField, TextArea(1, 8)] string english = "";
 
-            [TextArea(1, 8)] public string spanish = "";
+            [Tooltip("The words shown when the game is in Spanish.")]
+            [SerializeField, TextArea(1, 8)] string spanish = "";
+
+            public string Key => key;
+
+            public string WordsIn(Language language) => language == Language.Spanish ? spanish : english;
         }
     }
 }

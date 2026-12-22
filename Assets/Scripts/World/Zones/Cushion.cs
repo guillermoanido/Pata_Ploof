@@ -6,17 +6,17 @@ namespace FallingWizard.World
     public class Cushion : Zone
     {
         [Header("Cushion")]
-        [Tooltip("A wizard landing faster than this, in boxes per second, puffs the dust. A " +
-                 "stopped tumble always puffs.")]
-        [Min(0f)] public float puffSpeed = 2f;
+        [Tooltip("A wizard landing faster than this, in boxes per second, puffs the dust, and a " +
+                 "stopped tumble always does.")]
+        [Min(0f)] [SerializeField] float puffSpeed = 2f;
 
         [Header("Look")]
-        [Tooltip("Child switched on for Dust Seconds each time it catches the wizard. Empty for " +
+        [Tooltip("Child switched on for Dust Seconds each time it catches the wizard; empty for " +
                  "none.")]
-        public GameObject dustLook;
+        [SerializeField] GameObject dustLook;
 
         [Tooltip("How long the Dust Look shows after each catch, in seconds.")]
-        [Min(0f)] public float dustSeconds = 0.6f;
+        [Min(0f)] [SerializeField] float dustSeconds = 0.6f;
 
         protected override void Reset()
         {
@@ -24,7 +24,7 @@ namespace FallingWizard.World
             affectsRagdolled = true;
         }
 
-        void Awake() => ShowLook(dustLook, false);
+        void Awake() => Looks.Show(dustLook, false);
 
         protected override void OnPlayerEntered(PlayerCharacter wizard) => Catch(wizard, true);
 
@@ -60,6 +60,6 @@ namespace FallingWizard.World
             Invoke(nameof(SettleDust), dustSeconds);
         }
 
-        void SettleDust() => ShowLook(dustLook, false);
+        void SettleDust() => Looks.Show(dustLook, false);
     }
 }

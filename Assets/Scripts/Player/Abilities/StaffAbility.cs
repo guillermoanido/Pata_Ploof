@@ -5,9 +5,9 @@ namespace FallingWizard.Player
     [CreateAssetMenu(menuName = "Falling Wizard/Abilities/Staff", fileName = "Staff")]
     public class StaffAbility : Ability
     {
-        [Header("Floating")]
-        [Tooltip("How the staff flies while held and plants itself, the same at every rank.")]
-        public StaffFloating floating = new StaffFloating();
+        [Header("Staff Flight")]
+        [Tooltip("How the staff floats while the button is held and plants itself, the same at every rank.")]
+        [SerializeField] StaffFloating floating = new StaffFloating();
 
         public override void ModifyStats(PlayerLogic wizard, PlayerLogic.Modifiers stats)
         {

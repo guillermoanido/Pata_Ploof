@@ -17,41 +17,37 @@ namespace FallingWizard.Player
 
         [Header("Spacing")]
         [Tooltip("Boxes from this object to the first book, and between books.")]
-        [Min(0f)] public float spacing = 0.75f;
+        [SerializeField, Min(0f)] private float spacing = 0.75f;
 
         [Tooltip("How many books hang at full Spacing; the rest bunch up at Bunched Spacing.")]
-        [Min(0)] public int looseBooks = 3;
+        [SerializeField, Min(0)] private int looseBooks = 3;
 
         [Tooltip("Boxes between the bunched books, after the Loose Books.")]
-        [Min(0f)] public float bunchedSpacing = 0.2f;
+        [SerializeField, Min(0f)] private float bunchedSpacing = 0.2f;
 
         [Header("Following")]
-        [Tooltip("How quickly a book catches up when the one before it pulls. Higher follows " +
-                 "tightly; lower lags further behind and floats.")]
-        [Min(0f)] public float followSpeed = 10f;
+        [Tooltip("How quickly each book catches up with the one before it; lower lags and floats more.")]
+        [SerializeField, Min(0f)] private float followSpeed = 10f;
 
         [Tooltip("How far a book may lag, in times its spacing, before it is dragged along.")]
-        [Min(1f)] public float mostStretch = 1.5f;
+        [SerializeField, Min(1f)] private float mostStretch = 1.5f;
 
         [Header("Sway")]
-        [Tooltip("Height of each book's bob, in boxes. 0 holds them still.")]
-        [Min(0f)] public float swayHeight = 0.08f;
+        [Tooltip("Height of each book's bob, in boxes; 0 holds them still.")]
+        [SerializeField, Min(0f)] private float swayHeight = 0.08f;
 
         [Tooltip("Bobs per second.")]
-        [Min(0f)] public float swaySpeed = 1f;
+        [SerializeField, Min(0f)] private float swaySpeed = 1f;
 
         [Header("Delivering")]
-        [Tooltip("Seconds between books popping off the string at the Level Exit or a " +
-                 "Checkpoint.")]
-        [Min(0f)] public float secondsBetweenPops = 0.2f;
+        [Tooltip("Seconds between books popping off the string at the Level Exit or a Checkpoint.")]
+        [SerializeField, Min(0f)] private float secondsBetweenPops = 0.2f;
 
-        [Tooltip("Spawned where each book pops: the Book Pop prefab, or any effect of your own. " +
-                 "Leave it empty for none.")]
-        public GameObject popEffect;
+        [Tooltip("Spawned where each book pops, such as the Book Pop prefab; empty for none.")]
+        [SerializeField] private GameObject popEffect;
 
-        [Tooltip("Seconds before each spawned effect is cleared away. Keep it longer than the " +
-                 "effect itself lasts.")]
-        [Min(0f)] public float secondsToKeepEachPop = 2f;
+        [Tooltip("Seconds before each spawned effect is cleared away; keep it longer than the effect lasts.")]
+        [SerializeField, Min(0f)] private float secondsToKeepEachPop = 2f;
 
         readonly List<Book> books = new List<Book>();
 

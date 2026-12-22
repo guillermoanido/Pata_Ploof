@@ -11,12 +11,12 @@ namespace FallingWizard.UI
     {
         const string PrefabName = "Controls Screen";
 
-        [Header("Rig")]
-        public Button closeButton;
+        [Tooltip("One entry per line of the sheet: the action, its name and its two buttons.")]
+        [SerializeField] Row[] rows = new Row[0];
 
-        [Tooltip("One entry per line of the sheet: the action, its name label and its two " +
-                 "prompts.")]
-        public Row[] rows = new Row[0];
+        [Header("Rig")]
+        [Tooltip("Closes the sheet; selected first.")]
+        [SerializeField] Button closeButton;
 
         static ControlsScreen openScreen;
 
@@ -86,22 +86,22 @@ namespace FallingWizard.UI
         public class Row
         {
             [Tooltip("Translation key of the row's name, for example 'controls.move'.")]
-            public string nameKey;
+            [SerializeField] string nameKey;
 
-            [Tooltip("For a name with {0} in it, like 'controls.spell': the number put there. " +
-                     "0 for a name without one.")]
-            [Min(0)] public int number;
+            [Tooltip("The number put in a name with {0} in it, like 'controls.spell'; 0 for none.")]
+            [Min(0)] [SerializeField] int number;
 
             [Tooltip("The input action this row explains, for example 'Player/Move'.")]
-            public string action;
+            [SerializeField] string action;
 
-            public TextMeshProUGUI nameLabel;
+            [Tooltip("Where the row's name is written.")]
+            [SerializeField] TextMeshProUGUI nameLabel;
 
-            [Tooltip("The keyboard's button for this row, as a picture. Its Device is Keyboard.")]
-            public ButtonPrompt keyboardPrompt;
+            [Tooltip("The keyboard's button for this row; its Device is Keyboard.")]
+            [SerializeField] ButtonPrompt keyboardPrompt;
 
-            [Tooltip("The controller's button for this row, as a picture. Its Device is Controller.")]
-            public ButtonPrompt controllerPrompt;
+            [Tooltip("The controller's button for this row; its Device is Controller.")]
+            [SerializeField] ButtonPrompt controllerPrompt;
 
             public void Show()
             {

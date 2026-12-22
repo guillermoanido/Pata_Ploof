@@ -15,39 +15,34 @@ namespace FallingWizard.Menus
 {
     public class LevelSelectMenu : MonoBehaviour
     {
-        [Tooltip("The worlds from the top of the tower down. Each level opens once the one " +
-                 "before is completed.")]
-        public World[] worlds = new World[0];
-
-        [Header("Dotted Line")]
-        [Tooltip("One dot of the line: a switched-off child of the map with your art. Empty " +
-                 "draws no line.")]
-        public RectTransform dot;
-
-        [Tooltip("Distance between dots, in canvas pixels.")]
-        [Min(1f)] public float dotSpacing = 15f;
-
-        [Header("Travelling")]
-        [Tooltip("One dot of the journey drawn to the picked level before it loads. Empty loads " +
-                 "at once.")]
-        public RectTransform travelDot;
-
-        [Tooltip("Seconds between one travel dot and the next. Each level further down the tower " +
-                 "is a longer journey.")]
-        [Min(0f)] public float secondsPerDot = 0.03f;
-
-        [Header("What Is Left To Find")]
-        [Tooltip("Panel showing what was found in the highlighted level. Empty for none.")]
-        public LevelFindings findings;
+        [Tooltip("The worlds from the top of the tower down; each level opens after the one before.")]
+        [SerializeField] World[] worlds = new World[0];
 
         [Header("Skill Screen")]
-        [Tooltip("The skill screen opens before a level only once this level is completed. Empty " +
-                 "always opens it.")]
-        public string skillsAfterLevel = Game.FirstLevelScene;
+        [Tooltip("The skill screen opens before levels only once this level is done; empty always.")]
+        [SerializeField] string skillsAfterLevel = Game.FirstLevelScene;
 
-        [NonSerialized] bool isTravelling;
-        [NonSerialized] LevelCatalogue catalogue;
-        [NonSerialized] Level shown;
+        [Header("Dotted Line")]
+        [Tooltip("One dot of the line, a switched-off child of the map; empty draws no line.")]
+        [SerializeField] RectTransform dot;
+
+        [Tooltip("Distance between dots, in canvas pixels.")]
+        [Min(1f)] [SerializeField] float dotSpacing = 15f;
+
+        [Header("Travelling")]
+        [Tooltip("One dot of the journey drawn to the picked level before it loads; empty loads at once.")]
+        [SerializeField] RectTransform travelDot;
+
+        [Tooltip("Seconds between one travel dot and the next.")]
+        [Min(0f)] [SerializeField] float secondsPerDot = 0.03f;
+
+        [Header("What Is Left To Find")]
+        [Tooltip("Panel showing what was found in the highlighted level; empty for none.")]
+        [SerializeField] LevelFindings findings;
+
+        bool isTravelling;
+        LevelCatalogue catalogue;
+        Level shown;
 
         bool AreSkillsOpen =>
             string.IsNullOrEmpty(skillsAfterLevel) || Progress.HasCompletedLevel(skillsAfterLevel);
@@ -92,10 +87,10 @@ namespace FallingWizard.Menus
 
             foreach (World world in worlds)
             {
-                foreach (Level level in world.levels)
+                foreach (Level level in world.Levels)
                 {
-                    if (!level.isOptional)
-                        stops.Add((RectTransform)level.pip.transform);
+                    if (!level.IsOptional)
+                        stops.Add(level.Spot);
                 }
             }
 
@@ -135,8 +130,8 @@ namespace FallingWizard.Menus
         {
             foreach (World world in worlds)
             {
-                foreach (Level level in world.levels)
-                    level.pip.onClick.AddListener(() => StartTravellingTo(level));
+                foreach (Level level in world.Levels)
+                    level.Pip.onClick.AddListener(() => StartTravellingTo(level));
             }
         }
 
@@ -155,7 +150,7 @@ namespace FallingWizard.Menus
 
         void ShopThenPlay(Level level)
         {
-            string scene = level.sceneName;
+            string scene = level.SceneName;
 
             if (!AreSkillsOpen || SkillScreen.Open(() => Game.LoadLevel(scene)) == null)
                 Game.LoadLevel(scene);
@@ -164,14 +159,15 @@ namespace FallingWizard.Menus
         IEnumerator TravelTo(Level level)
         {
             List<RectTransform> stops = StopsInOrder();
-            int destination = stops.IndexOf((RectTransform)level.pip.transform);
+            int destination = stops.IndexOf(level.Spot);
+            var wait = new WaitForSeconds(secondsPerDot);
 
             for (int i = 1; i <= destination; i++)
             {
                 foreach (Vector3 spot in SpotsBetween(stops[i - 1], stops[i]))
                 {
                     PlaceCopyOf(travelDot, spot);
-                    yield return new WaitForSeconds(secondsPerDot);
+                    yield return wait;
                 }
             }
 
@@ -185,17 +181,17 @@ namespace FallingWizard.Menus
 
             foreach (World world in worlds)
             {
-                foreach (Level level in world.levels)
+                foreach (Level level in world.Levels)
                 {
-                    if (TryOpen(level, sceneBefore))
+                    if (level.TryOpen(sceneBefore))
                         deepestOpen = level;
 
-                    if (!level.isOptional)
-                        sceneBefore = level.sceneName;
+                    if (!level.IsOptional)
+                        sceneBefore = level.SceneName;
                 }
             }
 
-            Controls.Focus(deepestOpen != null ? deepestOpen.pip.gameObject : null);
+            Controls.Focus(deepestOpen != null ? deepestOpen.Pip.gameObject : null);
             MarkTheFinishedLevels();
             ShowFindingsOf(shown ?? deepestOpen);
         }
@@ -204,16 +200,17 @@ namespace FallingWizard.Menus
         {
             foreach (World world in worlds)
             {
-                foreach (Level level in world.levels)
+                foreach (Level level in world.Levels)
                 {
                     LevelCatalogue.Level contents = ContentsOf(level);
 
-                    if (level.everythingFoundLook != null)
-                        level.everythingFoundLook.SetActive(level.pip.interactable && contents != null &&
-                                                            contents.IsEverythingFound);
+                    level.MarkFinished(contents != null && contents.IsEverythingFound);
                 }
             }
         }
+
+        LevelCatalogue.Level ContentsOf(Level level) =>
+            catalogue != null ? catalogue.Find(level.SceneName) : null;
 
         void ShowFindingsOf(Level level)
         {
@@ -221,24 +218,16 @@ namespace FallingWizard.Menus
                 return;
 
             shown = level;
-            findings.Show(TitleOf(level), ContentsOf(level), level.pip.interactable);
+            findings.Show(level.Title, ContentsOf(level), level.IsOpen);
         }
-
-        static string TitleOf(Level level) =>
-            string.IsNullOrEmpty(level.titleKey)
-                ? Loc.Format(Loc.Keys.LevelsFindings, level.pip.GetComponentInChildren<TMP_Text>().text)
-                : Loc.Get(level.titleKey);
-
-        LevelCatalogue.Level ContentsOf(Level level) =>
-            catalogue != null ? catalogue.Find(level.sceneName) : null;
 
         Level FindLevelPointedAt()
         {
             foreach (World world in worlds)
             {
-                foreach (Level level in world.levels)
+                foreach (Level level in world.Levels)
                 {
-                    if (IsPointedAt((RectTransform)level.pip.transform))
+                    if (IsPointedAt(level.Spot))
                         return level;
                 }
             }
@@ -256,61 +245,82 @@ namespace FallingWizard.Menus
                 pip, Pointer.current.position.ReadValue());
         }
 
-        static bool TryOpen(Level level, string sceneBefore)
-        {
-            bool isOpen = (level.isOptional || IsUnlocked(sceneBefore)) && IsInTheBuild(level);
-
-            level.pip.interactable = isOpen;
-
-            if (level.lockedLook != null)
-                level.lockedLook.SetActive(!isOpen);
-
-            return isOpen;
-        }
-
-        static bool IsUnlocked(string sceneBefore) =>
-            Cheats.IsActive || sceneBefore == null || Progress.HasCompletedLevel(sceneBefore);
-
-        static bool IsInTheBuild(Level level)
-        {
-            bool isBuilt = Application.CanStreamedLevelBeLoaded(level.sceneName);
-
-            if (!isBuilt)
-                Debug.LogWarning($"The '{level.sceneName}' scene is not in File > Build Settings, " +
-                                 "so its pip stays locked.");
-
-            return isBuilt;
-        }
-
         [Serializable]
         public class World
         {
             [Tooltip("This world's levels, in the order they are played.")]
-            public Level[] levels = new Level[0];
+            [SerializeField] Level[] levels = new Level[0];
+
+            public Level[] Levels => levels;
         }
 
         [Serializable]
         public class Level
         {
-            [Tooltip("The scene this pip loads. It has to be in File > Build Settings.")]
-            public string sceneName;
+            [Tooltip("The scene this pip loads; it has to be in File > Build Settings.")]
+            [SerializeField] string sceneName;
+
+            [Tooltip("An extra level, like the tutorial: always open, not needed, off the line.")]
+            [SerializeField] bool isOptional;
+
+            [Tooltip("Game Text key for the name in the findings panel; empty shows 'Level' and a number.")]
+            [SerializeField] string titleKey;
 
             [Tooltip("The button on the map that loads it.")]
-            public Button pip;
+            [SerializeField] Button pip;
 
-            [Tooltip("Child shown while this level is locked. Empty for none.")]
-            public GameObject lockedLook;
+            [Tooltip("Child shown while this level is locked; empty for none.")]
+            [SerializeField] GameObject lockedLook;
 
-            [Tooltip("Child shown once everything in this level has been found. Empty for none.")]
-            public GameObject everythingFoundLook;
+            [Tooltip("Child shown once everything in this level has been found; empty for none.")]
+            [SerializeField] GameObject everythingFoundLook;
 
-            [Tooltip("An extra level, like the tutorial: always open, not needed for the next, " +
-                     "left off the line.")]
-            public bool isOptional;
+            public string SceneName => sceneName;
 
-            [Tooltip("Game Text key for the name in the findings panel. Empty shows 'Level' and " +
-                     "its number.")]
-            public string titleKey;
+            public bool IsOptional => isOptional;
+
+            public Button Pip => pip;
+
+            public RectTransform Spot => (RectTransform)pip.transform;
+
+            public bool IsOpen => pip.interactable;
+
+            public string Title =>
+                string.IsNullOrEmpty(titleKey)
+                    ? Loc.Format(Loc.Keys.LevelsFindings, pip.GetComponentInChildren<TMP_Text>().text)
+                    : Loc.Get(titleKey);
+
+            public bool TryOpen(string sceneBefore)
+            {
+                bool isOpen = (isOptional || IsUnlocked(sceneBefore)) && IsInTheBuild();
+
+                pip.interactable = isOpen;
+
+                if (lockedLook != null)
+                    lockedLook.SetActive(!isOpen);
+
+                return isOpen;
+            }
+
+            public void MarkFinished(bool isEverythingFound)
+            {
+                if (everythingFoundLook != null)
+                    everythingFoundLook.SetActive(IsOpen && isEverythingFound);
+            }
+
+            static bool IsUnlocked(string sceneBefore) =>
+                Cheats.IsActive || sceneBefore == null || Progress.HasCompletedLevel(sceneBefore);
+
+            bool IsInTheBuild()
+            {
+                bool isBuilt = Application.CanStreamedLevelBeLoaded(sceneName);
+
+                if (!isBuilt)
+                    Debug.LogWarning($"The '{sceneName}' scene is not in File > Build Settings, " +
+                                     "so its pip stays locked.");
+
+                return isBuilt;
+            }
         }
     }
 }

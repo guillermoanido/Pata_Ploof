@@ -39,6 +39,7 @@ namespace FallingWizard.World
             [Tooltip("The scene these things are in.")]
             public string sceneName;
 
+            [Tooltip("Everything there is to find in this scene.")]
             public List<Thing> things = new List<Thing>();
 
             public bool IsEverythingFound

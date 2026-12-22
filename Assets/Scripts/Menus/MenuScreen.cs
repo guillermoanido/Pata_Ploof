@@ -7,7 +7,10 @@ namespace FallingWizard.Menus
     public abstract class MenuScreen : MonoBehaviour
     {
         [Header("Panels")]
+        [Tooltip("The page with this menu's buttons.")]
         [SerializeField] GameObject panel;
+
+        [Tooltip("The Settings page this menu opens.")]
         [SerializeField] SettingsPanel settingsPanel;
 
         protected abstract Selectable DefaultSelection { get; }

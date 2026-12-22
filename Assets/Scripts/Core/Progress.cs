@@ -36,7 +36,6 @@ namespace FallingWizard.Core
 
         public static int BonusHearts { get; private set; }
 
-
         public static bool IsSpendingFree { get; set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -174,7 +173,6 @@ namespace FallingWizard.Core
             Save();
         }
 
-
         public static void ResetSave()
         {
             Clear();
@@ -242,7 +240,6 @@ namespace FallingWizard.Core
                 runId = runId,
                 scrap = Scrap,
                 bonusHearts = BonusHearts,
-
                 loadout = new string[SlotCount],
             };
 
@@ -300,7 +297,6 @@ namespace FallingWizard.Core
             runId = data.runId ?? string.Empty;
             Scrap = Mathf.Max(0, data.scrap);
             BonusHearts = Mathf.Max(0, data.bonusHearts);
-
 
             UnpackRanks(data.ranks);
             FillLoadout(data.loadout);

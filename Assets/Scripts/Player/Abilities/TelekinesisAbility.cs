@@ -15,14 +15,13 @@ namespace FallingWizard.Player
 
         static readonly List<Collider2D> InReach = new List<Collider2D>();
 
-        [Header("Reach")]
-        [Tooltip("How far the magic reaches around the wizard, in boxes. Books need a clear " +
-                 "line; doors and hazards do not.")]
-        [Min(ShortestReach)] public float reach = 4f;
+        [Header("Telekinesis")]
+        [Tooltip("How far the magic reaches around the wizard, in boxes; books need a clear line, doors and hazards do not.")]
+        [Min(ShortestReach)] [SerializeField] float reach = 4f;
 
-        [Header("Ranks")]
-        [Tooltip("One block per rank. Element 0 is what learning it gives you.")]
-        public Tier[] tiers = { new Tier() };
+        [Header("Per Rank")]
+        [Tooltip("One block per rank: element 0 is the spell as learned, then one per upgrade.")]
+        [SerializeField] Tier[] tiers = { new Tier() };
 
         public override void OnEquipped(PlayerLogic wizard) => ShowAura(wizard, false);
 
@@ -50,7 +49,7 @@ namespace FallingWizard.Player
 
         public override bool OnCast(PlayerLogic wizard)
         {
-            float seconds = PickTier(tiers, wizard).sleepSeconds;
+            float seconds = PickTier(tiers, wizard).SleepSeconds;
             List<Collider2D> things = FindEverythingInReach(wizard);
             int moved = PullBooks(wizard, things);
 
@@ -63,11 +62,7 @@ namespace FallingWizard.Player
             return moved > 0;
         }
 
-        protected override void Validate()
-        {
-            reach = Mathf.Max(ShortestReach, reach);
-            ValidateTiers(tiers);
-        }
+        protected override void Validate() => ValidateTiers(tiers);
 
         protected override void CleanUp(PlayerLogic wizard) => ShowAura(wizard, false);
 
@@ -150,13 +145,12 @@ namespace FallingWizard.Player
         }
 
         [System.Serializable]
-        public class Tier : ITier
+        public class Tier
         {
-            [Tooltip("Seconds a platform, trap or hazard caught in it stays stopped at this rank. " +
-                     "Doors stay open for good.")]
-            [Min(ShortestSleep)] public float sleepSeconds = 3f;
+            [Tooltip("Seconds a platform, trap or hazard caught in it stays stopped at this rank; doors stay open for good.")]
+            [Min(ShortestSleep)] [SerializeField] float sleepSeconds = 3f;
 
-            public void Validate() => sleepSeconds = Mathf.Max(ShortestSleep, sleepSeconds);
+            public float SleepSeconds => sleepSeconds;
         }
 
         class Aura

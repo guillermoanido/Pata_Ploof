@@ -9,6 +9,8 @@ namespace FallingWizard.UI
 {
     public static class Ui
     {
+        const string EventSystemName = "Event System";
+
         public static bool IsModalOpen { get; private set; }
 
         public static void ClaimScreen() => IsModalOpen = true;
@@ -79,7 +81,7 @@ namespace FallingWizard.UI
             if (EventSystem.current != null)
                 return;
 
-            var eventSystemObject = new GameObject("Event System", typeof(EventSystem));
+            var eventSystemObject = new GameObject(EventSystemName, typeof(EventSystem));
             eventSystemObject.AddComponent<InputSystemUIInputModule>();
         }
     }
@@ -87,11 +89,11 @@ namespace FallingWizard.UI
     [System.Serializable]
     public class BlipRow
     {
-        [Tooltip("One blip, copied per blip where it sits. It stays switched off.")]
-        public GameObject template;
+        [Tooltip("One blip with the empty art, copied once per blip where it sits.")]
+        [SerializeField] GameObject template;
 
-        [Tooltip("Child shown while the blip is filled. Put the empty art on the blip itself.")]
-        public GameObject filledLook;
+        [Tooltip("Child of the blip shown while it is filled.")]
+        [SerializeField] GameObject filledLook;
 
         readonly List<GameObject> copies = new List<GameObject>();
         readonly List<GameObject> fills = new List<GameObject>();
@@ -113,15 +115,6 @@ namespace FallingWizard.UI
             }
         }
 
-        static GameObject SameObjectIn(GameObject copy, GameObject original, GameObject part)
-        {
-            if (part == null)
-                return null;
-
-            Transform match = Ui.SameChildIn(copy, original, part.transform);
-            return match != null ? match.gameObject : null;
-        }
-
         void Rebuild(int count)
         {
             foreach (GameObject copy in copies)
@@ -137,6 +130,15 @@ namespace FallingWizard.UI
                 fills.Add(SameObjectIn(copy, template, filledLook));
             }
         }
+
+        static GameObject SameObjectIn(GameObject copy, GameObject original, GameObject part)
+        {
+            if (part == null)
+                return null;
+
+            Transform match = Ui.SameChildIn(copy, original, part.transform);
+            return match != null ? match.gameObject : null;
+        }
     }
 
     [System.Serializable]
@@ -144,9 +146,8 @@ namespace FallingWizard.UI
     {
         const int NothingShownYet = -1;
 
-        [Tooltip("One digit whose children are the faces 0 to 9 in order; copied per digit. It " +
-                 "stays switched off.")]
-        public GameObject template;
+        [Tooltip("One digit whose children are the faces 0 to 9 in order, copied once per digit.")]
+        [SerializeField] GameObject template;
 
         readonly List<GameObject> copies = new List<GameObject>();
 
@@ -169,14 +170,6 @@ namespace FallingWizard.UI
                 ShowFace(copies[i], digits[i] - '0');
         }
 
-        static void ShowFace(GameObject digit, int face)
-        {
-            Transform faces = digit.transform;
-
-            for (int i = 0; i < faces.childCount; i++)
-                faces.GetChild(i).gameObject.SetActive(i == face);
-        }
-
         void Rebuild(int count)
         {
             foreach (GameObject copy in copies)
@@ -186,6 +179,14 @@ namespace FallingWizard.UI
 
             for (int i = 0; i < count; i++)
                 copies.Add(Ui.CopyOf(template));
+        }
+
+        static void ShowFace(GameObject digit, int face)
+        {
+            Transform faces = digit.transform;
+
+            for (int i = 0; i < faces.childCount; i++)
+                faces.GetChild(i).gameObject.SetActive(i == face);
         }
     }
 }

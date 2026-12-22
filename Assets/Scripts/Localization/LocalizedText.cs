@@ -5,8 +5,8 @@ namespace FallingWizard.Localization
 {
     public class LocalizedText : MonoBehaviour
     {
-        [Tooltip("The Game Text line this label shows. Empty leaves the label to the game.")]
-        public string key = "";
+        [Tooltip("The Game Text line this label shows; empty leaves the label to the game.")]
+        [SerializeField] string key = "";
 
         TMP_Text label;
 

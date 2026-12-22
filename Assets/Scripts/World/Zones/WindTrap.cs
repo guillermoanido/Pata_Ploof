@@ -25,54 +25,54 @@ namespace FallingWizard.World
 
         static readonly Vector2 TurbinePush = new Vector2(12f, 0f);
 
-        [Header("Turbine")]
+        [Header("Timing")]
         [Tooltip("Seconds it sits shut between blasts, including the Shutter Travel warning.")]
-        [Min(0f)] public float shutSeconds = 2.5f;
+        [Min(0f)] [SerializeField] float shutSeconds = 2.5f;
 
         [Tooltip("Seconds it blows at full strength.")]
-        [Min(0f)] public float openSeconds = 1.25f;
+        [Min(0f)] [SerializeField] float openSeconds = 1.25f;
 
-        [Tooltip("Seconds of warning before it blows, taken from the shut time. 0 gives no " +
+        [Tooltip("Seconds of warning before it blows, taken from the shut time; 0 gives no " +
                  "warning.")]
-        [Min(0f)] public float shutterTravel = 0.6f;
+        [Min(0f)] [SerializeField] float shutterTravel = 0.6f;
 
-        [Tooltip("Where in the cycle it starts, from 0 to 1. Stagger traps with 0, 0.33 and " +
+        [Tooltip("Where in the cycle it starts, from 0 to 1; stagger traps with 0, 0.33 and " +
                  "0.66.")]
-        [Range(0f, 1f)] public float phase = 0f;
+        [Range(0f, 1f)] [SerializeField] float phase = 0f;
 
         [Header("Blast")]
-        [Tooltip("One-off push when the blast starts, in boxes per second, for a wizard already " +
-                 "inside. Turns with the object.")]
-        public Vector2 kick = new Vector2(7f, 0f);
+        [Tooltip("One-off push, in boxes per second, for a wizard already inside when the blast " +
+                 "starts.")]
+        [SerializeField] Vector2 kick = new Vector2(7f, 0f);
 
         [Tooltip("Seconds the wizard cannot steer after the kick.")]
-        [Min(0f)] public float kickLockout = 0.15f;
+        [Min(0f)] [SerializeField] float kickLockout = 0.15f;
 
         [Tooltip("Also sends the wizard tumbling.")]
-        public bool tumbles = false;
+        [SerializeField] bool tumbles = false;
 
-        [Tooltip("Fraction of the push felt by a tumbling wizard. Keep it low; above about 0.25 " +
-                 "it flings them out of the level.")]
-        [Range(0f, 1f)] public float tumbleScale = 0.25f;
+        [Tooltip("Fraction of the push felt by a tumbling wizard; above about 0.25 it flings " +
+                 "them out of the level.")]
+        [Range(0f, 1f)] [SerializeField] float tumbleScale = 0.25f;
 
         [Header("Look")]
-        [Tooltip("Child shown while the trap is shut. Never the trap itself.")]
-        public GameObject shutLook;
+        [Tooltip("Child shown while the trap is shut, never the trap itself.")]
+        [SerializeField] GameObject shutLook;
 
         [Tooltip("Child shown during Shutter Travel; its clip restarts each time.")]
-        public GameObject warningLook;
+        [SerializeField] GameObject warningLook;
 
-        [Tooltip("Child shown while the trap blows. Size the trigger collider to where the wind " +
+        [Tooltip("Child shown while the trap blows; size the trigger collider to where the wind " +
                  "reaches.")]
-        public GameObject blowingLook;
+        [SerializeField] GameObject blowingLook;
 
         [Header("Telekinesis")]
-        [Tooltip("Telekinesis can hold this trap shut. Untick for a trap that must always blow.")]
-        public bool canSleep = true;
+        [Tooltip("Telekinesis can hold this trap shut for a few seconds.")]
+        [SerializeField] bool canSleep = true;
 
-        [Tooltip("Child shown while Telekinesis holds the trap shut. Empty looks the same " +
+        [Tooltip("Child shown while Telekinesis holds the trap shut; empty looks the same " +
                  "asleep.")]
-        public GameObject asleepLook;
+        [SerializeField] GameObject asleepLook;
 
         [NonSerialized] float clock;
         [NonSerialized] float armedUntil = NotArmed;
@@ -99,55 +99,25 @@ namespace FallingWizard.World
 
         float Travel => Mathf.Clamp(shutterTravel, 0f, Mathf.Max(0f, shutSeconds) * Half);
 
-        float Openness
-        {
-            get
-            {
-                float shut = Mathf.Max(0f, shutSeconds);
+        float Openness => IsShuttingAfterTheBlast ? 1f - TimeIntoCycle / Travel : WindUp;
 
-                if (shut <= 0f)
-                    return 1f;
-
-                float now = TimeIntoCycle;
-
-                if (now >= shut)
-                    return 1f;
-
-                float travel = Travel;
-
-                if (travel <= 0f)
-                    return 0f;
-
-                if (now < travel)
-                    return 1f - now / travel;
-
-                if (now >= shut - travel)
-                    return (now - (shut - travel)) / travel;
-
-                return 0f;
-            }
-        }
+        bool IsShuttingAfterTheBlast => !IsOpen && TimeIntoCycle < Travel;
 
         float WindUp
         {
             get
             {
-                float shut = Mathf.Max(0f, shutSeconds);
-
-                if (shut <= 0f)
-                    return 1f;
-
-                float now = TimeIntoCycle;
-
-                if (now >= shut)
+                if (IsOpen)
                     return 1f;
 
                 float travel = Travel;
+                float startsAt = Mathf.Max(0f, shutSeconds) - travel;
+                float now = TimeIntoCycle;
 
-                if (travel <= 0f || now < shut - travel)
+                if (travel <= 0f || now < startsAt)
                     return 0f;
 
-                return (now - (shut - travel)) / travel;
+                return (now - startsAt) / travel;
             }
         }
 
@@ -171,7 +141,7 @@ namespace FallingWizard.World
             base.Awake();
             Validate();
             SwitchLooks(IsWindingUp, IsOpen);
-            ShowLook(asleepLook, false);
+            Looks.Show(asleepLook, false);
         }
 
         void Update()
@@ -187,7 +157,7 @@ namespace FallingWizard.World
 
             asleepUntil = Time.time + seconds;
 
-            ShowLook(asleepLook, true);
+            Looks.Show(asleepLook, true);
             CancelInvoke(nameof(WakeUp));
             Invoke(nameof(WakeUp), seconds);
             return true;
@@ -262,8 +232,8 @@ namespace FallingWizard.World
 
         void WarnAboutLooksThatSwitchTheTrapOff()
         {
-            if (WouldSwitchItselfOff(shutLook) || WouldSwitchItselfOff(warningLook) ||
-                WouldSwitchItselfOff(blowingLook))
+            if (Looks.WouldSwitchOff(this, shutLook) || Looks.WouldSwitchOff(this, warningLook) ||
+                Looks.WouldSwitchOff(this, blowingLook))
                 Debug.LogWarning("WindTrap has a look that is the trap or its parent; use a " +
                                  "child object.", this);
         }
@@ -299,9 +269,9 @@ namespace FallingWizard.World
             isShowingWarning = isWarning;
             isShowingBlowing = isBlowing;
 
-            ShowLook(shutLook, !isWarning && !isBlowing);
-            ShowLook(warningLook, isWarning);
-            ShowLook(blowingLook, isBlowing);
+            Looks.Show(shutLook, !isWarning && !isBlowing);
+            Looks.Show(warningLook, isWarning);
+            Looks.Show(blowingLook, isBlowing);
             ShowStreaks(isBlowing);
         }
 
@@ -327,6 +297,6 @@ namespace FallingWizard.World
             wizard.Shove(TurnWithThisObject(kick), kickLockout);
         }
 
-        void WakeUp() => ShowLook(asleepLook, false);
+        void WakeUp() => Looks.Show(asleepLook, false);
     }
 }

@@ -10,12 +10,11 @@ namespace FallingWizard.World
         const string KeyPrefix = "door";
 
         [Header("Looks")]
-        [Tooltip("Shown while the door is shut. A child object with your door art. Leave it " +
-                 "empty for none.")]
-        public GameObject closedLook;
+        [Tooltip("Child with the door art, shown while the door is shut; empty for none.")]
+        [SerializeField] GameObject closedLook;
 
-        [Tooltip("Child shown once Telekinesis opens the door. Empty just hides the closed look.")]
-        public GameObject openLook;
+        [Tooltip("Child shown once Telekinesis opens the door; empty just hides the closed look.")]
+        [SerializeField] GameObject openLook;
 
         Collider2D[] solidParts;
         string key;
@@ -49,11 +48,8 @@ namespace FallingWizard.World
 
         void ShowOpen(bool isOpen)
         {
-            if (closedLook != null)
-                closedLook.SetActive(!isOpen);
-
-            if (openLook != null)
-                openLook.SetActive(isOpen);
+            Looks.Show(closedLook, !isOpen);
+            Looks.Show(openLook, isOpen);
         }
     }
 }

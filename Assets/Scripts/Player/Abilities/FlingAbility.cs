@@ -13,35 +13,31 @@ namespace FallingWizard.Player
         const float HalfTurn = 180f;
 
         [Header("Aim")]
-        [Tooltip("Where the arrow points when you start holding, in degrees above level. " +
-                 "Holding up or down turns it from here.")]
-        [Range(-SteepestAim, SteepestAim)] public float startAngle = 20f;
+        [Tooltip("Where the arrow points when you start holding, in degrees above level.")]
+        [Range(-SteepestAim, SteepestAim)] [SerializeField] float startAngle = 20f;
 
-        [Tooltip("Lowest the arrow can point, in degrees. Below 0 points down; set it to 0 so " +
-                 "the wizard is never thrown downward.")]
-        [Range(-SteepestAim, SteepestAim)] public float lowestAngle = -45f;
+        [Tooltip("Lowest the arrow can point on the ground, in degrees, where below 0 throws the wizard downward.")]
+        [Range(-SteepestAim, SteepestAim)] [SerializeField] float lowestAngle = -45f;
 
-        [Tooltip("Highest the arrow can point, in degrees. It stops at 45 so a fling is a throw " +
-                 "across, never a jump.")]
-        [Range(-SteepestAim, SteepestAim)] public float highestAngle = 45f;
+        [Tooltip("Highest the arrow can point on the ground, in degrees, capped at 45 so a fling is a throw and never a jump.")]
+        [Range(-SteepestAim, SteepestAim)] [SerializeField] float highestAngle = 45f;
 
-        [Tooltip("How fast holding up or down turns the arrow, in degrees per second.")]
-        [Min(0f)] public float aimSpeed = 90f;
+        [Tooltip("How fast holding up or down turns the arrow on the ground, in degrees per second.")]
+        [Min(0f)] [SerializeField] float aimSpeed = 90f;
 
-        [Tooltip("How fast the arrow turns toward the held direction while aiming in mid-air, in " +
-                 "degrees per second.")]
-        [Min(0f)] public float airAimSpeed = 360f;
+        [Tooltip("How fast the arrow turns toward the held direction in mid-air, in degrees per second.")]
+        [Min(0f)] [SerializeField] float airAimSpeed = 360f;
 
-        [Header("Ranks")]
-        [Tooltip("One block per rank. Element 0 is what learning it gives you.")]
-        public Tier[] tiers = { new Tier() };
+        [Header("Per Rank")]
+        [Tooltip("One block per rank: element 0 is the spell as learned, then one per upgrade.")]
+        [SerializeField] Tier[] tiers = { new Tier() };
 
         public override bool CanCast(PlayerLogic wizard) => IsFreeToFling(wizard);
 
         public override bool IsCountedCast(PlayerLogic wizard) => !IsStanding(wizard);
 
         public override int UsesPerLevelAt(int rank) =>
-            TierAt(tiers, rank).canFlingWhileTumbling ? base.UsesPerLevelAt(rank) : 0;
+            TierAt(tiers, rank).CanFlingWhileTumbling ? base.UsesPerLevelAt(rank) : 0;
 
         public override string WhyNot(PlayerLogic wizard)
         {
@@ -51,7 +47,7 @@ namespace FallingWizard.Player
             if (wizard.IsDiving)
                 return "you are diving";
 
-            if (wizard.CanBeFlung && PickTier(tiers, wizard).canFlingWhileTumbling)
+            if (wizard.CanBeFlung && PickTier(tiers, wizard).CanFlingWhileTumbling)
                 return "you have no mid-air flings left in this level";
 
             if (wizard.State == PlayerState.Ragdoll)
@@ -126,7 +122,7 @@ namespace FallingWizard.Player
             if (IsStanding(wizard))
                 return true;
 
-            return PickTier(tiers, wizard).canFlingWhileTumbling && wizard.spellbook.HasUsesLeft(this);
+            return PickTier(tiers, wizard).CanFlingWhileTumbling && wizard.spellbook.HasUsesLeft(this);
         }
 
         static bool IsStanding(PlayerLogic wizard) =>
@@ -179,7 +175,7 @@ namespace FallingWizard.Player
             float radians = aiming.worldAngle * Mathf.Deg2Rad;
 
             var direction = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
-            return direction * PickTier(tiers, wizard).speed;
+            return direction * PickTier(tiers, wizard).Speed;
         }
 
         void ShowArrow(PlayerLogic wizard, Aiming aiming)
@@ -221,17 +217,17 @@ namespace FallingWizard.Player
         }
 
         [System.Serializable]
-        public class Tier : ITier
+        public class Tier
         {
-            [Tooltip("How fast the throw sends the wizard at this rank, in boxes per second. A " +
-                     "run is about 4, for scale.")]
-            [Min(0f)] public float speed = 9f;
+            [Tooltip("How fast the throw sends the wizard at this rank, in boxes per second, where a run is about 4.")]
+            [Min(0f)] [SerializeField] float speed = 9f;
 
-            [Tooltip("Allows flinging in mid-air or mid-tumble, counted by Uses Per Level. Off " +
-                     "allows ground flings only.")]
-            public bool canFlingWhileTumbling = false;
+            [Tooltip("Allows flinging in mid-air or mid-tumble, counted by Uses Per Level; off allows ground flings only.")]
+            [SerializeField] bool canFlingWhileTumbling = false;
 
-            public void Validate() => speed = Mathf.Max(0f, speed);
+            public float Speed => speed;
+
+            public bool CanFlingWhileTumbling => canFlingWhileTumbling;
         }
 
         class Aiming

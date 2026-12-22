@@ -39,7 +39,7 @@ namespace FallingWizard.World
         {
             var book = thing.GetComponent<Pickup>();
 
-            if (book == null || book.gives != Pickup.Gift.Knowledge ||
+            if (book == null || book.Gives != Pickup.Gift.Knowledge ||
                 book.GetComponent<PulledPickup>() != null)
                 return false;
 

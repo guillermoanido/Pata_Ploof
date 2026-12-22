@@ -7,25 +7,22 @@ namespace FallingWizard.World
     {
         const float BounceCooldown = 0.25f;
 
+        const bool IsRestartingTheFall = true;
+
         [Header("Bounce")]
-        [Tooltip("How high the bounce throws the wizard, in boxes. Worked out from gravity, so " +
-                 "3 really is three boxes.")]
-        [Min(0f)] public float bounceHeight = 3f;
+        [Tooltip("How high the bounce throws the wizard, in boxes.")]
+        [Min(0f)] [SerializeField] float bounceHeight = 3f;
 
         [Tooltip("Sideways push as they launch, in boxes per second, onward the way they were " +
                  "going.")]
-        public float shove = 2f;
+        [SerializeField] float shove = 2f;
 
-        [Tooltip("Send the wizard tumbling as well as up.")]
-        public bool ragdolls = true;
+        [Tooltip("Sends the wizard tumbling as well as up.")]
+        [SerializeField] bool ragdolls = true;
 
-        [Tooltip("Count the bounce as a fresh start for fall damage. Leave this on, or the next " +
-                 "real landing charges for the whole flight.")]
-        public bool resetsFall = true;
-
-        [Tooltip("A falling wizard bounces back to the height they fell from, at least Bounce " +
-                 "Height. Off always bounces Bounce Height.")]
-        public bool keepsTheFall = true;
+        [Tooltip("A falling wizard bounces back to the height they fell from; off always " +
+                 "bounces Bounce Height.")]
+        [SerializeField] bool keepsTheFall = true;
 
         protected override void Reset()
         {
@@ -42,7 +39,7 @@ namespace FallingWizard.World
             if (ragdolls)
                 wizard.TryTrip();
 
-            wizard.TryBounce(bounceHeight, onward * shove, resetsFall, keepsTheFall);
+            wizard.TryBounce(bounceHeight, onward * shove, IsRestartingTheFall, keepsTheFall);
         }
     }
 }

@@ -10,26 +10,18 @@ namespace FallingWizard.World
         const float Half = 0.5f;
 
         [Header("Drift")]
-        [Tooltip("How fast every cloud under this object drifts sideways, in boxes per second. " +
-                 "Negative drifts left. Give far layers a slower speed than near ones and the " +
-                 "sky looks deep.")]
-        public float speed = 0.25f;
+        [Tooltip("Sideways drift of every cloud under this object, in boxes per second; " +
+                 "negative drifts left, and far layers want less than near ones.")]
+        [SerializeField] float speed = 0.25f;
 
-        [Tooltip("How wide the loop is, in boxes, centred on this object. A cloud that drifts " +
-                 "out of one side comes back in on the other, so keep it wider than anything " +
-                 "the camera can see, or you will see clouds pop across. Select this object to " +
-                 "see the two edges as yellow lines in the Scene view.")]
-        [Min(1f)] public float loopWidth = 150f;
+        [Tooltip("Width of the loop clouds wrap around, in boxes, centred here; keep it wider " +
+                 "than the camera ever sees (select to see its yellow edges).")]
+        [Min(1f)] [SerializeField] float loopWidth = 150f;
 
         [Header("Parallax")]
-        [Tooltip("How much this layer travels along with the camera: X sideways, Y up and down. " +
-                 "0 keeps it still, like the level itself; 1 glues it to the camera, like " +
-                 "something infinitely far away. Far layers want more than near ones. The layer " +
-                 "sits exactly where you placed it whenever the camera is centred on this " +
-                 "object, and the further the camera goes from there, the less of the layer it " +
-                 "passes: a camera that falls 80 boxes only passes 80 x (1 - Y) boxes of it. " +
-                 "Works on its own too, with a Speed of 0, on a single picture such as the Sky.")]
-        public Vector2 parallax = Vector2.zero;
+        [Tooltip("How much this layer travels with the camera on X and Y: 0 stays put like the " +
+                 "level, 1 sticks to the camera like something infinitely far away.")]
+        [SerializeField] Vector2 parallax = Vector2.zero;
 
         Transform view;
         PixelPerfectCamera pixelPerfect;

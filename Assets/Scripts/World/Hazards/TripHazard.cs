@@ -15,19 +15,19 @@ namespace FallingWizard.World
         const int Rightward = 1;
 
         [Header("Trip")]
-        [Tooltip("Which way it trips the wizard. Way It Faces reads the prefab's flip.")]
-        public Aim aim = Aim.WayTheyRun;
+        [Tooltip("Which way it trips the wizard; Way It Faces reads the prefab's flip.")]
+        [SerializeField] Aim aim = Aim.WayTheyRun;
 
-        [Tooltip("Shove along the aim on top of the trip, in boxes per second. 0 is a plain " +
+        [Tooltip("Shove along the aim on top of the trip, in boxes per second; 0 is a plain " +
                  "trip.")]
-        [Min(0f)] public float extraKick = 0f;
+        [Min(0f)] [SerializeField] float extraKick = 0f;
 
         [Tooltip("Upward speed the wizard leaves with, in boxes per second, even when falling " +
                  "onto it.")]
-        [Min(0f)] public float extraLift = 0f;
+        [Min(0f)] [SerializeField] float extraLift = 0f;
 
         [Tooltip("Landing on it forgives the fall above it, so it causes no fall damage.")]
-        public bool breaksFalls = false;
+        [SerializeField] bool breaksFalls = false;
 
         protected override void Reset()
         {

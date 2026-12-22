@@ -26,37 +26,37 @@ namespace FallingWizard.World
 
         [Header("Timing")]
         [Tooltip("Seconds the pipe sits silent between blasts.")]
-        [Min(0f)] public float quietSeconds = 2f;
+        [Min(0f)] [SerializeField] float quietSeconds = 2f;
 
-        [Tooltip("Seconds it sputters before it blasts, still safe; this is the warning. Keep it " +
-                 "at least 0.5.")]
-        [Min(0f)] public float warningSeconds = 0.6f;
+        [Tooltip("Seconds it sputters harmlessly before it blasts, as the warning; keep it at " +
+                 "least 0.5.")]
+        [Min(0f)] [SerializeField] float warningSeconds = 0.6f;
 
-        [Tooltip("Seconds the steam blasts and burns. 0 never fires.")]
-        [Min(0f)] public float burstSeconds = 1.2f;
+        [Tooltip("Seconds the steam blasts and burns; 0 never fires.")]
+        [Min(0f)] [SerializeField] float burstSeconds = 1.2f;
 
-        [Tooltip("Where in the cycle it starts, from 0 to 1. Stagger vents with 0, 0.33 and " +
+        [Tooltip("Where in the cycle it starts, from 0 to 1; stagger vents with 0, 0.33 and " +
                  "0.66.")]
-        [Range(0f, 1f)] public float phase = 0f;
+        [Range(0f, 1f)] [SerializeField] float phase = 0f;
 
         [Header("Steam")]
-        [Tooltip("Push while the steam blasts, in boxes per second, like a Wind zone. (0, 0) " +
+        [Tooltip("Push while the steam blasts, in boxes per second, like a Wind zone; (0, 0) " +
                  "only burns.")]
-        public Vector2 push = Vector2.zero;
+        [SerializeField] Vector2 push = Vector2.zero;
 
-        [Tooltip("Particle system on a child; the vent aims it and fills the trigger with it " +
-                 "while blasting. Empty for none.")]
-        public ParticleSystem steam;
+        [Tooltip("Child particle system the vent aims and spreads over its trigger while it " +
+                 "blasts; empty for none.")]
+        [SerializeField] ParticleSystem steam;
 
         [Header("Look")]
-        [Tooltip("Child shown while the vent sits silent. Never the vent itself or a parent.")]
-        public GameObject quietLook;
+        [Tooltip("Child shown while the vent sits silent, never the vent itself or a parent.")]
+        [SerializeField] GameObject quietLook;
 
         [Tooltip("Child shown while the vent sputters; its clip restarts each time.")]
-        public GameObject warningLook;
+        [SerializeField] GameObject warningLook;
 
-        [Tooltip("Child shown while the steam blasts. The trigger collider is where it burns.")]
-        public GameObject steamLook;
+        [Tooltip("Child shown while the steam blasts; the trigger collider is where it burns.")]
+        [SerializeField] GameObject steamLook;
 
         [NonSerialized] float clock;
         [NonSerialized] bool isShowingWarning;
@@ -88,8 +88,8 @@ namespace FallingWizard.World
 
         void OnValidate()
         {
-            if (WouldSwitchItselfOff(quietLook) || WouldSwitchItselfOff(warningLook) ||
-                WouldSwitchItselfOff(steamLook))
+            if (Looks.WouldSwitchOff(this, quietLook) || Looks.WouldSwitchOff(this, warningLook) ||
+                Looks.WouldSwitchOff(this, steamLook))
                 Debug.LogWarning($"{name}: a look is the vent or its parent; use a child " +
                                  "object.", this);
         }
@@ -173,9 +173,9 @@ namespace FallingWizard.World
             isShowingWarning = isWarning;
             isShowingSteam = isBursting;
 
-            ShowLook(quietLook, !isWarning && !isBursting);
-            ShowLook(warningLook, isWarning);
-            ShowLook(steamLook, isBursting);
+            Looks.Show(quietLook, !isWarning && !isBursting);
+            Looks.Show(warningLook, isWarning);
+            Looks.Show(steamLook, isBursting);
             ShowSteam(isBursting);
         }
 

@@ -240,23 +240,23 @@ namespace FallingWizard.Core
             var fastestPerSize = new Dictionary<Vector2Int, Resolution>();
 
             foreach (Resolution option in Screen.resolutions)
-            {
-                var size = new Vector2Int(option.width, option.height);
-
-                if (!fastestPerSize.TryGetValue(size, out Resolution kept) ||
-                    option.refreshRateRatio.value > kept.refreshRateRatio.value)
-                    fastestPerSize[size] = option;
-            }
+                KeepIfFastest(fastestPerSize, option);
 
             if (fastestPerSize.Count == 0)
-            {
-                Resolution current = Screen.currentResolution;
-                fastestPerSize[new Vector2Int(current.width, current.height)] = current;
-            }
+                KeepIfFastest(fastestPerSize, Screen.currentResolution);
 
             var list = new List<Resolution>(fastestPerSize.Values);
             list.Sort(CompareBySize);
             return list;
+        }
+
+        static void KeepIfFastest(Dictionary<Vector2Int, Resolution> fastestPerSize, Resolution option)
+        {
+            var size = new Vector2Int(option.width, option.height);
+
+            if (!fastestPerSize.TryGetValue(size, out Resolution kept) ||
+                option.refreshRateRatio.value > kept.refreshRateRatio.value)
+                fastestPerSize[size] = option;
         }
 
         static int CompareBySize(Resolution first, Resolution second)

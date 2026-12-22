@@ -40,28 +40,25 @@ namespace FallingWizard.Player
         static readonly Color HitboxColour = new Color(0.4f, 0.8f, 1f);
         static readonly Color ClimbCheckColour = new Color(0.4f, 1f, 0.5f);
 
-        [Header("Rig")]
-        [Tooltip("The pole's hitbox; its height is how far the wielder travels down or up. Empty " +
-                 "uses this object's collider.")]
-        public Collider2D hitbox;
-
-        [Tooltip("Bridge collider on a child; the staff keeps it switched off.")]
-        public Collider2D bridgeCollider;
-
-        [Tooltip("The hook at the top of the staff. The climb looks with it; the code only reads where it is.")]
-        public Collider2D climbCheck;
+        [Header("Climbing and Planting")]
+        [SerializeField] Pole pole = new Pole();
 
         [Header("Looks")]
-        [Tooltip("Child switched on only while the staff floats, e.g. a Star Sparkles copy. " +
-                 "Empty for none.")]
-        public GameObject floatingLook;
+        [Tooltip("Child switched on only while the staff floats, such as a Star Sparkles copy.")]
+        [SerializeField] GameObject floatingLook;
 
-        [Tooltip("Particles played once at the top of a floating staff when it plants itself. " +
-                 "Empty for none.")]
-        public ParticleSystem plantedPuff;
+        [Tooltip("Particles played once at the top of a floating staff when it plants itself.")]
+        [SerializeField] ParticleSystem plantedPuff;
 
-        [Header("Behaviour")]
-        public Pole pole = new Pole();
+        [Header("Rig")]
+        [Tooltip("The pole's collider; its height is how far the wizard climbs down or up.")]
+        [SerializeField] Collider2D hitbox;
+
+        [Tooltip("Bridge collider on a child, which the staff keeps switched off.")]
+        [SerializeField] Collider2D bridgeCollider;
+
+        [Tooltip("The hook at the top of the staff, which finds the ledges it can catch.")]
+        [SerializeField] Collider2D climbCheck;
 
         bool isBound;
 
@@ -73,8 +70,6 @@ namespace FallingWizard.Player
                 return pole;
             }
         }
-
-        void OnValidate() => pole.Validate();
 
         void Awake()
         {
@@ -142,94 +137,86 @@ namespace FallingWizard.Player
         public class Pole
         {
             const float Epsilon = 0.01f;
-
             const float MinScale = 0.0001f;
             const float MinSlideSpeed = 0.01f;
             const float TipMarkerRadius = 0.12f;
-
             const float LandingSlack = 0.06f;
-
             const float CeilingSlack = 0.02f;
-
             const float FloorSlack = 0.05f;
-
             const float CarrierProbe = 0.05f;
-
             const float PlankClearance = 0.05f;
-
-            const float Half = 0.5f;
-
-            const float NotMounting = -1f;
-
-            const float NotSwinging = -1f;
-
+            const float LipClearance = 0.15f;
             const float BookReach = 0.1f;
-
+            const float Half = 0.5f;
+            const float NotMounting = -1f;
+            const float NotSwinging = -1f;
             const float FullCircle = Mathf.PI * 2f;
-
             const int FacingLeft = -1;
             const int FacingRight = 1;
 
+            static readonly ContactFilter2D GroundFilter = Layers.MakeSolidOnlyFilter(Layers.GroundMask);
             static readonly List<Collider2D> Overlaps = new List<Collider2D>();
             static readonly List<RaycastHit2D> Rays = new List<RaycastHit2D>();
 
             [Header("Climbing")]
-            [Tooltip("How fast the wielder slides along the pole, in boxes per second.")]
-            [Min(MinSlideSpeed)] public float slideSpeed = 3f;
+            [Tooltip("How fast the wizard slides up and down the pole, in boxes per second.")]
+            [Min(MinSlideSpeed)] [SerializeField] float slideSpeed = 3f;
 
-            [Tooltip("Depth over which the wielder swings from the ledge onto the pole, in " +
-                     "boxes.")]
-            [Min(0f)] public float swingDepth = 0.5f;
+            [Tooltip("How far down the wizard slides while swinging from the ledge onto the pole, in boxes.")]
+            [Min(0f)] [SerializeField] float swingDepth = 0.5f;
 
-            [Tooltip("Stick tilt needed before up or down counts as climbing.")]
-            [Range(0f, 1f)] public float leanThreshold = 0.5f;
+            [Tooltip("Seconds of holding down at the bottom of the pole before the wizard lets go.")]
+            [Min(0f)] [SerializeField] float dropHoldTime = 0.2f;
 
-            [Tooltip("Seconds of holding down at the bottom of the pole before letting go.")]
-            [Min(0f)] public float dropHoldTime = 0.2f;
+            [Tooltip("Seconds spent stepping over the lip at the top of a climb; 0 snaps.")]
+            [Min(0f)] [SerializeField] float mountSeconds = 0.18f;
 
-            [Tooltip("Seconds after the staff is released before it can be planted again.")]
-            [Min(0f)] public float cooldown = 0.5f;
+            [Header("Raising")]
+            [Tooltip("How far the staff is raised overhead in the air, in boxes, which adds to how high a ledge can be.")]
+            [Min(0f)] [SerializeField] float raiseHeight = 0.6f;
 
-            [Tooltip("How far the staff is raised overhead in the air, in boxes. Also part of " +
-                     "how high a ledge can be climbed.")]
-            [Min(0f)] public float raiseHeight = 0.6f;
-
-            [Tooltip("How fast the staff moves between its normal spot and its raised one, in boxes per second. 0 snaps.")]
-            [Min(0f)] public float aimSpeed = 8f;
-
-            [Tooltip("Seconds the staff takes to swing into its planted place. Only the look. 0 " +
-                     "snaps.")]
-            [Min(0f)] public float plantSeconds = 0.12f;
-
-            [Tooltip("Seconds spent stepping over the lip at the top of a climb. 0 snaps.")]
-            [Min(0f)] public float mountSeconds = 0.18f;
+            [Tooltip("How fast the staff moves up to its raised spot and back, in boxes per second; 0 snaps.")]
+            [Min(0f)] [SerializeField] float aimSpeed = 8f;
 
             [Header("Planting")]
-            [Tooltip("How far past the lip of the ledge the pole is driven in, so it hangs clear " +
-                     "of the ledge face instead of scraping down it.")]
-            public float lipClearance = 0.15f;
+            [Tooltip("Seconds the staff takes to swing into its planted place, only for the look; 0 snaps.")]
+            [Min(0f)] [SerializeField] float plantSeconds = 0.12f;
 
-            [Tooltip("How far above their middle the wielder grips, in boxes. Higher grip, lower " +
-                     "hang.")]
-            public float gripHeight = 0.25f;
+            [Tooltip("Seconds after the staff is put away before it can be planted again.")]
+            [Min(0f)] [SerializeField] float cooldown = 0.5f;
+
+            [Tooltip("How far above their middle the wizard grips the pole, in boxes; a higher grip hangs them lower.")]
+            [SerializeField] float gripHeight = 0.25f;
 
             [Tooltip("Extra boxes a drop off the bottom of this staff can fall without hurting.")]
-            [Min(0f)] public float safeDropBonus = 0f;
+            [Min(0f)] [SerializeField] float safeDropBonus = 0f;
 
-            [Tooltip("Which layers the staff can find footing on, so it never lowers into solid " +
-                     "ground. Defaults to Ground.")]
-            public LayerMask groundLayers = Layers.GroundMask;
+            [Header("Technical")]
+            [Tooltip("How far the stick must tilt before up or down counts as climbing.")]
+            [Range(0f, 1f)] [SerializeField] float leanThreshold = 0.5f;
 
             [NonSerialized] Collider2D hitbox;
             [NonSerialized] Transform poleTransform;
             [NonSerialized] SpriteRenderer visual;
             [NonSerialized] Transform carriedParent;
             [NonSerialized] Vector3 restPosition;
+            [NonSerialized] Vector3 artRestPosition;
             [NonSerialized] float sideOffset;
+            [NonSerialized] float poleBoxOffset;
+
+            [NonSerialized] Collider2D hook;
+            [NonSerialized] float hookSideOffset;
+            [NonSerialized] float hookHeight;
+            [NonSerialized] float hookLength;
 
             [NonSerialized] Rigidbody2D wielder;
             [NonSerialized] Collider2D wielderHitbox;
             [NonSerialized] RigidbodyType2D wielderBodyType;
+
+            [NonSerialized] int facing = FacingRight;
+            [NonSerialized] StaffAim aim;
+            [NonSerialized] float ridingOffset;
+            [NonSerialized] float readyAt;
 
             [NonSerialized] Vector2 anchor;
             [NonSerialized] Vector3 plantedPosition;
@@ -238,29 +225,17 @@ namespace FallingWizard.Player
             [NonSerialized] Quaternion swingFromRotation = Quaternion.identity;
             [NonSerialized] float swingStartedAt = NotSwinging;
             [NonSerialized] float swingSeconds;
+
             [NonSerialized] float reach;
             [NonSerialized] float depth;
             [NonSerialized] float dropTimer;
             [NonSerialized] bool isDownLeftOver;
-            [NonSerialized] float mountTimer = NotMounting;
-            [NonSerialized] Vector2 mountFrom;
-
-            [NonSerialized] float readyAt;
-
-            [NonSerialized] StaffAim aim;
-
             [NonSerialized] bool isClimbingUp;
             [NonSerialized] Vector2 climbLanding;
-
             [NonSerialized] float climbHangX;
             [NonSerialized] float climbSideX;
-
-            [NonSerialized] int facing = FacingRight;
-
-            [NonSerialized] Collider2D hook;
-            [NonSerialized] float hookSideOffset;
-            [NonSerialized] float poleBoxOffset;
-            [NonSerialized] float ridingOffset;
+            [NonSerialized] float mountTimer = NotMounting;
+            [NonSerialized] Vector2 mountFrom;
 
             [NonSerialized] Rigidbody2D carrier;
             [NonSerialized] Vector2 carrierWas;
@@ -272,11 +247,10 @@ namespace FallingWizard.Player
             [NonSerialized] bool isBeingPlaced;
             [NonSerialized] Vector3 returnFrom;
             [NonSerialized] float returnStartedAt;
-            [NonSerialized] Vector3 artRestPosition;
-            [NonSerialized] float hookHeight;
-            [NonSerialized] float hookLength;
 
             public bool IsPlanted { get; private set; }
+
+            public StaffMode Mode { get; private set; } = StaffMode.Ladder;
 
             public bool IsFloating => place == StaffPlace.Floating;
 
@@ -285,6 +259,18 @@ namespace FallingWizard.Player
             public bool IsAway => IsFloating || IsWaiting;
 
             public bool IsReady => place == StaffPlace.InHand && Time.time >= readyAt;
+
+            public bool IsClimbing => IsPlanted && isClimbingUp;
+
+            public bool IsAtTop => depth <= Epsilon;
+
+            public bool IsAtBottom => depth >= reach - Epsilon;
+
+            public bool IsInSight => flight != null && flight.IsInSight;
+
+            public bool HasPole => hitbox != null;
+
+            public bool HasHook => hook != null;
 
             public PlantingSpot Spot => spot;
 
@@ -295,33 +281,25 @@ namespace FallingWizard.Player
 
             public int FloatingFacing => flight != null ? flight.Facing : facing;
 
-            public bool IsInSight => flight != null && flight.IsInSight;
-
             public Vector2 BottomEnd => (Vector2)poleTransform.position +
                                         Vector2.up * (MeasureTopAboveOrigin() - MeasureReach());
+
+            public Vector2 HangPosition => FindHangPositionAt(depth);
 
             public float HighestClimb => restPosition.y + raiseHeight + hookHeight +
                                          hookLength * Half + WielderFeetOffset;
 
+            public float FurthestMount => LipClearance + (rules != null ? rules.MountReach : 0f);
+
             public float CooldownLeft => Mathf.Max(0f, readyAt - Time.time);
 
-            public bool IsClimbing => IsPlanted && isClimbingUp;
+            public float SafeDropBonus => safeDropBonus;
 
-            public StaffMode Mode { get; private set; } = StaffMode.Ladder;
-
-            public bool HasPole => hitbox != null;
-
-            public bool IsAtTop => depth <= Epsilon;
-            public bool IsAtBottom => depth >= reach - Epsilon;
-
-            public Vector2 HangPosition => FindHangPositionAt(depth);
-
-            public bool HasHook => hook != null;
-
-
-            public float FurthestMount => lipClearance + (rules != null ? rules.mountReach : 0f);
+            public float LeanThreshold => leanThreshold;
 
             bool HasWielder => wielder != null;
+
+            bool CanPlant => HasPole && HasWielder;
 
             bool IsMounting => mountTimer >= 0f;
 
@@ -335,8 +313,6 @@ namespace FallingWizard.Player
             float WielderHeight => wielderHitbox != null ? wielderHitbox.bounds.size.y : 0f;
 
             float HangBelowTip => WielderFeetOffset + gripHeight;
-
-            ContactFilter2D GroundFilter => Layers.MakeSolidOnlyFilter(groundLayers);
 
             public void BindPole(Collider2D poleHitbox, SpriteRenderer poleVisual,
                 Collider2D hookCollider)
@@ -353,15 +329,10 @@ namespace FallingWizard.Player
                 carriedParent = poleTransform.parent;
                 sideOffset = Mathf.Abs(restPosition.x);
 
-                if (hook is BoxCollider2D hookBox)
-                    hookSideOffset = Mathf.Abs(hookBox.offset.x);
-
-                if (hitbox is BoxCollider2D carriedBox)
-                    poleBoxOffset = carriedBox.offset.x;
-
                 if (visual != null)
                     artRestPosition = visual.transform.localPosition;
 
+                MeasureBoxOffsets();
                 MeasureHook();
             }
 
@@ -376,270 +347,7 @@ namespace FallingWizard.Player
                 readyAt = 0f;
             }
 
-            public void Aim(StaffAim next)
-            {
-                if (IsPlanted || aim == next)
-                    return;
-
-                aim = next;
-                ShoulderUnlessAway();
-            }
-
-            public void Face(int wielderFacing)
-            {
-                if (IsPlanted || IsAway || wielderFacing == 0)
-                    return;
-
-                TurnTo(wielderFacing);
-            }
-
-            public void Validate()
-            {
-                slideSpeed = Mathf.Max(MinSlideSpeed, slideSpeed);
-                raiseHeight = Mathf.Max(0f, raiseHeight);
-                swingDepth = Mathf.Max(0f, swingDepth);
-                dropHoldTime = Mathf.Max(0f, dropHoldTime);
-                cooldown = Mathf.Max(0f, cooldown);
-            }
-
             public void UseRules(StaffFloating floating) => rules = floating;
-
-            public bool TryLiftOff(StaffFloating floating)
-            {
-                if (!HasPole || !HasWielder || !HasHook || IsPlanted || !IsReady)
-                    return false;
-
-                MeasureLocalBox(hitbox, out Vector2 centre, out Vector2 size);
-
-                rules = floating;
-                flight = new StaffFlight(rules, wielder, wielderHitbox, GroundFilter, centre, size);
-                flight.Begin(poleTransform.position, facing);
-
-                aim = StaffAim.Neutral;
-                ridingOffset = 0f;
-                place = StaffPlace.Floating;
-                return true;
-            }
-
-            public void Fly(Vector2 steer, float fixedDeltaTime)
-            {
-                if (!IsFloating)
-                    return;
-
-                flight.Fly(steer, fixedDeltaTime);
-                MoveTo(flight.Position);
-                TurnTo(flight.Facing);
-            }
-
-            public Bounds LookForALip(int side, float howFar)
-            {
-                Vector2 middle = LookingFrom +
-                                 new Vector2(side * howFar * rules.catchDistance, hookHeight);
-
-                return new Bounds(middle, new Vector3(0f, hookLength, 0f));
-            }
-
-            public bool HasSettledOn(PlantingSpot found, float fixedDeltaTime) =>
-                flight.HasSettledOn(found, fixedDeltaTime);
-
-            public void ForgetSpot() => flight?.ForgetSpot();
-
-            public void PlantAndWait(PlantingSpot found)
-            {
-                spot = found;
-                flight = null;
-
-                if (!spot.IsThroughPlanks)
-                    TurnTo(spot.WallSide);
-
-                PlantPoleAt(FindPoleX(spot), spot.Lip.y - MeasureTopAboveOrigin(),
-                    Quaternion.identity);
-                RideOn(FindGroundAt(spot));
-
-                swingStartedAt = Time.time;
-                swingSeconds = rules.placeSeconds;
-                isBeingPlaced = true;
-                place = StaffPlace.Waiting;
-            }
-
-            public bool TryKeepWaiting()
-            {
-                FollowCarrier();
-
-                if (MeasureDistanceToWielder() > rules.waitDistance)
-                    return false;
-
-                return carrier != null ||
-                       Physics2D.OverlapPoint(FindGroundAt(spot), GroundFilter, Overlaps) > 0;
-            }
-
-            public void IgnoreDownUntilLetGo() => isDownLeftOver = true;
-
-            public bool IsWielderBeside()
-            {
-                Bounds box = wielderHitbox.bounds;
-                float gap = Mathf.Abs(box.center.x - plantedPosition.x) - box.extents.x;
-
-                return gap <= rules.mountReach;
-            }
-
-            public bool TryFinishPlacing()
-            {
-                if (!isBeingPlaced || IsSwingingIn)
-                    return false;
-
-                isBeingPlaced = false;
-                return IsWaiting || IsPlanted;
-            }
-
-            public void CallBack()
-            {
-                if (!IsAway)
-                    return;
-
-                returnFrom = poleTransform.position;
-                returnStartedAt = Time.time;
-                LeaveThePlace(StaffPlace.Returning);
-            }
-
-            public void CallBackAtOnce()
-            {
-                if (IsPlanted || place == StaffPlace.InHand)
-                    return;
-
-                LeaveThePlace(StaffPlace.InHand);
-                ShoulderPole();
-            }
-
-            public void MeasureTouch(out Vector2 centre, out Vector2 size)
-            {
-                MeasureLocalBox(hitbox, out centre, out size);
-                centre += (Vector2)poleTransform.position;
-                size += Vector2.one * BookReach;
-            }
-
-            public bool CanHangThroughPlanks(float surfaceY, float plankBottomY, float floorBelowY) =>
-                MeasureHangReach(surfaceY, floorBelowY) > MeasureClearOfPlanks(surfaceY, plankBottomY);
-
-            public bool TryPlantAsLadder(int wielderFacing, float edgeX)
-            {
-                if (!HasPole || !HasWielder)
-                    return false;
-
-                TurnTo(wielderFacing);
-
-                float surfaceY = wielder.position.y - WielderFeetOffset;
-
-                return TryHangLadder(edgeX + facing * lipClearance, surfaceY,
-                    new Vector2(edgeX - facing * CarrierProbe, surfaceY - CarrierProbe), Epsilon);
-            }
-
-            public bool TryPlantAsClimb(int wielderFacing, Vector2 lip, Vector2 landing)
-            {
-                if (!HasPole || !HasWielder)
-                    return false;
-
-                TurnTo(wielderFacing);
-
-                anchor = new Vector2(wielder.position.x, lip.y + WielderFeetOffset);
-
-                PlantPoleAt(lip.x - facing * lipClearance, lip.y - MeasureTopAboveOrigin(),
-                    Quaternion.identity);
-
-                depth = anchor.y - wielder.position.y;
-
-                if (depth <= Epsilon)
-                {
-                    GiveUpPlanting();
-                    return false;
-                }
-
-                RideOn(new Vector2(lip.x + facing * CarrierProbe, lip.y - CarrierProbe));
-                SetUpTheClimb(landing, depth, wielder.position.x);
-                HangWielderOnTheLadder();
-                return true;
-            }
-
-            public bool TryGrabInTheAir(PlantingSpot at, Vector2 landing, float hangX,
-                float floorBelowY)
-            {
-                if (!HasPole || !HasWielder)
-                    return false;
-
-                float longest = MeasureReach() + HangBelowTip;
-                float below = at.Lip.y + WielderFeetOffset - wielder.position.y;
-
-                if (below <= Epsilon || below > longest)
-                    return false;
-
-                PlantBeside(at, hangX, below);
-
-                float deepest = at.IsThroughPlanks
-                    ? MeasureHangReach(at.Lip.y, floorBelowY)
-                    : FindReachThatFits(longest, at.Lip.y);
-
-                SetUpTheClimb(landing, Mathf.Max(depth, deepest), hangX);
-                HangWielderOnTheLadder();
-                return true;
-            }
-
-            public bool TryPlantThroughFloor(int wielderFacing, float poleX, float plankBottomY,
-                float floorBelowY)
-            {
-                if (!HasPole || !HasWielder)
-                    return false;
-
-                TurnTo(wielderFacing);
-                StartHangingAt(poleX);
-
-                float surfaceY = anchor.y - WielderFeetOffset;
-                reach = MeasureHangReach(surfaceY, floorBelowY);
-
-                return TryFinishHanging(new Vector2(poleX, surfaceY - CarrierProbe),
-                    MeasureClearOfPlanks(surfaceY, plankBottomY));
-            }
-
-            public StaffHold Slide(float lean, float fixedDeltaTime)
-            {
-                if (!IsPlanted || !HasWielder || Mode != StaffMode.Ladder)
-                    return StaffHold.LetGo;
-
-                FollowCarrier();
-
-                if (IsMounting)
-                    return Mount(fixedDeltaTime);
-
-                float pull = Mathf.Abs(lean) > leanThreshold ? lean : 0f;
-
-                depth = Mathf.Clamp(depth - pull * slideSpeed * fixedDeltaTime, 0f, reach);
-                climbHangX = Mathf.MoveTowards(climbHangX, climbSideX, slideSpeed * fixedDeltaTime);
-                wielder.MovePosition(FindHangPositionAt(depth));
-
-                if (IsAtTop && lean > leanThreshold)
-                    return LeaveByTheTop();
-
-                return LetGoIfHeldDown(lean, fixedDeltaTime);
-            }
-
-            public void Release(bool hasArrived = false)
-            {
-                bool wasLadder = IsPlanted && Mode == StaffMode.Ladder;
-                bool wasPlanted = IsPlanted;
-
-                bool hasToppedOut = hasArrived && IsPlanted && isClimbingUp && IsAtTop;
-
-                ClearPlantedState();
-                BringPoleBackToHand();
-
-                if (wasPlanted)
-                    readyAt = Time.time + cooldown;
-
-                if (!HasWielder)
-                    return;
-
-                if (wasLadder)
-                    FreeTheWielder(hasToppedOut);
-            }
 
             public void HoldPolePosition()
             {
@@ -659,6 +367,20 @@ namespace FallingWizard.Player
                     return;
                 }
 
+                SwingIntoPlace();
+            }
+
+            void MeasureBoxOffsets()
+            {
+                if (hook is BoxCollider2D hookBox)
+                    hookSideOffset = Mathf.Abs(hookBox.offset.x);
+
+                if (hitbox is BoxCollider2D carriedBox)
+                    poleBoxOffset = carriedBox.offset.x;
+            }
+
+            void SwingIntoPlace()
+            {
                 float swung = MeasureSwing();
 
                 poleTransform.SetPositionAndRotation(
@@ -666,21 +388,17 @@ namespace FallingWizard.Player
                     Quaternion.Slerp(swingFromRotation, plantedRotation, swung));
             }
 
-            void MeasureHook()
+            float MeasureSwing()
             {
-                if (hook == null)
-                    return;
+                if (!IsSwingingIn)
+                    return 1f;
 
-                MeasureLocalBox(hook, out Vector2 localCentre, out Vector2 localSize);
+                float progress = Mathf.Clamp01((Time.time - swingStartedAt) / swingSeconds);
 
-                hookHeight = hook.transform.TransformPoint(localCentre).y - poleTransform.position.y;
-                hookLength = localSize.y * Mathf.Abs(hook.transform.lossyScale.y);
-            }
+                if (progress >= 1f)
+                    swingStartedAt = NotSwinging;
 
-            void ShoulderUnlessAway()
-            {
-                if (!IsAway)
-                    ShoulderPole();
+                return Mathf.SmoothStep(0f, 1f, progress);
             }
 
             void TurnTo(int way)
@@ -697,39 +415,18 @@ namespace FallingWizard.Player
             void MoveTo(Vector2 point) =>
                 poleTransform.position = new Vector3(point.x, point.y, poleTransform.position.z);
 
-            void PlantBeside(PlantingSpot at, float hangX, float below)
+            void PlantPoleAt(float x, float y, Quaternion rotation)
             {
-                if (!at.IsThroughPlanks)
-                    TurnTo(at.WallSide);
+                if (!IsWaiting)
+                {
+                    swingFrom = poleTransform.position;
+                    swingFromRotation = poleTransform.rotation;
+                }
 
-                anchor = new Vector2(hangX, at.Lip.y + WielderFeetOffset);
-                depth = below;
+                plantedRotation = rotation;
+                plantedPosition = new Vector3(x, y, poleTransform.position.z);
 
-                PlantPoleAt(FindPoleX(at), at.Lip.y - MeasureTopAboveOrigin(), Quaternion.identity);
-                RideOn(FindGroundAt(at));
-            }
-
-            float FindPoleX(PlantingSpot at) => at.Lip.x - at.WallSide * lipClearance;
-
-            static Vector2 FindGroundAt(PlantingSpot at) =>
-                at.Lip + new Vector2(at.WallSide * CarrierProbe, -CarrierProbe);
-
-            float MeasureDistanceToWielder()
-            {
-                float height = Mathf.Clamp(wielder.position.y, spot.Lip.y - MeasureReach(), spot.Lip.y);
-                return Vector2.Distance(wielder.position, new Vector2(plantedPosition.x, height));
-            }
-
-            void LeaveThePlace(StaffPlace next)
-            {
-                place = next;
-                flight = null;
-                carrier = null;
-                isBeingPlaced = false;
-                swingStartedAt = NotSwinging;
-                aim = StaffAim.Neutral;
-                ridingOffset = 0f;
-                BobArt(0f);
+                poleTransform.SetPositionAndRotation(plantedPosition, plantedRotation);
             }
 
             void GiveUpPlanting()
@@ -741,54 +438,117 @@ namespace FallingWizard.Player
                     ShoulderPole();
             }
 
-            float MeasureHangReach(float surfaceY, float floorBelowY) =>
-                Mathf.Min(MeasureReach() + HangBelowTip, surfaceY - floorBelowY);
-
-            float MeasureClearOfPlanks(float surfaceY, float plankBottomY) =>
-                surfaceY - plankBottomY + WielderHeight + PlankClearance;
-
-            void HoverWhereItFloats()
+            float MeasureTopAboveOrigin()
             {
-                MoveTo(flight.DrawnPosition);
-                BobArt(Mathf.Sin(Time.time * rules.bobSpeed * FullCircle) * rules.bobHeight);
+                MeasureLocalBox(hitbox, out Vector2 centre, out Vector2 size);
+                float scale = Mathf.Abs(poleTransform.lossyScale.y);
+                return (centre.y + size.y * Half) * scale;
             }
 
-            void BobArt(float rise)
+            float MeasureReach()
             {
-                if (visual != null && visual.transform != poleTransform)
-                    visual.transform.localPosition = artRestPosition + Vector3.up * rise;
+                if (hitbox == null || poleTransform == null)
+                    return 0f;
+
+                MeasureLocalBox(hitbox, out _, out Vector2 size);
+                return size.y * Mathf.Abs(poleTransform.lossyScale.y);
             }
 
-            void ComeBackToTheHand()
+            void RideOn(Vector2 groundPoint)
             {
-                if (place != StaffPlace.Returning)
+                carrier = FindMovingBodyAt(groundPoint);
+
+                if (carrier != null)
+                    carrierWas = carrier.position;
+            }
+
+            static Rigidbody2D FindMovingBodyAt(Vector2 point)
+            {
+                if (Physics2D.OverlapPoint(point, GroundFilter, Overlaps) == 0)
+                    return null;
+
+                Rigidbody2D body = Overlaps[0].attachedRigidbody;
+                return body != null && body.bodyType != RigidbodyType2D.Static ? body : null;
+            }
+
+            void FollowCarrier()
+            {
+                if (carrier == null)
                     return;
 
-                float progress = rules.returnSeconds <= 0f
-                    ? 1f
-                    : Mathf.Clamp01((Time.time - returnStartedAt) / rules.returnSeconds);
+                Vector2 shift = carrier.position - carrierWas;
+                carrierWas = carrier.position;
 
-                if (progress >= 1f)
+                anchor += shift;
+                plantedPosition += (Vector3)shift;
+                swingFrom += (Vector3)shift;
+                spot.Lip += shift;
+                climbLanding += shift;
+                climbHangX += shift.x;
+                climbSideX += shift.x;
+                mountFrom += shift;
+            }
+
+            static void MeasureLocalBox(Collider2D collider2d, out Vector2 centre, out Vector2 size)
+            {
+                centre = Vector2.zero;
+                size = Vector2.zero;
+
+                if (collider2d == null)
+                    return;
+
+                if (collider2d is BoxCollider2D box)
                 {
-                    place = StaffPlace.InHand;
+                    centre = box.offset;
+                    size = box.size;
                     return;
                 }
 
-                poleTransform.position = Vector3.Lerp(returnFrom, poleTransform.position,
-                    Mathf.SmoothStep(0f, 1f, progress));
+                Bounds bounds = collider2d.bounds;
+                Transform owner = collider2d.transform;
+
+                centre = owner.InverseTransformPoint(bounds.center);
+                size = new Vector2(
+                    bounds.size.x / Mathf.Max(MinScale, Mathf.Abs(owner.lossyScale.x)),
+                    bounds.size.y / Mathf.Max(MinScale, Mathf.Abs(owner.lossyScale.y)));
             }
 
-            float MeasureSwing()
+            static bool TryFindGround(Vector2 from, Vector2 size, Vector2 direction, float distance,
+                out float groundDistance)
             {
-                if (!IsSwingingIn)
-                    return 1f;
+                groundDistance = 0f;
 
-                float progress = Mathf.Clamp01((Time.time - swingStartedAt) / swingSeconds);
+                if (Physics2D.BoxCast(from, size, 0f, direction, GroundFilter, Rays, distance) == 0)
+                    return false;
 
-                if (progress >= 1f)
-                    swingStartedAt = NotSwinging;
+                groundDistance = Rays[0].distance;
+                return groundDistance > 0f;
+            }
 
-                return Mathf.SmoothStep(0f, 1f, progress);
+            public void Aim(StaffAim next)
+            {
+                if (IsPlanted || aim == next)
+                    return;
+
+                aim = next;
+
+                if (!IsAway)
+                    ShoulderPole();
+            }
+
+            public void Face(int wielderFacing)
+            {
+                if (IsPlanted || IsAway || wielderFacing == 0)
+                    return;
+
+                TurnTo(wielderFacing);
+            }
+
+            public void MeasureTouch(out Vector2 centre, out Vector2 size)
+            {
+                MeasureLocalBox(hitbox, out centre, out size);
+                centre += (Vector2)poleTransform.position;
+                size += Vector2.one * BookReach;
             }
 
             void ShoulderPole()
@@ -842,42 +602,6 @@ namespace FallingWizard.Player
                     localSize.y * Mathf.Abs(hookTransform.lossyScale.y));
             }
 
-            static void MeasureLocalBox(Collider2D collider2d, out Vector2 centre, out Vector2 size)
-            {
-                centre = Vector2.zero;
-                size = Vector2.zero;
-
-                if (collider2d == null)
-                    return;
-
-                if (collider2d is BoxCollider2D box)
-                {
-                    centre = box.offset;
-                    size = box.size;
-                    return;
-                }
-
-                Bounds bounds = collider2d.bounds;
-                Transform owner = collider2d.transform;
-
-                centre = owner.InverseTransformPoint(bounds.center);
-                size = new Vector2(
-                    bounds.size.x / Mathf.Max(MinScale, Mathf.Abs(owner.lossyScale.x)),
-                    bounds.size.y / Mathf.Max(MinScale, Mathf.Abs(owner.lossyScale.y)));
-            }
-
-            bool TryFindGround(Vector2 from, Vector2 size, Vector2 direction, float distance,
-                out float groundDistance)
-            {
-                groundDistance = 0f;
-
-                if (Physics2D.BoxCast(from, size, 0f, direction, GroundFilter, Rays, distance) == 0)
-                    return false;
-
-                groundDistance = Rays[0].distance;
-                return groundDistance > 0f;
-            }
-
             void CarryPole()
             {
                 if (poleTransform == null)
@@ -920,14 +644,11 @@ namespace FallingWizard.Player
                     return sideOffset;
 
                 MeasureLocalBox(hitbox, out Vector2 poleBox, out Vector2 poleSize);
-                MeasureLocalBox(wielderHitbox, out Vector2 hullBox, out Vector2 hullSize);
 
                 float boxAhead = poleBox.x * facing;
                 float travel = sideOffset + boxAhead;
-                float soles = hullBox.y - hullSize.y * Half + FloorSlack;
-                float tip = restPosition.y + poleBox.y + poleSize.y * Half;
 
-                if (travel <= Epsilon || tip <= soles + Epsilon)
+                if (travel <= Epsilon || !TryMeasureCarrySpan(poleBox, poleSize, out float soles, out float tip))
                     return sideOffset;
 
                 Vector2 from = poleTransform.parent.TransformPoint(
@@ -935,8 +656,7 @@ namespace FallingWizard.Player
 
                 var probe = new Vector2(poleSize.x, tip - soles);
 
-                if (!TryFindGround(from, probe, new Vector2(facing, 0f), travel,
-                        out float wallDistance))
+                if (!TryFindGround(from, probe, new Vector2(facing, 0f), travel, out float wallDistance))
                     return sideOffset;
 
                 return Mathf.Clamp(wallDistance - boxAhead, 0f, sideOffset);
@@ -949,6 +669,319 @@ namespace FallingWizard.Player
 
                 return poleTransform.parent != null &&
                        wielderHitbox.transform == poleTransform.parent;
+            }
+
+            bool TryMeasureCarrySpan(Vector2 poleBox, Vector2 poleSize, out float soles, out float tip)
+            {
+                MeasureLocalBox(wielderHitbox, out Vector2 hullBox, out Vector2 hullSize);
+
+                soles = hullBox.y - hullSize.y * Half + FloorSlack;
+                tip = restPosition.y + poleBox.y + poleSize.y * Half;
+
+                return tip > soles + Epsilon;
+            }
+
+            void MeasureHook()
+            {
+                if (hook == null)
+                    return;
+
+                MeasureLocalBox(hook, out Vector2 localCentre, out Vector2 localSize);
+
+                hookHeight = hook.transform.TransformPoint(localCentre).y - poleTransform.position.y;
+                hookLength = localSize.y * Mathf.Abs(hook.transform.lossyScale.y);
+            }
+
+            void BringPoleBackToHand()
+            {
+                if (poleTransform != null)
+                {
+                    poleTransform.localRotation = Quaternion.identity;
+
+                    if (poleTransform.parent != carriedParent)
+                        poleTransform.SetParent(carriedParent, false);
+                }
+
+                plantedRotation = Quaternion.identity;
+                Mode = StaffMode.Ladder;
+                ShoulderPole();
+            }
+
+            public bool TryLiftOff(StaffFloating floating)
+            {
+                if (!CanPlant || !HasHook || IsPlanted || !IsReady)
+                    return false;
+
+                MeasureLocalBox(hitbox, out Vector2 centre, out Vector2 size);
+
+                rules = floating;
+                flight = new StaffFlight(rules, wielder, wielderHitbox, GroundFilter, centre, size);
+                flight.Begin(poleTransform.position, facing);
+
+                aim = StaffAim.Neutral;
+                ridingOffset = 0f;
+                place = StaffPlace.Floating;
+                return true;
+            }
+
+            public void Fly(Vector2 steer, float fixedDeltaTime)
+            {
+                if (!IsFloating)
+                    return;
+
+                flight.Fly(steer, fixedDeltaTime);
+                MoveTo(flight.Position);
+                TurnTo(flight.Facing);
+            }
+
+            public Bounds LookForALip(int side, float howFar)
+            {
+                Vector2 middle = LookingFrom +
+                                 new Vector2(side * howFar * rules.CatchDistance, hookHeight);
+
+                return new Bounds(middle, new Vector3(0f, hookLength, 0f));
+            }
+
+            public bool HasSettledOn(PlantingSpot found, float fixedDeltaTime) =>
+                flight.HasSettledOn(found, fixedDeltaTime);
+
+            public void ForgetSpot() => flight?.ForgetSpot();
+
+            public void PlantAndWait(PlantingSpot found)
+            {
+                spot = found;
+                flight = null;
+
+                if (!spot.IsThroughPlanks)
+                    TurnTo(spot.WallSide);
+
+                PlantPoleAt(FindPoleX(spot), spot.Lip.y - MeasureTopAboveOrigin(),
+                    Quaternion.identity);
+                RideOn(FindGroundAt(spot));
+
+                swingStartedAt = Time.time;
+                swingSeconds = rules.PlaceSeconds;
+                isBeingPlaced = true;
+                place = StaffPlace.Waiting;
+            }
+
+            public bool TryKeepWaiting()
+            {
+                FollowCarrier();
+
+                if (MeasureDistanceToWielder() > rules.WaitDistance)
+                    return false;
+
+                return carrier != null ||
+                       Physics2D.OverlapPoint(FindGroundAt(spot), GroundFilter, Overlaps) > 0;
+            }
+
+            public bool IsWielderBeside()
+            {
+                Bounds box = wielderHitbox.bounds;
+                float gap = Mathf.Abs(box.center.x - plantedPosition.x) - box.extents.x;
+
+                return gap <= rules.MountReach;
+            }
+
+            public bool TryFinishPlacing()
+            {
+                if (!isBeingPlaced || IsSwingingIn)
+                    return false;
+
+                isBeingPlaced = false;
+                return IsWaiting || IsPlanted;
+            }
+
+            public void CallBack()
+            {
+                if (!IsAway)
+                    return;
+
+                returnFrom = poleTransform.position;
+                returnStartedAt = Time.time;
+                LeaveThePlace(StaffPlace.Returning);
+            }
+
+            public void CallBackAtOnce()
+            {
+                if (IsPlanted || place == StaffPlace.InHand)
+                    return;
+
+                LeaveThePlace(StaffPlace.InHand);
+                ShoulderPole();
+            }
+
+            float FindPoleX(PlantingSpot at) => at.Lip.x - at.WallSide * LipClearance;
+
+            static Vector2 FindGroundAt(PlantingSpot at) =>
+                at.Lip + new Vector2(at.WallSide * CarrierProbe, -CarrierProbe);
+
+            float MeasureDistanceToWielder()
+            {
+                float height = Mathf.Clamp(wielder.position.y, spot.Lip.y - MeasureReach(), spot.Lip.y);
+                return Vector2.Distance(wielder.position, new Vector2(plantedPosition.x, height));
+            }
+
+            void LeaveThePlace(StaffPlace next)
+            {
+                place = next;
+                flight = null;
+                carrier = null;
+                isBeingPlaced = false;
+                swingStartedAt = NotSwinging;
+                aim = StaffAim.Neutral;
+                ridingOffset = 0f;
+                BobArt(0f);
+            }
+
+            void HoverWhereItFloats()
+            {
+                MoveTo(flight.DrawnPosition);
+                BobArt(Mathf.Sin(Time.time * rules.BobSpeed * FullCircle) * rules.BobHeight);
+            }
+
+            void BobArt(float rise)
+            {
+                if (visual != null && visual.transform != poleTransform)
+                    visual.transform.localPosition = artRestPosition + Vector3.up * rise;
+            }
+
+            void ComeBackToTheHand()
+            {
+                if (place != StaffPlace.Returning)
+                    return;
+
+                float progress = rules.ReturnSeconds <= 0f
+                    ? 1f
+                    : Mathf.Clamp01((Time.time - returnStartedAt) / rules.ReturnSeconds);
+
+                if (progress >= 1f)
+                {
+                    place = StaffPlace.InHand;
+                    return;
+                }
+
+                poleTransform.position = Vector3.Lerp(returnFrom, poleTransform.position,
+                    Mathf.SmoothStep(0f, 1f, progress));
+            }
+
+            public void IgnoreDownUntilLetGo() => isDownLeftOver = true;
+
+            public bool CanHangThroughPlanks(float surfaceY, float plankBottomY, float floorBelowY) =>
+                MeasureHangReach(surfaceY, floorBelowY) > MeasureClearOfPlanks(surfaceY, plankBottomY);
+
+            public bool TryPlantAsLadder(int wielderFacing, float edgeX)
+            {
+                if (!CanPlant)
+                    return false;
+
+                TurnTo(wielderFacing);
+
+                float surfaceY = wielder.position.y - WielderFeetOffset;
+
+                return TryHangLadder(edgeX + facing * LipClearance, surfaceY,
+                    new Vector2(edgeX - facing * CarrierProbe, surfaceY - CarrierProbe), Epsilon);
+            }
+
+            public bool TryPlantAsClimb(int wielderFacing, Vector2 lip, Vector2 landing)
+            {
+                if (!CanPlant)
+                    return false;
+
+                TurnTo(wielderFacing);
+                anchor = new Vector2(wielder.position.x, lip.y + WielderFeetOffset);
+                PlantPoleAt(lip.x - facing * LipClearance, lip.y - MeasureTopAboveOrigin(),
+                    Quaternion.identity);
+                depth = anchor.y - wielder.position.y;
+
+                if (depth <= Epsilon)
+                {
+                    GiveUpPlanting();
+                    return false;
+                }
+
+                RideOn(new Vector2(lip.x + facing * CarrierProbe, lip.y - CarrierProbe));
+                SetUpTheClimb(landing, depth, wielder.position.x);
+                HangWielderOnTheLadder();
+                return true;
+            }
+
+            public bool TryGrabInTheAir(PlantingSpot at, Vector2 landing, float hangX,
+                float floorBelowY)
+            {
+                if (!CanPlant)
+                    return false;
+
+                float longest = MeasureReach() + HangBelowTip;
+                float below = at.Lip.y + WielderFeetOffset - wielder.position.y;
+
+                if (below <= Epsilon || below > longest)
+                    return false;
+
+                PlantBeside(at, hangX, below);
+
+                float deepest = at.IsThroughPlanks
+                    ? MeasureHangReach(at.Lip.y, floorBelowY)
+                    : FindReachThatFits(longest, at.Lip.y);
+
+                SetUpTheClimb(landing, Mathf.Max(depth, deepest), hangX);
+                HangWielderOnTheLadder();
+                return true;
+            }
+
+            public bool TryPlantThroughFloor(int wielderFacing, float poleX, float plankBottomY,
+                float floorBelowY)
+            {
+                if (!CanPlant)
+                    return false;
+
+                TurnTo(wielderFacing);
+                StartHangingAt(poleX);
+
+                float surfaceY = anchor.y - WielderFeetOffset;
+                reach = MeasureHangReach(surfaceY, floorBelowY);
+
+                return TryFinishHanging(new Vector2(poleX, surfaceY - CarrierProbe),
+                    MeasureClearOfPlanks(surfaceY, plankBottomY));
+            }
+
+            public StaffHold Slide(float lean, float fixedDeltaTime)
+            {
+                if (!IsPlanted || !HasWielder || Mode != StaffMode.Ladder)
+                    return StaffHold.LetGo;
+
+                FollowCarrier();
+
+                if (IsMounting)
+                    return Mount(fixedDeltaTime);
+
+                float pull = Mathf.Abs(lean) > leanThreshold ? lean : 0f;
+
+                depth = Mathf.Clamp(depth - pull * slideSpeed * fixedDeltaTime, 0f, reach);
+                climbHangX = Mathf.MoveTowards(climbHangX, climbSideX, slideSpeed * fixedDeltaTime);
+                wielder.MovePosition(FindHangPositionAt(depth));
+
+                if (IsAtTop && lean > leanThreshold)
+                    return LeaveByTheTop();
+
+                return LetGoIfHeldDown(lean, fixedDeltaTime);
+            }
+
+            public void Release(bool hasArrived = false)
+            {
+                bool wasPlanted = IsPlanted;
+                bool wasLadder = wasPlanted && Mode == StaffMode.Ladder;
+                bool hasToppedOut = hasArrived && wasPlanted && isClimbingUp && IsAtTop;
+
+                ClearPlantedState();
+                BringPoleBackToHand();
+
+                if (wasPlanted)
+                    readyAt = Time.time + cooldown;
+
+                if (HasWielder && wasLadder)
+                    FreeTheWielder(hasToppedOut);
             }
 
             bool TryHangLadder(float poleX, float clearBelowY, Vector2 groundPoint, float leastReach)
@@ -969,49 +1002,6 @@ namespace FallingWizard.Player
                 PlantPoleAt(poleX, surfaceY - MeasureTopAboveOrigin(), Quaternion.identity);
             }
 
-            bool TryFinishHanging(Vector2 groundPoint, float leastReach)
-            {
-                if (reach <= leastReach)
-                {
-                    GiveUpPlanting();
-                    return false;
-                }
-
-                RideOn(groundPoint);
-                HangWielderOnTheLadder();
-                return true;
-            }
-
-            float MeasureTopAboveOrigin()
-            {
-                MeasureLocalBox(hitbox, out Vector2 centre, out Vector2 size);
-                float scale = Mathf.Abs(poleTransform.lossyScale.y);
-                return (centre.y + size.y * Half) * scale;
-            }
-
-            void PlantPoleAt(float x, float y, Quaternion rotation)
-            {
-                if (!IsWaiting)
-                {
-                    swingFrom = poleTransform.position;
-                    swingFromRotation = poleTransform.rotation;
-                }
-
-                plantedRotation = rotation;
-                plantedPosition = new Vector3(x, y, poleTransform.position.z);
-
-                poleTransform.SetPositionAndRotation(plantedPosition, plantedRotation);
-            }
-
-            float MeasureReach()
-            {
-                if (hitbox == null || poleTransform == null)
-                    return 0f;
-
-                MeasureLocalBox(hitbox, out _, out Vector2 size);
-                return size.y * Mathf.Abs(poleTransform.lossyScale.y);
-            }
-
             float FindReachThatFits(float rawReach, float clearBelowY)
             {
                 if (rawReach <= Epsilon)
@@ -1028,21 +1018,17 @@ namespace FallingWizard.Player
                 return Mathf.Clamp(surfaceY - Rays[0].point.y, 0f, rawReach);
             }
 
-            void RideOn(Vector2 groundPoint)
+            bool TryFinishHanging(Vector2 groundPoint, float leastReach)
             {
-                carrier = FindMovingBodyAt(groundPoint);
+                if (reach <= leastReach)
+                {
+                    GiveUpPlanting();
+                    return false;
+                }
 
-                if (carrier != null)
-                    carrierWas = carrier.position;
-            }
-
-            Rigidbody2D FindMovingBodyAt(Vector2 point)
-            {
-                if (Physics2D.OverlapPoint(point, GroundFilter, Overlaps) == 0)
-                    return null;
-
-                Rigidbody2D body = Overlaps[0].attachedRigidbody;
-                return body != null && body.bodyType != RigidbodyType2D.Static ? body : null;
+                RideOn(groundPoint);
+                HangWielderOnTheLadder();
+                return true;
             }
 
             void HangWielderOnTheLadder()
@@ -1080,23 +1066,23 @@ namespace FallingWizard.Player
                 dropTimer = -dropHoldTime;
             }
 
-            void FollowCarrier()
+            void PlantBeside(PlantingSpot at, float hangX, float below)
             {
-                if (carrier == null)
-                    return;
+                if (!at.IsThroughPlanks)
+                    TurnTo(at.WallSide);
 
-                Vector2 shift = carrier.position - carrierWas;
-                carrierWas = carrier.position;
+                anchor = new Vector2(hangX, at.Lip.y + WielderFeetOffset);
+                depth = below;
 
-                anchor += shift;
-                plantedPosition += (Vector3)shift;
-                swingFrom += (Vector3)shift;
-                spot.Lip += shift;
-                climbLanding += shift;
-                climbHangX += shift.x;
-                climbSideX += shift.x;
-                mountFrom += shift;
+                PlantPoleAt(FindPoleX(at), at.Lip.y - MeasureTopAboveOrigin(), Quaternion.identity);
+                RideOn(FindGroundAt(at));
             }
+
+            float MeasureHangReach(float surfaceY, float floorBelowY) =>
+                Mathf.Min(MeasureReach() + HangBelowTip, surfaceY - floorBelowY);
+
+            float MeasureClearOfPlanks(float surfaceY, float plankBottomY) =>
+                surfaceY - plankBottomY + WielderHeight + PlankClearance;
 
             StaffHold Mount(float fixedDeltaTime)
             {
@@ -1164,19 +1150,14 @@ namespace FallingWizard.Player
                 bool isPushingDown = lean < -leanThreshold;
                 isDownLeftOver &= isPushingDown;
 
-                if (IsAtBottom && isPushingDown && !isDownLeftOver)
-                {
-                    dropTimer += fixedDeltaTime;
-
-                    if (dropTimer >= dropHoldTime)
-                        return StaffHold.LetGo;
-                }
-                else
+                if (!IsAtBottom || !isPushingDown || isDownLeftOver)
                 {
                     dropTimer = 0f;
+                    return StaffHold.Holding;
                 }
 
-                return StaffHold.Holding;
+                dropTimer += fixedDeltaTime;
+                return dropTimer >= dropHoldTime ? StaffHold.LetGo : StaffHold.Holding;
             }
 
             void ClearPlantedState()
@@ -1194,21 +1175,6 @@ namespace FallingWizard.Player
                 isDownLeftOver = false;
             }
 
-            void BringPoleBackToHand()
-            {
-                if (poleTransform != null)
-                {
-                    poleTransform.localRotation = Quaternion.identity;
-
-                    if (poleTransform.parent != carriedParent)
-                        poleTransform.SetParent(carriedParent, false);
-                }
-
-                plantedRotation = Quaternion.identity;
-                Mode = StaffMode.Ladder;
-                ShoulderPole();
-            }
-
             void FreeTheWielder(bool hasToppedOut)
             {
                 if (hasToppedOut && IsLandingClear())
@@ -1220,19 +1186,21 @@ namespace FallingWizard.Player
 
             public void DrawGizmos()
             {
-                if (poleTransform == null)
+                if (poleTransform == null || IsAway)
                     return;
 
-                if (IsAway)
-                    return;
-
-                if (!IsPlanted)
+                if (IsPlanted)
                 {
-                    DrawCarryGizmos();
-                    DrawRaiseGizmos();
+                    DrawLadderGizmos();
                     return;
                 }
 
+                DrawCarryGizmos();
+                DrawRaiseGizmos();
+            }
+
+            void DrawLadderGizmos()
+            {
                 if (Mode != StaffMode.Ladder)
                     return;
 
@@ -1250,15 +1218,9 @@ namespace FallingWizard.Player
 
                 MeasureLocalBox(hitbox, out Vector2 poleBox, out Vector2 poleSize);
 
-                Vector3 authored = poleTransform.parent.TransformPoint(new Vector3(
-                    sideOffset * facing + poleBox.x,
-                    restPosition.y + ridingOffset + poleBox.y,
-                    restPosition.z));
-
-                Vector3 actual = poleTransform.parent.TransformPoint(new Vector3(
-                    poleTransform.localPosition.x + poleBox.x,
-                    poleTransform.localPosition.y + poleBox.y,
-                    restPosition.z));
+                Vector3 authored = ToCarrierSpace(sideOffset * facing, restPosition.y + ridingOffset, poleBox);
+                Vector3 actual = ToCarrierSpace(poleTransform.localPosition.x, poleTransform.localPosition.y,
+                    poleBox);
 
                 Gizmos.color = Color.grey;
                 Gizmos.DrawWireCube(authored, poleSize);
@@ -1267,6 +1229,9 @@ namespace FallingWizard.Player
                 Gizmos.DrawWireCube(actual, poleSize);
                 Gizmos.DrawLine(authored, actual);
             }
+
+            Vector3 ToCarrierSpace(float x, float y, Vector2 poleBox) =>
+                poleTransform.parent.TransformPoint(new Vector3(x + poleBox.x, y + poleBox.y, restPosition.z));
 
             void DrawRaiseGizmos()
             {

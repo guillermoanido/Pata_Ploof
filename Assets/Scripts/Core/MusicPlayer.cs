@@ -3,18 +3,14 @@ using UnityEngine.SceneManagement;
 
 namespace FallingWizard.Core
 {
+    [RequireComponent(typeof(AudioSource))]
     public class MusicPlayer : MonoBehaviour
     {
         const string PrefabName = "Music Player";
 
-        [Tooltip("The song looped through the levels, carrying on from one level to the next.")]
-        public AudioClip song;
-
-        [Tooltip("The song's loudness, before the Volume setting.")]
-        [Range(0f, 1f)] public float loudness = 0.6f;
-
+        [Header("Scenes")]
         [Tooltip("Scenes where the music stops; leaving one starts the song again from the top.")]
-        public string[] silentScenes = { "Main Menu", "Cutscene" };
+        [SerializeField] string[] silentScenes = { "Main Menu", "Cutscene" };
 
         static MusicPlayer instance;
 
@@ -40,11 +36,7 @@ namespace FallingWizard.Core
 
         void Awake()
         {
-            speaker = gameObject.AddComponent<AudioSource>();
-            speaker.clip = song;
-            speaker.loop = true;
-            speaker.volume = loudness;
-            speaker.playOnAwake = false;
+            speaker = GetComponent<AudioSource>();
             speaker.ignoreListenerPause = true;
         }
 
@@ -56,7 +48,7 @@ namespace FallingWizard.Core
         {
             if (IsSilent(scene.name))
                 speaker.Stop();
-            else if (!speaker.isPlaying && song != null)
+            else if (!speaker.isPlaying && speaker.clip != null)
                 speaker.Play();
         }
 

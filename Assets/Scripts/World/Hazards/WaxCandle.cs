@@ -9,29 +9,29 @@ namespace FallingWizard.World
     {
         const float ShortestGap = 0.1f;
 
-        const float LongestFallShown = 30f;
-
         const float SpoutMarkerRadius = 0.15f;
 
         static readonly Color SpoutColour = new Color(1f, 0.78f, 0.35f);
 
         static readonly List<RaycastHit2D> Hits = new List<RaycastHit2D>();
 
-        [Header("Dripping")]
-        [Tooltip("The wax drop prefab this candle drips. Empty drips nothing.")]
-        public WaxDrop dropPrefab;
+        [Header("Drip")]
+        [Tooltip("The wax drop prefab this candle drips; empty drips nothing.")]
+        [SerializeField] WaxDrop dropPrefab;
 
         [Tooltip("Seconds from one drop forming to the next.")]
-        [Min(ShortestGap)] public float secondsBetweenDrops = 2.5f;
+        [Min(ShortestGap)] [SerializeField] float secondsBetweenDrops = 2.5f;
 
+        [Header("Timing")]
         [Tooltip("Where in its rhythm it starts, as a fraction of the gap between drops.")]
-        [Range(0f, 1f)] public float phase = 0f;
+        [Range(0f, 1f)] [SerializeField] float phase = 0f;
 
         [Tooltip("Seconds it waits after the level begins before dripping, on top of Phase.")]
-        [Min(0f)] public float startDelaySeconds = 0f;
+        [Min(0f)] [SerializeField] float startDelaySeconds = 0f;
 
-        [Tooltip("Where drops form, relative to the candle. Keep it out past any floor.")]
-        public Vector2 spoutOffset = new Vector2(0f, -0.5f);
+        [Header("Placement")]
+        [Tooltip("Where drops form, relative to the candle; keep it out past any floor.")]
+        [SerializeField] Vector2 spoutOffset = new Vector2(0f, -0.5f);
 
         [NonSerialized] float clock;
 
@@ -68,27 +68,16 @@ namespace FallingWizard.World
         void OnDrawGizmosSelected()
         {
             Vector3 spout = Spout;
-            float reach = dropPrefab != null ? dropPrefab.maxFallDistance : LongestFallShown;
-            Vector3 landing = spout + Vector3.down * reach;
+            Vector3 landing = spout + Vector3.down * WaxDrop.MaxFallDistance;
 
-            ContactFilter2D ground = Layers.MakeSolidOnlyFilter(PickGroundLayers());
+            ContactFilter2D ground = Layers.MakeSolidOnlyFilter(Layers.GroundMask);
 
-            if (Physics2D.Raycast(spout, Vector2.down, ground, Hits, reach) > 0)
+            if (Physics2D.Raycast(spout, Vector2.down, ground, Hits, WaxDrop.MaxFallDistance) > 0)
                 landing.y = Hits[0].point.y;
 
             Gizmos.color = SpoutColour;
             Gizmos.DrawWireSphere(spout, SpoutMarkerRadius);
             Gizmos.DrawLine(spout, landing);
-        }
-
-        LayerMask PickGroundLayers()
-        {
-            LayerMask ground = Layers.GroundMask;
-
-            if (dropPrefab != null)
-                ground = dropPrefab.groundLayers;
-
-            return ground;
         }
     }
 }

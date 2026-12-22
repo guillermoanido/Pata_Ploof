@@ -15,18 +15,18 @@ namespace FallingWizard.UI
 
         const float LastFrame = 1f;
 
-        [Tooltip("Brings the screen in; confirm skips to the end. Timings are in its clip.")]
-        public Animator reveal;
+        [Tooltip("Seconds the finished screen waits before carrying on by itself; 0 waits forever.")]
+        [Min(0f)] [SerializeField] float closeAfterSeconds;
 
-        [Tooltip("Panel showing what was found in the level.")]
-        public LevelFindings tally;
+        [Header("Rig")]
+        [Tooltip("Plays the reveal, whose clip holds every timing; confirm skips to its end.")]
+        [SerializeField] Animator reveal;
 
-        [Tooltip("Leaves the screen. The reveal keeps it disabled until everything is shown.")]
-        public Button continueButton;
+        [Tooltip("The panel that lists what was found in the level.")]
+        [SerializeField] LevelFindings tally;
 
-        [Tooltip("Seconds the finished screen waits for the button before it carries on by " +
-                 "itself. 0 waits for as long as it takes.")]
-        [Min(0f)] public float closeAfterSeconds;
+        [Tooltip("Leaves the screen; the reveal keeps it disabled until everything is shown.")]
+        [SerializeField] Button continueButton;
 
         Action whenClosed;
         float waitedForTheButton;
@@ -67,7 +67,7 @@ namespace FallingWizard.UI
             continueButton.onClick.AddListener(Close);
 
             tally.Show(Loc.Get(Loc.Keys.CompleteFound), level, true);
-            tally.title.gameObject.SetActive(level != null && level.things.Count > 0);
+            tally.ShowTitle(level != null && level.things.Count > 0);
         }
 
         void SkipTheRevealIfAsked()

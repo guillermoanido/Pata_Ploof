@@ -6,9 +6,9 @@ namespace FallingWizard.Player
     [CreateAssetMenu(menuName = "Falling Wizard/Abilities/Mage Hand", fileName = "Mage Hand")]
     public class MageHandAbility : Ability
     {
-        const float ShortestGrasp = 0.5f;
-
         public const float LongestGrasp = 6f;
+
+        const float ShortestGrasp = 0.5f;
 
         const float WidestSwing = 89f;
 
@@ -22,22 +22,21 @@ namespace FallingWizard.Player
 
         const float Half = 0.5f;
 
-        [Header("Grasp")]
-        [Tooltip("How far away a hand can catch the wizard, in boxes, unless the hand sets its " +
-                 "own. Walls block it.")]
-        [Range(ShortestGrasp, LongestGrasp)] public float graspRange = 3.25f;
+        [Header("Mage Hand")]
+        [Tooltip("How far away a hand can catch the wizard, in boxes, unless the hand sets its own; walls block it.")]
+        [Range(ShortestGrasp, LongestGrasp)] [SerializeField] float graspRange = 3.25f;
 
-        [Tooltip("How much nearer a hand straight ahead counts when two are in reach, in boxes. " +
-                 "0 takes the nearest.")]
-        [Range(0f, StrongestPull)] public float headingPull = 2f;
+        [Tooltip("How much nearer a hand straight ahead counts when two are in reach, in boxes; 0 takes the nearest.")]
+        [Range(0f, StrongestPull)] [SerializeField] float headingPull = 2f;
 
-        [Tooltip("Pressing again while hanging lets go, or swings to a hand ahead. Off: only " +
-                 "Jump lets go.")]
-        public bool pressAgainToLetGo = true;
+        [Tooltip("Pressing again while hanging lets go or swings to a hand ahead; off leaves letting go to Jump.")]
+        [SerializeField] bool pressAgainToLetGo = true;
 
-        [Header("Ranks")]
-        [Tooltip("One block per rank. Element 0 is what learning it gives you.")]
-        public Tier[] tiers = { new Tier() };
+        [Header("Per Rank")]
+        [Tooltip("One block per rank: element 0 is the spell as learned, then one per upgrade.")]
+        [SerializeField] Tier[] tiers = { new Tier() };
+
+        public float GraspRange => graspRange;
 
         public override bool CanCast(PlayerLogic wizard) =>
             (wizard.IsOnVine && pressAgainToLetGo) || FindHandToGrab(wizard) != null;
@@ -91,21 +90,15 @@ namespace FallingWizard.Player
             return new PlayerLogic.Vine.Hold
             {
                 Anchor = hand.Knot,
-                Length = hand.length,
+                Length = hand.Length,
 
-                MaxSwingDegrees = Mathf.Min(hand.maxSwing, tier.maxSwing),
-                ClimbSpeed = tier.climbSpeed,
+                MaxSwingDegrees = Mathf.Min(hand.MaxSwing, tier.MaxSwing),
+                ClimbSpeed = tier.ClimbSpeed,
                 Reach = ReachOf(hand),
             };
         }
 
-        protected override void Validate()
-        {
-            graspRange = Mathf.Clamp(graspRange, ShortestGrasp, LongestGrasp);
-            headingPull = Mathf.Clamp(headingPull, 0f, StrongestPull);
-
-            ValidateTiers(tiers);
-        }
+        protected override void Validate() => ValidateTiers(tiers);
 
         protected override void CleanUp(PlayerLogic wizard) => wizard.LetGoOfVine();
 
@@ -144,7 +137,7 @@ namespace FallingWizard.Player
         }
 
         float ReachOf(MagicHand hand) =>
-            hand.graspRange > 0f ? Mathf.Max(ShortestGrasp, hand.graspRange) : graspRange;
+            hand.GraspRange > 0f ? Mathf.Max(ShortestGrasp, hand.GraspRange) : graspRange;
 
         static Vector2 FindHeading(PlayerLogic wizard)
         {
@@ -162,7 +155,7 @@ namespace FallingWizard.Player
 
         static Vector2 FindWayTo(PlayerLogic wizard, MagicHand hand)
         {
-            Vector2 middle = hand.Knot + Vector2.down * (hand.length * Half);
+            Vector2 middle = hand.Knot + Vector2.down * (hand.Length * Half);
 
             return (middle - wizard.movement.Position).normalized;
         }
@@ -177,7 +170,7 @@ namespace FallingWizard.Player
             hand.IsBeingRidden || IsResting(wizard, hand);
 
         bool IsResting(PlayerLogic wizard, MagicHand hand) =>
-            wizard.vine.HasJustLeft(hand.Knot, PickTier(tiers, wizard).sameHandCooldown);
+            wizard.vine.HasJustLeft(hand.Knot, PickTier(tiers, wizard).SameHandCooldown);
 
         bool IsReadyInASlot(PlayerLogic wizard)
         {
@@ -215,25 +208,22 @@ namespace FallingWizard.Player
         }
 
         [System.Serializable]
-        public class Tier : ITier
+        public class Tier
         {
-            [Tooltip("How far the hand swings either side of straight down, in degrees.")]
-            [Range(0f, WidestSwing)] public float maxSwing = 30f;
+            [Tooltip("How far the hand swings either side of straight down at this rank, in degrees.")]
+            [Range(0f, WidestSwing)] [SerializeField] float maxSwing = 30f;
 
-            [Tooltip("Climbing up and down, in boxes per second. 0 means you cannot - that is " +
-                     "rank 1, and unlocking it is the upgrade.")]
-            [Min(0f)] public float climbSpeed = 0f;
+            [Tooltip("Climbing speed up and down the hand at this rank, in boxes per second; 0 means no climbing.")]
+            [Min(0f)] [SerializeField] float climbSpeed = 0f;
 
-            [Tooltip("Seconds before the same Magic Hand can be grabbed again. 0 allows it at " +
-                     "once.")]
-            [Min(0f)] public float sameHandCooldown = 2f;
+            [Tooltip("Seconds before the same Magic Hand can be grabbed again at this rank; 0 allows it at once.")]
+            [Min(0f)] [SerializeField] float sameHandCooldown = 2f;
 
-            public void Validate()
-            {
-                maxSwing = Mathf.Clamp(maxSwing, 0f, WidestSwing);
-                climbSpeed = Mathf.Max(0f, climbSpeed);
-                sameHandCooldown = Mathf.Max(0f, sameHandCooldown);
-            }
+            public float MaxSwing => maxSwing;
+
+            public float ClimbSpeed => climbSpeed;
+
+            public float SameHandCooldown => sameHandCooldown;
         }
 
         class Tell

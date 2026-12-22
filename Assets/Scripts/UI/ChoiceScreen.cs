@@ -11,13 +11,14 @@ namespace FallingWizard.UI
         const string PrefabName = "Choice Screen";
 
         [Header("Rig")]
-        public TextMeshProUGUI title;
+        [Tooltip("The question at the top.")]
+        [SerializeField] TextMeshProUGUI title;
 
-        [Tooltip("Hidden when a question has no blurb.")]
-        public TextMeshProUGUI blurb;
+        [Tooltip("The words under the question, hidden when there are none.")]
+        [SerializeField] TextMeshProUGUI blurb;
 
-        [Tooltip("The answer button copied once per answer; restyle it and every answer follows.")]
-        public Button choiceTemplate;
+        [Tooltip("The answer button, copied once per answer, so restyling it restyles them all.")]
+        [SerializeField] Button choiceTemplate;
 
         bool hasFocusedAChoice;
 

@@ -7,18 +7,19 @@ namespace FallingWizard.Core
     {
         const string ResourcePath = "Potion Hunt";
 
-        [Tooltip("Potions to find in the whole tower; finding them all gives the reward. Keep it " +
-                 "equal to the Potion prefabs placed (Play warns if not). 0 switches the hunt off.")]
-        [Min(0)] public int total = 9;
+        [Header("Hunt")]
+        [Tooltip("Potions to find in the whole tower for the reward; 0 switches the hunt off.")]
+        [SerializeField, Min(0)] int total = 9;
 
+        [Header("Reward")]
         [Tooltip("Golden hearts kept on every run once every potion is found.")]
-        [Min(0)] public int rewardHearts = 1;
+        [SerializeField, Min(0)] int rewardHearts = 1;
 
         static PotionHunt loaded;
 
-        public static int Total => Load() != null ? Load().total : 0;
+        public static int Total => Load() != null ? loaded.total : 0;
 
-        public static int RewardHearts => Load() != null ? Load().rewardHearts : 0;
+        public static int RewardHearts => Load() != null ? loaded.rewardHearts : 0;
 
         static PotionHunt Load()
         {

@@ -7,12 +7,10 @@ namespace FallingWizard.UI
     [RequireComponent(typeof(RectTransform))]
     public class GrowWithText : MonoBehaviour
     {
-        [Tooltip("Fraction of the Text Size setting this box grows by: 1 as much as the text, 0 " +
-                 "not at all.")]
-        [Range(0f, 1f)] public float share = 0.5f;
+        const float ScreenMargin = 16f;
 
-        [Tooltip("Room kept between this box and the screen edge, in canvas pixels.")]
-        [Min(0f)] public float screenMargin = 16f;
+        [Tooltip("How much this box grows with the Text Size setting: 1 as much as the text, 0 not at all.")]
+        [Range(0f, 1f)] [SerializeField] float share = 0.5f;
 
         RectTransform screen;
         Vector2 grewForScreen;
@@ -78,10 +76,10 @@ namespace FallingWizard.UI
             Vector2 pivot = ScreenArea.InverseTransformPoint(own.position);
             float unit = own.parent.lossyScale.x / ScreenArea.lossyScale.x * restScale.x;
 
-            float fit = Reach(pivot.x - room.xMin - screenMargin, -box.xMin * unit);
-            fit = Mathf.Min(fit, Reach(room.xMax - screenMargin - pivot.x, box.xMax * unit));
-            fit = Mathf.Min(fit, Reach(pivot.y - room.yMin - screenMargin, -box.yMin * unit));
-            return Mathf.Min(fit, Reach(room.yMax - screenMargin - pivot.y, box.yMax * unit));
+            float fit = Reach(pivot.x - room.xMin - ScreenMargin, -box.xMin * unit);
+            fit = Mathf.Min(fit, Reach(room.xMax - ScreenMargin - pivot.x, box.xMax * unit));
+            fit = Mathf.Min(fit, Reach(pivot.y - room.yMin - ScreenMargin, -box.yMin * unit));
+            return Mathf.Min(fit, Reach(room.yMax - ScreenMargin - pivot.y, box.yMax * unit));
         }
 
         RectTransform FindScreen()

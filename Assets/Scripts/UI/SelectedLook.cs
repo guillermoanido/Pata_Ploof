@@ -6,13 +6,11 @@ namespace FallingWizard.UI
 {
     public class SelectedLook : MonoBehaviour
     {
-        [Tooltip("Shown while this button is selected, hidden otherwise. Usually a frame placed " +
-                 "as a child of the button.")]
-        public GameObject look;
+        [Tooltip("Child shown while this button is selected, usually a frame.")]
+        [SerializeField] GameObject look;
 
-        [Tooltip("Also show it while playing with keyboard and mouse. Off, it only shows while a " +
-                 "controller is in use.")]
-        public bool showWithKeyboard = false;
+        [Tooltip("Also shows the look with keyboard and mouse, not only with a controller.")]
+        [SerializeField] bool showWithKeyboard = false;
 
         bool IsSelected => EventSystem.current != null &&
                            EventSystem.current.currentSelectedGameObject == gameObject;

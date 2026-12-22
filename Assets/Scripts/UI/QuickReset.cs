@@ -11,19 +11,17 @@ namespace FallingWizard.UI
         const string ActionName = "Reset";
 
         [Tooltip("Seconds the reset button must be held to restart the level.")]
-        [Min(0.1f)] public float holdSeconds = 0.8f;
+        [Min(0.1f)] [SerializeField] float holdSeconds = 0.8f;
 
         [Header("Rig")]
-        [Tooltip("The picture, word and bar, under one object. Hidden while there is no living " +
-                 "wizard.")]
-        public GameObject sign;
+        [Tooltip("The whole sign, hidden while there is no living wizard.")]
+        [SerializeField] GameObject sign;
 
         [Tooltip("The bar, shown only while the button is held.")]
-        public GameObject holdingLook;
+        [SerializeField] GameObject holdingLook;
 
-        [Tooltip("Fills up as the button is held. Must be an Image set to Filled, with a sprite, " +
-                 "or it will sit there at full and never move.")]
-        public Image fill;
+        [Tooltip("A Filled Image with a sprite that fills up as the button is held.")]
+        [SerializeField] Image fill;
 
         InputAction button;
         bool isHolding;

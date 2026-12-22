@@ -10,13 +10,12 @@ namespace FallingWizard.World
         protected const float UnselectedGizmo = 0.5f;
         protected const float SelectedGizmo = 1f;
 
-        [Header("Zone")]
-        [Tooltip("Can this reach the wizard while they hang on their staff? Off makes the staff " +
-                 "a safe perch.")]
-        public bool affectsOnStaff = false;
+        [Header("Who It Reaches")]
+        [Tooltip("Reaches a wizard hanging on their staff; off makes the staff a safe perch.")]
+        [SerializeField] protected bool affectsOnStaff = false;
 
-        [Tooltip("Can this hit a wizard who is already tumbling?")]
-        public bool affectsRagdolled = false;
+        [Tooltip("Reaches a wizard who is already tumbling.")]
+        [SerializeField] protected bool affectsRagdolled = false;
 
         protected override bool IsContinuous => true;
 

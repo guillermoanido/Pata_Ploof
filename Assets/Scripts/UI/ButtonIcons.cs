@@ -14,10 +14,8 @@ namespace FallingWizard.UI
         const string CompositePrefix = "composite:";
         const string SchemeSeparator = " ";
 
-        [Tooltip("One row per key or pad button and its picture. Control uses Input Actions " +
-                 "paths, like <Keyboard>/q or composite:WASD; prefix a scheme and a space to pin " +
-                 "a row to one device.")]
-        public List<Entry> icons = new List<Entry>();
+        [Tooltip("One row per key or pad button and the picture shown for it.")]
+        [SerializeField] List<Entry> icons = new List<Entry>();
 
         static ButtonIcons loaded;
 
@@ -88,9 +86,8 @@ namespace FallingWizard.UI
         {
             foreach (Entry entry in icons)
             {
-                if (entry != null && entry.icon != null &&
-                    string.Equals(entry.control, control, StringComparison.OrdinalIgnoreCase))
-                    return entry.icon;
+                if (entry != null && entry.IsFor(control))
+                    return entry.Icon;
             }
 
             return null;
@@ -99,11 +96,17 @@ namespace FallingWizard.UI
         [Serializable]
         public class Entry
         {
-            [Tooltip("The key or button, like <Keyboard>/q or <Gamepad>/leftShoulder.")]
-            public string control = "";
+            [Tooltip("The key or button, like <Keyboard>/q or composite:WASD; a scheme name and a " +
+                     "space in front pins it to one device.")]
+            [SerializeField] string control = "";
 
             [Tooltip("The picture shown for it.")]
-            public Sprite icon;
+            [SerializeField] Sprite icon;
+
+            public Sprite Icon => icon;
+
+            public bool IsFor(string wanted) =>
+                icon != null && string.Equals(control, wanted, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

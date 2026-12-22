@@ -9,6 +9,8 @@ namespace FallingWizard.World
     [RequireComponent(typeof(Rigidbody2D))]
     public class WaxDrop : Hazard
     {
+        public const float MaxFallDistance = 30f;
+
         const int BurnDamage = 1;
 
         const float SlowestFall = 0.5f;
@@ -16,20 +18,16 @@ namespace FallingWizard.World
         static readonly List<RaycastHit2D> Hits = new List<RaycastHit2D>();
 
         [Header("Drip")]
-        [Tooltip("Seconds the drop hangs harmlessly before it falls. 0 drops with no warning.")]
-        [Min(0f)] public float hangSeconds = 0.5f;
+        [Tooltip("Seconds the drop hangs harmlessly before it falls; 0 drops with no warning.")]
+        [Min(0f)] [SerializeField] float hangSeconds = 0.5f;
 
-        [Tooltip("Fall speed, in boxes per second, steady.")]
-        [Min(SlowestFall)] public float fallSpeed = 6f;
+        [Tooltip("Steady fall speed, in boxes per second.")]
+        [Min(SlowestFall)] [SerializeField] float fallSpeed = 6f;
 
-        [Tooltip("How far a drop may fall, in boxes, before it is removed without a splash.")]
-        [Min(0f)] public float maxFallDistance = 30f;
-
-        [Tooltip("Layers the drop splashes on. Never add the Player layer.")]
-        public LayerMask groundLayers = Layers.GroundMask;
-
-        [Tooltip("Prefab spawned where the drop splashes; it must remove itself. Empty for none.")]
-        public GameObject splashEffect;
+        [Header("Look")]
+        [Tooltip("Prefab spawned where the drop splashes, which must remove itself; empty for " +
+                 "none.")]
+        [SerializeField] GameObject splashEffect;
 
         [NonSerialized] Rigidbody2D body;
         [NonSerialized] float hungFor;
@@ -41,7 +39,7 @@ namespace FallingWizard.World
 
         protected override bool IsContinuous => true;
 
-        ContactFilter2D GroundFilter => Layers.MakeSolidOnlyFilter(groundLayers);
+        static ContactFilter2D GroundFilter => Layers.MakeSolidOnlyFilter(Layers.GroundMask);
 
         protected override void Reset()
         {
@@ -100,7 +98,7 @@ namespace FallingWizard.World
             body.MovePosition(body.position + Vector2.down * distance);
             distanceFallen += distance;
 
-            if (distanceFallen > maxFallDistance)
+            if (distanceFallen > MaxFallDistance)
                 Vanish();
         }
 

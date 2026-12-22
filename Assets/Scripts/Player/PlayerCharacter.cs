@@ -15,42 +15,41 @@ namespace FallingWizard.Player
 
         const string HurtboxObjectName = "Hurtbox";
 
-        [Header("Body")]
-        [Tooltip("Gravity Reset writes onto the Rigidbody2D; all fall, bounce and throw tuning assumes 3.")]
-        [Min(PlayerLogic.Movement.MinGravityScale)] public float gravityScale = 3f;
+        const float DefaultGravityScale = 3f;
 
-        [Header("Stick Feel")]
-        [Tooltip("Stick tilt needed before looking up or down counts; raise it if a stick drifts.")]
-        [Range(0f, 1f)] public float lookThreshold = 0.5f;
+        [Header("Feel")]
+        [SerializeField] private PlayerLogic logic = new PlayerLogic();
 
-        [Tooltip("Seconds down must be held before the camera drops to look ahead.")]
-        [Min(0f)] public float lookHoldSeconds = 0.4f;
+        [Header("Hearts")]
+        [Tooltip("Hearts every run starts with, before Heart Upgrades.")]
+        [SerializeField, Min(1)] private int startingHealth = 4;
 
         [Header("Death")]
-        [Tooltip("Seconds between running out of hearts and the death message.")]
-        [Min(0f)] public float secondsBeforeDeathMessage = 2.5f;
-
         [Tooltip("Seconds the wizard hangs frozen on dying, before the hop; match the Death clip.")]
-        [Min(0f)] public float deathPauseSeconds = 0.5f;
+        [SerializeField, Min(0f)] private float deathPauseSeconds = 0.5f;
 
         [Tooltip("Speed of the death hop, in boxes per second; the wizard then falls off the screen.")]
-        [Min(0f)] public float deathHopSpeed = 12f;
+        [SerializeField, Min(0f)] private float deathHopSpeed = 12f;
 
-        [Header("Health")]
-        [Tooltip("Hearts every run starts with, before Heart Upgrades.")]
-        [Min(1)] public int startingHealth = 4;
+        [Tooltip("Seconds between running out of hearts and the death message.")]
+        [SerializeField, Min(0f)] private float secondsBeforeDeathMessage = 2.5f;
+
+        [Header("Looking Down")]
+        [Tooltip("Stick tilt needed before down counts; raise it if a stick drifts.")]
+        [SerializeField, Range(0f, 1f)] private float lookThreshold = 0.3f;
+
+        [Tooltip("Seconds down must be held before the camera drops to look ahead.")]
+        [SerializeField, Min(0f)] private float lookHoldSeconds = 0.4f;
 
         [Header("Staves")]
-        [Tooltip("One staff per rank, weakest first; only the current rank's is switched on. " +
-                 "Empty uses the child Staff objects in hierarchy order.")]
-        public Staff[] staves;
-
-        [Header("Behaviour")]
-        public PlayerLogic logic = new PlayerLogic();
+        [Tooltip("One staff per rank, weakest first; empty uses the child Staff objects in order.")]
+        [SerializeField] private Staff[] staves;
 
         static PlayerCharacter instance;
 
         InputReader input;
+        Rigidbody2D body;
+        float gravityToRestore;
 
         public static PlayerCharacter Instance => instance;
 
@@ -68,7 +67,7 @@ namespace FallingWizard.Player
         {
             var rigidbody2d = GetComponent<Rigidbody2D>();
             rigidbody2d.freezeRotation = true;
-            rigidbody2d.gravityScale = gravityScale;
+            rigidbody2d.gravityScale = DefaultGravityScale;
             rigidbody2d.interpolation = RigidbodyInterpolation2D.Interpolate;
             rigidbody2d.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             rigidbody2d.sleepMode = RigidbodySleepMode2D.NeverSleep;
@@ -86,19 +85,13 @@ namespace FallingWizard.Player
             if (!TryBecomeTheOnlyWizard())
                 return;
 
-            Hitbox = GetComponent<Collider2D>();
-            Hurtbox = FindHurtbox();
-            Books = GetComponentInChildren<BookString>();
-
-            if (staves == null || staves.Length == 0)
-                staves = GetComponentsInChildren<Staff>(true);
-
+            FindParts();
             input = new InputReader();
 
             logic.health.SetBaseHealth(startingHealth);
             StandOnTheCheckpoint();
 
-            logic.Attach(GetComponent<Rigidbody2D>(), FindArt(), Hitbox, staves);
+            logic.Attach(body, FindArt(), Hitbox, staves);
             logic.Died += OnDied;
         }
 
@@ -128,14 +121,17 @@ namespace FallingWizard.Player
             return true;
         }
 
-        void StandOnTheCheckpoint()
+        void FindParts()
         {
-            if (!Checkpoints.TryTakeSpot(SceneManager.GetActiveScene().name, out Vector2 spot))
-                return;
+            body = GetComponent<Rigidbody2D>();
+            gravityToRestore = body.gravityScale;
 
-            transform.position = spot;
-            GetComponent<Rigidbody2D>().position = spot;
-            HasComeBack = true;
+            Hitbox = GetComponent<Collider2D>();
+            Hurtbox = FindHurtbox();
+            Books = GetComponentInChildren<BookString>();
+
+            if (staves == null || staves.Length == 0)
+                staves = GetComponentsInChildren<Staff>(true);
         }
 
         Collider2D FindHurtbox()
@@ -149,6 +145,16 @@ namespace FallingWizard.Player
             Debug.LogWarning($"'{name}' has no '{HurtboxObjectName}' child with a trigger " +
                              "collider, so its walking collider is used instead.", this);
             return Hitbox;
+        }
+
+        void StandOnTheCheckpoint()
+        {
+            if (!Checkpoints.TryTakeSpot(SceneManager.GetActiveScene().name, out Vector2 spot))
+                return;
+
+            transform.position = spot;
+            body.position = spot;
+            HasComeBack = true;
         }
 
         Transform FindArt()
@@ -172,8 +178,6 @@ namespace FallingWizard.Player
 
         IEnumerator HopOffTheScreen()
         {
-            var body = GetComponent<Rigidbody2D>();
-
             Hitbox.enabled = false;
             Hurtbox.enabled = false;
             body.linearVelocity = Vector2.zero;
@@ -181,7 +185,7 @@ namespace FallingWizard.Player
 
             yield return new WaitForSeconds(deathPauseSeconds);
 
-            body.gravityScale = gravityScale;
+            body.gravityScale = gravityToRestore;
             body.linearVelocity = Vector2.up * deathHopSpeed;
         }
 

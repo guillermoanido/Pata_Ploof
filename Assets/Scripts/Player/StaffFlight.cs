@@ -9,56 +9,73 @@ namespace FallingWizard.Player
     {
         const float ShortestLeash = 0.5f;
 
-        [Tooltip("How far from the wizard the staff can float, in boxes, measured to the middle of " +
-                 "the staff.")]
-        [Min(ShortestLeash)] public float leash = 2f;
+        [Header("Flight")]
+        [Tooltip("How far from the wizard the staff can float, in boxes, measured to its middle.")]
+        [Min(ShortestLeash)] [SerializeField] float leash = 2f;
 
         [Tooltip("How fast it floats at full tilt, in boxes per second.")]
-        [Min(0.1f)] public float speed = 5f;
+        [Min(0.1f)] [SerializeField] float speed = 5f;
 
-        [Tooltip("How quickly it gets going and stops, in boxes per second squared. Lower is " +
-                 "floatier; too low and it is hard to stop at a ledge.")]
-        [Min(1f)] public float acceleration = 30f;
+        [Tooltip("How quickly it speeds up and stops, in boxes per second squared; lower is floatier but harder to stop at a ledge.")]
+        [Min(1f)] [SerializeField] float acceleration = 30f;
 
-        [Tooltip("How far ahead the staff drifts when the button is first held on the ground, in " +
-                 "boxes. 0 keeps it in hand.")]
-        [Min(0f)] public float sendForward = 1f;
+        [Tooltip("How far ahead the staff drifts when the button is first held on the ground, in boxes; 0 keeps it in hand.")]
+        [Min(0f)] [SerializeField] float sendForward = 1f;
 
         [Header("Finding a Place")]
         [Tooltip("How far to either side of the staff it can catch a ledge, in boxes.")]
-        [Min(0.1f)] public float catchDistance = 0.85f;
+        [Min(0.1f)] [SerializeField] float catchDistance = 0.85f;
 
-        [Tooltip("Seconds a ledge must stay in reach before the staff plants there. 0 takes the " +
-                 "first one.")]
-        [Min(0f)] public float settleSeconds = 0.15f;
+        [Tooltip("Seconds a ledge must stay in reach before the staff plants there; 0 takes the first one.")]
+        [Min(0f)] [SerializeField] float settleSeconds = 0.15f;
 
         [Tooltip("Seconds the staff takes to swing into the place it found.")]
-        [Min(0f)] public float placeSeconds = 0.18f;
+        [Min(0f)] [SerializeField] float placeSeconds = 0.18f;
 
         [Header("Planted and Waiting")]
         [Tooltip("Widest gap at which the wizard gets on or grabs a planted staff, in boxes.")]
-        [Min(0f)] public float mountReach = 0.5f;
+        [Min(0f)] [SerializeField] float mountReach = 0.5f;
 
-        [Tooltip("A planted staff comes back on its own once the wizard is further than this from " +
-                 "it, in boxes. Keep it above Leash.")]
-        [Min(1f)] public float waitDistance = 4f;
+        [Tooltip("A planted staff flies back once the wizard is further than this from it, in boxes, never less than Leash.")]
+        [Min(1f)] [SerializeField] float waitDistance = 4f;
 
         [Tooltip("Seconds the staff takes to fly back to the wizard's hand.")]
-        [Min(0f)] public float returnSeconds = 0.2f;
+        [Min(0f)] [SerializeField] float returnSeconds = 0.2f;
 
         [Header("Hover")]
-        [Tooltip("How far the staff's art bobs up and down while it floats, in boxes. Only the look.")]
-        [Min(0f)] public float bobHeight = 0.06f;
+        [Tooltip("How far the staff's art bobs up and down while it floats, in boxes, only for the look.")]
+        [Min(0f)] [SerializeField] float bobHeight = 0.06f;
 
-        [Tooltip("Bobs per second.")]
-        [Min(0f)] public float bobSpeed = 1f;
+        [Tooltip("Bobs per second while it floats.")]
+        [Min(0f)] [SerializeField] float bobSpeed = 1f;
 
-        public void Validate()
-        {
-            leash = Mathf.Max(ShortestLeash, leash);
-            waitDistance = Mathf.Max(leash, waitDistance);
-        }
+        public float Leash => leash;
+
+        public float Speed => speed;
+
+        public float Acceleration => acceleration;
+
+        public float SendForward => sendForward;
+
+        public float CatchDistance => catchDistance;
+
+        public float SettleSeconds => settleSeconds;
+
+        public float PlaceSeconds => placeSeconds;
+
+        public float MountReach => mountReach;
+
+        public float WaitDistance => waitDistance;
+
+        public float ReturnSeconds => returnSeconds;
+
+        public float BobHeight => bobHeight;
+
+        public float BobSpeed => bobSpeed;
+
+        public void Validate() => waitDistance = Mathf.Max(leash, waitDistance);
     }
+
 
     public struct PlantingSpot
     {
@@ -145,8 +162,8 @@ namespace FallingWizard.Player
             wielderBefore = wielder.position;
             velocity = Vector2.zero;
             Facing = facing;
-            sentTo = from + Vector2.right * (facing * rules.sendForward);
-            isBeingSent = rules.sendForward > 0f;
+            sentTo = from + Vector2.right * (facing * rules.SendForward);
+            isBeingSent = rules.SendForward > 0f;
         }
 
         public void Fly(Vector2 steer, float fixedDeltaTime)
@@ -174,7 +191,7 @@ namespace FallingWizard.Player
             spotInReach = spot;
             secondsInReach += fixedDeltaTime;
 
-            return secondsInReach >= rules.settleSeconds;
+            return secondsInReach >= rules.SettleSeconds;
         }
 
         public void ForgetSpot() => secondsInReach = 0f;
@@ -211,8 +228,8 @@ namespace FallingWizard.Player
         void Accelerate(Vector2 steer, float fixedDeltaTime)
         {
             TurnTowards(steer.x);
-            velocity = Vector2.MoveTowards(velocity, Vector2.ClampMagnitude(steer, 1f) * rules.speed,
-                rules.acceleration * fixedDeltaTime);
+            velocity = Vector2.MoveTowards(velocity, Vector2.ClampMagnitude(steer, 1f) * rules.Speed,
+                rules.Acceleration * fixedDeltaTime);
         }
 
         void TurnTowards(float steer)
@@ -233,7 +250,7 @@ namespace FallingWizard.Player
         void PullFreeOfTheWall(float fixedDeltaTime)
         {
             velocity = Vector2.zero;
-            Position = Vector2.MoveTowards(Position, wielder.position, rules.speed * fixedDeltaTime);
+            Position = Vector2.MoveTowards(Position, wielder.position, rules.Speed * fixedDeltaTime);
         }
 
         Vector2 KeepOnTheLeash(Vector2 wanted)
@@ -241,7 +258,7 @@ namespace FallingWizard.Player
             var toMiddle = new Vector2(0f, baseHeight + fullSize.y * Half);
             Vector2 fromEye = wanted + toMiddle - Eye;
 
-            return Eye + Vector2.ClampMagnitude(fromEye, rules.leash) - toMiddle;
+            return Eye + Vector2.ClampMagnitude(fromEye, rules.Leash) - toMiddle;
         }
 
         void SlideBy(Vector2 move, float fixedDeltaTime)
@@ -259,8 +276,8 @@ namespace FallingWizard.Player
         float FindWayBackIntoSight(float fixedDeltaTime)
         {
             float middle = Position.y + baseHeight + fullSize.y * Half;
-            return Mathf.Clamp(Eye.y - middle, -rules.speed * fixedDeltaTime,
-                rules.speed * fixedDeltaTime);
+            return Mathf.Clamp(Eye.y - middle, -rules.Speed * fixedDeltaTime,
+                rules.Speed * fixedDeltaTime);
         }
 
         bool TrySlide(Vector2 move)

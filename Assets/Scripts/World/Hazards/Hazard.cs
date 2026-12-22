@@ -8,49 +8,46 @@ namespace FallingWizard.World
     {
         protected const float RunningOnly = 3f;
 
+        const int MostDamage = 3;
+
         const float StandingStill = 0.1f;
 
-        [Header("Hazard")]
-        [Tooltip("Makes the collider a trigger on Awake so the wizard passes through. If " +
-                 "unticked, keep it off the Hazard layer.")]
-        public bool passThrough = true;
+        const float LongestHitLook = 3f;
 
-        [Tooltip("Fires only above this sideways speed, in boxes per second. Keep it below the " +
-                 "run speed. 0 always fires.")]
-        [Min(0f)] public float minimumSpeed = 0f;
+        [Header("Contact")]
+        [Tooltip("Fires only above this sideways speed, in boxes per second; 0 always fires.")]
+        [Min(0f)] [SerializeField] protected float minimumSpeed = 0f;
+
+        [Tooltip("A wizard walking across passes untouched, but standing still on it still " +
+                 "counts.")]
+        [SerializeField] bool ignoresWalking = false;
+
+        [Tooltip("Fires on every step the wizard is inside, not only on the way in.")]
+        [SerializeField] bool everyStep = false;
 
         [Tooltip("Seconds before it can catch the wizard again.")]
-        [Min(0f)] public float rearmDelay = 0.5f;
+        [Min(0f)] [SerializeField] protected float rearmDelay = 0.5f;
 
-        [Tooltip("Fires on every step the wizard is inside, not only on the way in. On for " +
-                 "places like stairs.")]
-        public bool everyStep = false;
-
-        [Tooltip("Hearts taken on contact. 0 for hazards that only shove you around.")]
-        [Min(0)] public int damage = 0;
-
-        [Tooltip("A wizard walking across passes untouched. Standing still on it still hurts.")]
-        public bool ignoresWalking = false;
+        [Header("Damage")]
+        [Tooltip("Hearts taken on contact; 0 for hazards that only shove the wizard around.")]
+        [Range(0, MostDamage)] [SerializeField] protected int damage = 0;
 
         [Header("Hit Look")]
-        [Tooltip("Child shown while the hazard waits, hidden while the Hit Look plays. Empty for " +
-                 "none.")]
-        public GameObject idleLook;
+        [Tooltip("Child shown while the hazard waits and hidden while the Hit Look plays.")]
+        [SerializeField] GameObject idleLook;
 
-        [Tooltip("Child switched on for Hit Seconds on each hit; its clip restarts each time. " +
-                 "Empty for none.")]
-        public GameObject hitLook;
+        [Tooltip("Child switched on for Hit Seconds on each hit; its clip restarts each time.")]
+        [SerializeField] GameObject hitLook;
 
         [Tooltip("How long the Hit Look shows after each hit, in seconds.")]
-        [Min(0f)] public float hitSeconds = 0.5f;
+        [Range(0f, LongestHitLook)] [SerializeField] float hitSeconds = 0.5f;
 
         [Header("Telekinesis")]
-        [Tooltip("Telekinesis can put this to sleep for a few seconds. Untick for things that " +
-                 "just lie there or must always work.")]
-        public bool canSleep = true;
+        [Tooltip("Telekinesis can put this to sleep for a few seconds.")]
+        [SerializeField] bool canSleep = true;
 
-        [Tooltip("Child shown while Telekinesis holds this asleep. Empty looks the same asleep.")]
-        public GameObject asleepLook;
+        [Tooltip("Child shown while Telekinesis holds this asleep; empty looks the same asleep.")]
+        [SerializeField] GameObject asleepLook;
 
         [NonSerialized] float readyAt;
         [NonSerialized] float asleepUntil;
@@ -68,9 +65,9 @@ namespace FallingWizard.World
             var hitbox = GetComponent<Collider2D>();
 
             if (hitbox != null)
-                hitbox.isTrigger = passThrough;
+                hitbox.isTrigger = true;
 
-            ShowLook(asleepLook, false);
+            Looks.Show(asleepLook, false);
         }
 
         public void Disarm(float seconds) => readyAt = Time.time + Mathf.Max(0f, seconds);
@@ -83,7 +80,7 @@ namespace FallingWizard.World
             asleepUntil = Time.time + seconds;
             readyAt = Mathf.Max(readyAt, asleepUntil);
 
-            ShowLook(asleepLook, true);
+            Looks.Show(asleepLook, true);
             CancelInvoke(nameof(WakeUp));
             Invoke(nameof(WakeUp), seconds);
             return true;
@@ -124,12 +121,12 @@ namespace FallingWizard.World
 
         void ShowTheIdleLook() => SwitchHitLook(false);
 
-        void WakeUp() => ShowLook(asleepLook, false);
+        void WakeUp() => Looks.Show(asleepLook, false);
 
         void SwitchHitLook(bool isHit)
         {
-            ShowLook(idleLook, !isHit);
-            ShowLook(hitLook, isHit);
+            Looks.Show(idleLook, !isHit);
+            Looks.Show(hitLook, isHit);
         }
 
         bool IsReadyToCatch(PlayerCharacter wizard)

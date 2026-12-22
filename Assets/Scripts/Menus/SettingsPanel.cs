@@ -16,35 +16,45 @@ namespace FallingWizard.Menus
 
         static readonly Language[] Languages = (Language[])Enum.GetValues(typeof(Language));
 
+        [Header("Display")]
+        [Tooltip("The Resolution row's dropdown.")]
         [SerializeField] TMP_Dropdown resolutionDropdown;
+
+        [Tooltip("The Fullscreen row's toggle.")]
         [SerializeField] Toggle fullscreenToggle;
+
+        [Tooltip("Rows hidden on consoles; keep the language row out of it.")]
+        [SerializeField] GameObject[] desktopOnlyRows;
+
+        [Header("Sound")]
+        [Tooltip("The Volume row's slider.")]
         [SerializeField] Slider volumeSlider;
+
+        [Tooltip("Shows the volume as a percentage.")]
         [SerializeField] TMP_Text volumeValueLabel;
-        [SerializeField] Button backButton;
 
-        [Tooltip("Wipes every spell, all the Knowledge and every heart and returns to the " +
-                 "main menu, after asking.")]
-        [SerializeField] Button resetSaveButton;
-
-        [Tooltip("Opens a read-only sheet of every button, keyboard down one column and " +
-                 "controller down the other.")]
-        [SerializeField] Button controlsButton;
-
-        [Tooltip("The language row's dropdown. Empty hides the row.")]
+        [Header("Text")]
+        [Tooltip("The Language row's dropdown; empty hides the row.")]
         [SerializeField] TMP_Dropdown languageDropdown;
 
-        [Tooltip("The Pixel Font row's toggle. Empty hides the row.")]
+        [Tooltip("The Pixel Font row's toggle; empty hides the row.")]
         [SerializeField] Toggle pixelFontToggle;
 
-        [Tooltip("The Text Size row's slider; 1 is the built size. Set Min 1 and Max at most 2 " +
-                 "on the Slider. Empty hides the row.")]
+        [Tooltip("The Text Size row's slider, whose Min 1 and Max up to 2 are set on the Slider.")]
         [SerializeField] Slider textSizeSlider;
 
-        [Tooltip("Shows the Text Size slider's value as a percentage.")]
+        [Tooltip("Shows the text size as a percentage.")]
         [SerializeField] TMP_Text textSizeValueLabel;
 
-        [Tooltip("Rows hidden on consoles. Keep the language row out of it.")]
-        [SerializeField] GameObject[] desktopOnlyRows;
+        [Header("Buttons")]
+        [Tooltip("Goes back to the menu this panel was opened from.")]
+        [SerializeField] Button backButton;
+
+        [Tooltip("Opens a sheet of every button, keyboard and controller side by side.")]
+        [SerializeField] Button controlsButton;
+
+        [Tooltip("Asks, then wipes every spell, all the Knowledge and every heart.")]
+        [SerializeField] Button resetSaveButton;
 
         public event Action Closed;
 

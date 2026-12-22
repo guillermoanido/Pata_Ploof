@@ -13,25 +13,21 @@ namespace FallingWizard.Player
         const float ShallowestDepth = 0.5f;
 
         [Header("Dive")]
-        [Tooltip("How steeply the dive goes down, in degrees below level. 45 is a true diagonal: " +
-                 "a two tile dive also travels two tiles sideways.")]
-        [Range(ShallowestDive, SteepestDive)] public float diveAngle = 45f;
+        [Tooltip("How steeply the dive goes down, in degrees below level, where 45 travels as far sideways as down.")]
+        [Range(ShallowestDive, SteepestDive)] [SerializeField] float diveAngle = 45f;
 
         [Tooltip("Speed along the dive, in boxes per second.")]
-        [Min(SlowestDive)] public float diveSpeed = 12f;
+        [Min(SlowestDive)] [SerializeField] float diveSpeed = 12f;
 
-        [Tooltip("How far down the dive reaches, in boxes; the ground must be this close for it " +
-                 "to save the fall.")]
-        [Min(ShallowestDepth)] public float diveDepth = 1.25f;
+        [Tooltip("How far down the dive reaches, in boxes, so the ground must be this close for it to save the fall.")]
+        [Min(ShallowestDepth)] [SerializeField] float diveDepth = 1.25f;
 
         [Header("Bounce")]
-        [Tooltip("How high a dive that reaches the ground bounces the wizard, in boxes. Keep it " +
-                 "at or under Safe Fall Distance.")]
-        [Min(0f)] public float bounceHeight = 2f;
+        [Tooltip("How high a dive that reaches the ground bounces the wizard, in boxes; keep it at or under Safe Fall Distance.")]
+        [Min(0f)] [SerializeField] float bounceHeight = 2f;
 
-        [Tooltip("Sideways speed the bounce carries on with, in boxes per second, the way the " +
-                 "dive was going.")]
-        [Min(0f)] public float bounceOnward = 2f;
+        [Tooltip("Sideways speed the bounce carries on with, the way the dive was going, in boxes per second.")]
+        [Min(0f)] [SerializeField] float bounceOnward = 2f;
 
         public override bool CanCast(PlayerLogic wizard) =>
             wizard.State == PlayerState.Ragdoll && !wizard.IsDiving;
@@ -68,8 +64,6 @@ namespace FallingWizard.Player
 
         public override void OnEquipped(PlayerLogic wizard) => LetTheTrailFade(wizard);
 
-        protected override void Validate() => diveDepth = Mathf.Max(ShallowestDepth, diveDepth);
-
         protected override void CleanUp(PlayerLogic wizard) => LetTheTrailFade(wizard);
 
         static int PickTheWay(PlayerLogic wizard)
@@ -77,10 +71,10 @@ namespace FallingWizard.Player
             PlayerLogic.Movement movement = wizard.movement;
             float steer = wizard.Steering.Move.x;
 
-            if (Mathf.Abs(steer) > movement.steerDeadzone)
+            if (Mathf.Abs(steer) > movement.SteerDeadzone)
                 return PlayerLogic.Movement.GetDirectionOf(steer);
 
-            return movement.HorizontalSpeed > movement.steerDeadzone
+            return movement.HorizontalSpeed > movement.SteerDeadzone
                 ? PlayerLogic.Movement.GetDirectionOf(movement.Velocity.x)
                 : movement.Facing;
         }

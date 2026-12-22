@@ -10,67 +10,64 @@ namespace FallingWizard.UI
     {
         const int NotBuilt = -1;
 
-        [Header("Rig")]
-        [Tooltip("Spell slots are laid out under here, in spellbook order.")]
-        public RectTransform spellBar;
-
-        [Tooltip("One spell slot, copied per button where the template sits.")]
-        public HudSlot slotTemplate;
-
-        [Header("Knowledge")]
-        [Tooltip("The Knowledge counter. Empty for none.")]
-        public GameObject knowledgeCounter;
-
-        [Tooltip("The digits that read out how much Knowledge is in the purse, drawn with the " +
-                 "same digit art as the timed reward clock.")]
-        public DigitRow knowledgeDigits = new DigitRow();
-
-        [Header("Potions")]
-        [Tooltip("The potion counter. Empty for none.")]
-        public GameObject potionCounter;
-
         [Header("Spells")]
-        [Tooltip("Draw a dimmed slot for an empty button, so the bar never shifts around and the " +
-                 "player can see there is room for more.")]
-        public bool showEmptySlots = true;
+        [Tooltip("Draws a dimmed slot for an empty spell button, so the bar never shifts.")]
+        [SerializeField] bool showEmptySlots = true;
 
         [Tooltip("Shows each spell's button under its slot, for the device in use.")]
-        public bool showButtons = true;
+        [SerializeField] bool showButtons = true;
 
-        public Color emptyTint = new Color(1f, 1f, 1f, 0.18f);
-        public Color readyTint = Color.white;
-        public Color notReadyTint = new Color(1f, 1f, 1f, 0.45f);
+        [Tooltip("Tint of an empty slot's icon.")]
+        [SerializeField] Color emptyTint = new Color(1f, 1f, 1f, 0.18f);
 
-        [Tooltip("Wipe drawn over a spell while it is running or cooling down.")]
-        public Color chargeTint = new Color(0.25f, 0.65f, 1f, 0.55f);
+        [Tooltip("Tint of a spell's icon while it can be cast.")]
+        [SerializeField] Color readyTint = Color.white;
 
-        [Tooltip("The wipe colour while a spell is winding up.")]
-        public Color windupTint = new Color(1f, 0.85f, 0.35f, 0.7f);
+        [Tooltip("Tint of a spell's icon while it cannot be cast yet.")]
+        [SerializeField] Color notReadyTint = new Color(1f, 1f, 1f, 0.45f);
+
+        [Tooltip("Colour of the wipe over a spell while it runs or cools down.")]
+        [SerializeField] Color chargeTint = new Color(0.25f, 0.65f, 1f, 0.55f);
+
+        [Tooltip("Colour of the wipe over a spell while it winds up.")]
+        [SerializeField] Color windupTint = new Color(1f, 0.85f, 0.35f, 0.7f);
 
         [Header("Health")]
-        [Tooltip("One health blip, copied per heart where the template sits. Empty for no health " +
-                 "bar.")]
-        public Image blipTemplate;
+        [Tooltip("Colour of a blip for a heart already lost; held hearts show as drawn.")]
+        [SerializeField] Color lostTint = new Color(0.35f, 0.18f, 0.28f, 1f);
 
-        [Tooltip("The blip for a golden heart; place it after the ordinary one. Empty uses the " +
-                 "ordinary one.")]
-        public Image goldenBlipTemplate;
+        [Tooltip("One health blip, copied once per heart; empty for no health bar.")]
+        [SerializeField] Image blipTemplate;
 
-        [Tooltip("Colour of a blip for a heart already lost. Hearts still held show the sprite " +
-                 "exactly as drawn.")]
-        public Color lostTint = new Color(0.35f, 0.18f, 0.28f, 1f);
+        [Tooltip("The blip for a golden heart; empty uses the ordinary one.")]
+        [SerializeField] Image goldenBlipTemplate;
+
+        [Header("Counters")]
+        [Tooltip("The Knowledge counter; empty for none.")]
+        [SerializeField] GameObject knowledgeCounter;
+
+        [Tooltip("The digits that read out the Knowledge in the purse.")]
+        [SerializeField] DigitRow knowledgeDigits = new DigitRow();
+
+        [Tooltip("The potion counter; empty for none.")]
+        [SerializeField] GameObject potionCounter;
 
         [Header("Pace")]
-        [Tooltip("The pace sign. Empty for none.")]
-        public GameObject paceSign;
+        [Tooltip("The sign that shows whether the wizard runs or walks; empty for none.")]
+        [SerializeField] GameObject paceSign;
 
-        [Tooltip("A child of the pace sign shown while the wizard runs, which is how they start. " +
-                 "Your own art - a boot with speed lines, say.")]
-        public GameObject runningLook;
+        [Tooltip("Child of the pace sign shown while the wizard runs.")]
+        [SerializeField] GameObject runningLook;
 
-        [Tooltip("A child of the pace sign shown instead while walk mode is on. Your own art - " +
-                 "the same boot standing still, say.")]
-        public GameObject walkingLook;
+        [Tooltip("Child of the pace sign shown while walk mode is on.")]
+        [SerializeField] GameObject walkingLook;
+
+        [Header("Rig")]
+        [Tooltip("Spell slots are laid out under here, in spellbook order.")]
+        [SerializeField] RectTransform spellBar;
+
+        [Tooltip("One spell slot, copied once per spell button.")]
+        [SerializeField] HudSlot slotTemplate;
 
         readonly List<HudSlot> slots = new List<HudSlot>();
         readonly List<Image> blips = new List<Image>();
@@ -79,16 +76,25 @@ namespace FallingWizard.UI
         int builtVersion = NotBuilt;
         int goldenBlips;
 
+        public bool IsShowingEmptySlots => showEmptySlots;
+
+        public bool IsShowingButtons => showButtons;
+
+        public Color EmptyTint => emptyTint;
+
+        public Color ReadyTint => readyTint;
+
+        public Color NotReadyTint => notReadyTint;
+
+        public Color ChargeTint => chargeTint;
+
+        public Color WindupTint => windupTint;
+
         void Awake()
         {
-            if (slotTemplate != null)
-                slotTemplate.gameObject.SetActive(false);
-
-            if (blipTemplate != null)
-                blipTemplate.gameObject.SetActive(false);
-
-            if (goldenBlipTemplate != null)
-                goldenBlipTemplate.gameObject.SetActive(false);
+            HideTemplate(slotTemplate);
+            HideTemplate(blipTemplate);
+            HideTemplate(goldenBlipTemplate);
 
             if (spellBar == null || slotTemplate == null)
                 Debug.LogError("The HUD needs a spell bar with a switched-off HudSlot to copy.",
@@ -115,6 +121,12 @@ namespace FallingWizard.UI
             RebuildSpellBarIfChanged();
             RefreshSpells();
             ShowHealth(boundWizard.Logic.health);
+        }
+
+        static void HideTemplate(Component template)
+        {
+            if (template != null)
+                template.gameObject.SetActive(false);
         }
 
         void BindToCurrentWizard()
@@ -184,15 +196,7 @@ namespace FallingWizard.UI
                 boundWizard.Logic.spellbook.Slots;
 
             for (int i = 0; i < spellbookSlots.Count; i++)
-            {
-                HudSlot slot = Instantiate(slotTemplate, spellBar);
-                slot.transform.SetSiblingIndex(slotTemplate.transform.GetSiblingIndex());
-                Ability spell = spellbookSlots[i].Ability;
-
-                slot.gameObject.name = spell != null ? spell.displayName : $"Spell {i + 1}";
-                slot.gameObject.SetActive(true);
-                slots.Add(slot);
-            }
+                slots.Add(CopySlotFor(spellbookSlots[i].Ability, i));
         }
 
         void ClearSpellBar()
@@ -201,6 +205,17 @@ namespace FallingWizard.UI
                 Destroy(slot.gameObject);
 
             slots.Clear();
+        }
+
+        HudSlot CopySlotFor(Ability spell, int index)
+        {
+            HudSlot slot = Instantiate(slotTemplate, spellBar);
+
+            slot.transform.SetSiblingIndex(slotTemplate.transform.GetSiblingIndex());
+            slot.gameObject.name = spell != null ? spell.Name : $"Spell {index + 1}";
+            slot.gameObject.SetActive(true);
+
+            return slot;
         }
 
         void RefreshSpells()

@@ -1,6 +1,7 @@
 using System;
 using FallingWizard.Player;
 using FallingWizard.UI;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -10,15 +11,19 @@ namespace FallingWizard.Core
     public class Cheats : MonoBehaviour
     {
         const int RunBeforeEverythingElse = -200;
+        const string PrefabName = "Cheats";
+        const string LabelFormat = "CHEATS ON ({0})  LEVELS ({1})";
 
-        const int LabelFontSize = 18;
-        const float LabelWidth = 300f;
-        const float LabelHeight = 30f;
-        const float LabelTopMargin = 8f;
-        const float LabelRightMargin = 20f;
-        const string LabelText = "CHEATS ON (M)  LEVELS (L)";
+        [Header("Keys")]
+        [Tooltip("Key that turns cheats on and off while playing.")]
+        [SerializeField] Key toggleKey = Key.M;
 
-        static readonly Color LabelColour = new Color(1f, 0.82f, 0.25f);
+        [Tooltip("Key that opens the Level Select while cheats are on.")]
+        [SerializeField] Key levelSelectKey = Key.L;
+
+        [Header("Look")]
+        [Tooltip("Label shown only while cheats are on; the game writes the two keys into it.")]
+        [SerializeField] TMP_Text onLabel;
 
         static Cheats instance;
 
@@ -32,16 +37,23 @@ namespace FallingWizard.Core
             if (instance != null)
                 return;
 
-            var cheatsObject = new GameObject("Cheats") { hideFlags = HideFlags.HideAndDontSave };
-            instance = cheatsObject.AddComponent<Cheats>();
-            DontDestroyOnLoad(cheatsObject);
+            var prefab = Resources.Load<Cheats>(PrefabName);
+
+            if (prefab == null)
+            {
+                Debug.LogWarning($"No '{PrefabName}' prefab in a Resources folder, so there are no cheats.");
+                return;
+            }
+
+            instance = Instantiate(prefab);
+            DontDestroyOnLoad(instance.gameObject);
         }
+
+        void Awake() => ShowLabel();
 
         void Update()
         {
-            Keyboard keyboard = Keyboard.current;
-
-            if (keyboard != null && keyboard.mKey.wasPressedThisFrame)
+            if (WasPressed(toggleKey))
                 Toggle();
 
             if (!IsActive)
@@ -49,28 +61,23 @@ namespace FallingWizard.Core
 
             SetWizardInvulnerable(true);
 
-            if (keyboard != null && keyboard.lKey.wasPressedThisFrame && !Ui.IsModalOpen)
+            if (WasPressed(levelSelectKey) && !Ui.IsModalOpen)
                 Game.LoadLevelSelect();
         }
 
-        void OnGUI()
+        void ShowLabel()
         {
-            if (!IsActive)
+            if (onLabel == null)
                 return;
 
-            var style = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = LabelFontSize,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.UpperRight,
-            };
+            onLabel.text = string.Format(LabelFormat, toggleKey, levelSelectKey);
+            onLabel.gameObject.SetActive(IsActive);
+        }
 
-            style.normal.textColor = LabelColour;
-
-            var area = new Rect(Screen.width - (LabelWidth + LabelRightMargin), LabelTopMargin,
-                                LabelWidth, LabelHeight);
-
-            GUI.Label(area, LabelText, style);
+        static bool WasPressed(Key key)
+        {
+            Keyboard keyboard = Keyboard.current;
+            return keyboard != null && key != Key.None && keyboard[key].wasPressedThisFrame;
         }
 
         void Toggle()
@@ -79,9 +86,10 @@ namespace FallingWizard.Core
             Progress.IsSpendingFree = IsActive;
 
             SetWizardInvulnerable(IsActive);
+            ShowLabel();
 
             Debug.Log(IsActive
-                ? "Cheats on: no damage, endless charges, free upgrades, every level open. L: Level Select."
+                ? $"Cheats on: no damage, endless charges, free upgrades, every level open. {levelSelectKey}: Level Select."
                 : "Cheats off.");
 
             Toggled?.Invoke();

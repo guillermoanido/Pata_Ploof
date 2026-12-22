@@ -12,43 +12,42 @@ namespace FallingWizard.World
 
         const float ReachBelowTheFeet = 0.1f;
 
-        [Header("Plate")]
-        [Tooltip("Seconds the wizard must stand on the plate before it throws them. 0 throws at " +
-                 "once.")]
-        [Min(0f)] public float secondsToLaunch = 1f;
+        [Header("Launch")]
+        [Tooltip("How high it throws the wizard, in boxes; above 3 the landing costs hearts.")]
+        [Min(0f)] [SerializeField] float launchHeight = 3f;
 
-        [Tooltip("How high it throws the wizard, in boxes. Above 3 the landing costs hearts.")]
-        [Min(0f)] public float launchHeight = 3f;
-
-        [Tooltip("Sideways speed added to the throw, in boxes per second. Positive is right, 0 " +
-                 "straight up.")]
-        public float sidewaysPush = 0f;
+        [Tooltip("Sideways speed added to the throw, in boxes per second; positive is right.")]
+        [SerializeField] float sidewaysPush = 0f;
 
         [Tooltip("Also sends the wizard tumbling, so they cannot steer until they get up.")]
-        public bool tumbles = false;
+        [SerializeField] bool tumbles = false;
+
+        [Header("Timing")]
+        [Tooltip("Seconds the wizard must stand on the plate before it throws them; 0 throws at " +
+                 "once.")]
+        [Min(0f)] [SerializeField] float secondsToLaunch = 1f;
 
         [Tooltip("Seconds after a throw before it can count again.")]
-        [Min(0f)] public float rearmSeconds = 0.5f;
+        [Min(0f)] [SerializeField] float rearmSeconds = 0.5f;
 
         [Header("Look")]
-        [Tooltip("Child shown while nobody stands on the plate. Never the plate itself or a " +
-                 "parent. Empty for none.")]
-        public GameObject idleLook;
+        [Tooltip("Child shown while nobody stands on the plate, never the plate itself or a " +
+                 "parent.")]
+        [SerializeField] GameObject idleLook;
 
         [Tooltip("Child shown while the plate counts down; its clip restarts each time.")]
-        public GameObject pressedLook;
+        [SerializeField] GameObject pressedLook;
 
-        [Tooltip("Child shown for Rearm Seconds after a throw. Empty for none.")]
-        public GameObject launchedLook;
+        [Tooltip("Child shown for Rearm Seconds after a throw; empty for none.")]
+        [SerializeField] GameObject launchedLook;
 
         [Header("Telekinesis")]
-        [Tooltip("Telekinesis can jam this plate so it does not throw. Untick for a plate that " +
-                 "must always throw.")]
-        public bool canSleep = true;
+        [Tooltip("Telekinesis can jam this plate so it does not throw.")]
+        [SerializeField] bool canSleep = true;
 
-        [Tooltip("Child shown while Telekinesis holds the plate jammed. Empty looks the same " +
+        [Tooltip("Child shown while Telekinesis holds the plate jammed; empty looks the same " +
                  "asleep.")]
-        public GameObject asleepLook;
+        [SerializeField] GameObject asleepLook;
 
         [NonSerialized] Collider2D hitbox;
         [NonSerialized] float secondsStoodOn;
@@ -72,8 +71,8 @@ namespace FallingWizard.World
 
         void OnValidate()
         {
-            if (WouldSwitchThePlateOff(idleLook) || WouldSwitchThePlateOff(pressedLook) ||
-                WouldSwitchThePlateOff(launchedLook))
+            if (Looks.WouldSwitchOff(this, idleLook) || Looks.WouldSwitchOff(this, pressedLook) ||
+                Looks.WouldSwitchOff(this, launchedLook))
                 Debug.LogWarning($"{name}: a look is the plate or its parent; use a child " +
                                  "object.", this);
         }
@@ -82,7 +81,7 @@ namespace FallingWizard.World
         {
             hitbox = GetComponent<Collider2D>();
             SwitchTheLooks();
-            ShowLook(asleepLook, false);
+            Looks.Show(asleepLook, false);
         }
 
         void FixedUpdate()
@@ -105,14 +104,11 @@ namespace FallingWizard.World
 
             asleepUntil = Time.time + seconds;
 
-            ShowLook(asleepLook, true);
+            Looks.Show(asleepLook, true);
             CancelInvoke(nameof(WakeUp));
             Invoke(nameof(WakeUp), seconds);
             return true;
         }
-
-        bool WouldSwitchThePlateOff(GameObject look) =>
-            look != null && transform.IsChildOf(look.transform);
 
         bool IsStoodOnBy(PlayerCharacter wizard)
         {
@@ -173,18 +169,12 @@ namespace FallingWizard.World
 
         void SwitchTheLooks()
         {
-            ShowLook(idleLook, shownLook == PlateLook.Idle);
-            ShowLook(pressedLook, shownLook == PlateLook.Pressed);
-            ShowLook(launchedLook, shownLook == PlateLook.Launched);
+            Looks.Show(idleLook, shownLook == PlateLook.Idle);
+            Looks.Show(pressedLook, shownLook == PlateLook.Pressed);
+            Looks.Show(launchedLook, shownLook == PlateLook.Launched);
         }
 
-        void WakeUp() => ShowLook(asleepLook, false);
-
-        static void ShowLook(GameObject look, bool isShown)
-        {
-            if (look != null)
-                look.SetActive(isShown);
-        }
+        void WakeUp() => Looks.Show(asleepLook, false);
 
         enum PlateLook
         {

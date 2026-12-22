@@ -16,29 +16,29 @@ namespace FallingWizard.World
         static readonly Color PathColour = new Color(0.86f, 0.62f, 0.3f);
 
         [Header("Path")]
-        [Tooltip("The far end of the path, in boxes from where it is placed. Keep the path and a " +
-                 "box above it clear.")]
-        public Vector2 travel = new Vector2(4f, 0f);
+        [Tooltip("The far end of the path, in boxes from where it is placed; keep the path and " +
+                 "a box above it clear.")]
+        [SerializeField] Vector2 travel = new Vector2(4f, 0f);
 
-        [Tooltip("Speed along the path, in boxes per second. 0 holds it still.")]
-        [Min(0f)] public float speed = 2f;
+        [Tooltip("Speed along the path, in boxes per second; 0 holds it still.")]
+        [Min(0f)] [SerializeField] float speed = 2f;
 
         [Tooltip("Seconds it waits at each end.")]
-        [Min(0f)] public float pauseSeconds = 0.5f;
+        [Min(0f)] [SerializeField] float pauseSeconds = 0.5f;
 
+        [Header("Start")]
         [Tooltip("Where on the path it starts, from 0 (placed spot) to 1 (far end).")]
-        [Range(0f, 1f)] public float startAlong = 0f;
+        [Range(0f, 1f)] [SerializeField] float startAlong = 0f;
 
-        [Tooltip("Seconds it waits before its first move. 0 sets off at once.")]
-        [Min(0f)] public float startDelaySeconds = 0f;
+        [Tooltip("Seconds it waits before its first move; 0 sets off at once.")]
+        [Min(0f)] [SerializeField] float startDelaySeconds = 0f;
 
         [Header("Telekinesis")]
-        [Tooltip("Telekinesis can hold this platform still. Untick for one that must always " +
-                 "move.")]
-        public bool canSleep = true;
+        [Tooltip("Telekinesis can hold this platform still for a few seconds.")]
+        [SerializeField] bool canSleep = true;
 
-        [Tooltip("Child shown while Telekinesis holds the platform. Empty looks the same asleep.")]
-        public GameObject asleepLook;
+        [Tooltip("Child shown while Telekinesis holds the platform; empty looks the same asleep.")]
+        [SerializeField] GameObject asleepLook;
 
         [NonSerialized] Rigidbody2D body;
         [NonSerialized] Vector2 start;
@@ -78,7 +78,7 @@ namespace FallingWizard.World
             pauseLeft = startDelaySeconds;
 
             PlaceAt(PointAlong(along));
-            ShowLook(asleepLook, false);
+            Looks.Show(asleepLook, false);
             WarnIfNotOnGround();
         }
 
@@ -103,7 +103,7 @@ namespace FallingWizard.World
 
             asleepUntil = Time.time + seconds;
 
-            ShowLook(asleepLook, true);
+            Looks.Show(asleepLook, true);
             CancelInvoke(nameof(WakeUp));
             Invoke(nameof(WakeUp), seconds);
             return true;
@@ -161,13 +161,7 @@ namespace FallingWizard.World
                              "not carry the wizard.", this);
         }
 
-        void WakeUp() => ShowLook(asleepLook, false);
-
-        static void ShowLook(GameObject look, bool isShown)
-        {
-            if (look != null)
-                look.SetActive(isShown);
-        }
+        void WakeUp() => Looks.Show(asleepLook, false);
 
         void OnDrawGizmos()
         {

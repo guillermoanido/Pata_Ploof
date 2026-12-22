@@ -1,4 +1,3 @@
-using System;
 using FallingWizard.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -8,25 +7,20 @@ namespace FallingWizard.UI
 {
     public class HudSlot : MonoBehaviour
     {
-        [Header("Rig")]
-        [Tooltip("The spell's own icon goes here. Whatever sprite you give it on the template is " +
-                 "what an empty slot shows.")]
-        public Image icon;
+        [Tooltip("Shows the spell's icon, or this Image's own sprite while the slot is empty.")]
+        [SerializeField] Image icon;
 
-        [Tooltip("Drawn over the icon while the spell runs and cools down. Must be a Filled " +
-                 "Image.")]
-        public Image charge;
+        [Tooltip("A Filled Image wiped over the icon while the spell runs and cools down.")]
+        [SerializeField] Image charge;
 
-        [Tooltip("The button to press, shown as a picture from Resources/Button Icons. Hidden for " +
-                 "passive spells, which have no button.")]
-        public ButtonPrompt prompt;
+        [Tooltip("The button to press, hidden for passive spells.")]
+        [SerializeField] ButtonPrompt prompt;
 
-        [Tooltip("One blip per cast left this level, for a spell that only has so many. Nothing " +
-                 "shows for spells without a limit.")]
-        public BlipRow charges = new BlipRow();
+        [Tooltip("One blip per cast left this level, for spells with only so many casts.")]
+        [SerializeField] BlipRow charges = new BlipRow();
 
-        [NonSerialized] InputAction shownAction;
-        [NonSerialized] Sprite emptyIcon;
+        InputAction shownAction;
+        Sprite emptyIcon;
 
         void Awake()
         {
@@ -38,9 +32,9 @@ namespace FallingWizard.UI
         {
             bool isFilled = slot.Ability != null;
 
-            ShowButton(slot, hud.showButtons);
+            ShowButton(slot, hud.IsShowingButtons);
 
-            gameObject.SetActive(isFilled || hud.showEmptySlots);
+            gameObject.SetActive(isFilled || hud.IsShowingEmptySlots);
 
             if (!gameObject.activeSelf)
                 return;
@@ -80,16 +74,13 @@ namespace FallingWizard.UI
             icon.color = isFilled ? tint * slot.Ability.IconTintFor(wizard) : tint;
         }
 
-        Color PickIconTint(PlayerLogic.Spellbook.Slot slot, PlayerHud hud, PlayerLogic wizard,
+        static Color PickIconTint(PlayerLogic.Spellbook.Slot slot, PlayerHud hud, PlayerLogic wizard,
             bool isFilled)
         {
             if (!isFilled)
-                return hud.emptyTint;
+                return hud.EmptyTint;
 
-            if (wizard.spellbook.IsReadyToCast(slot))
-                return hud.readyTint;
-
-            return hud.notReadyTint;
+            return wizard.spellbook.IsReadyToCast(slot) ? hud.ReadyTint : hud.NotReadyTint;
         }
 
         void ShowCharges(PlayerLogic.Spellbook.Slot slot, bool isFilled)
@@ -110,12 +101,12 @@ namespace FallingWizard.UI
 
             float fill = isWindingUp ? windup : MeasureRunOrCooldown(slot);
 
-            charge.color = isWindingUp ? hud.windupTint : hud.chargeTint;
+            charge.color = isWindingUp ? hud.WindupTint : hud.ChargeTint;
             charge.enabled = isFilled && fill > 0f;
             charge.fillAmount = fill;
         }
 
-        float MeasureRunOrCooldown(PlayerLogic.Spellbook.Slot slot)
+        static float MeasureRunOrCooldown(PlayerLogic.Spellbook.Slot slot)
         {
             if (slot.IsLit)
                 return slot.LitProgress;

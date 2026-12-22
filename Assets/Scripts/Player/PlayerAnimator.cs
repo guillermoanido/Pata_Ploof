@@ -3,14 +3,15 @@ using UnityEngine;
 namespace FallingWizard.Player
 {
     [DefaultExecutionOrder(RunAfterTheWizard)]
+    [RequireComponent(typeof(PlayerCharacter))]
     public class PlayerAnimator : MonoBehaviour
     {
         const int RunAfterTheWizard = 50;
 
-        public const int ModeGround = 0;
-        public const int ModeStaff = 1;
-        public const int ModeRagdoll = 2;
-        public const int ModeDead = 3;
+        const int ModeGround = 0;
+        const int ModeStaff = 1;
+        const int ModeRagdoll = 2;
+        const int ModeDead = 3;
 
         static readonly int ModeId = Animator.StringToHash("Mode");
         static readonly int GroundedId = Animator.StringToHash("Grounded");
@@ -24,25 +25,24 @@ namespace FallingWizard.Player
         static readonly int HurtId = Animator.StringToHash("Hurt");
         static readonly int StunnedId = Animator.StringToHash("Stunned");
 
-        [Header("Ragdoll")]
-        [Tooltip("How many tumble poses to cycle; each needs a Ragdoll state in " +
-                 "Player.controller.")]
-        [Min(1)] public int ragdollVariants = 3;
-
-        [Header("Locomotion")]
-        [Tooltip("Speed below which the wizard counts as standing still, in boxes per second.")]
-        [Min(0f)] public float standStillSpeed = 0.1f;
-
-        [Tooltip("Min and max cycle-rate multiplier for Walk and Run.")]
-        public Vector2 cycleRateRange = new Vector2(0.5f, 1.5f);
+        [Header("Looks")]
+        [Tooltip("Child switched on while Walk is on; empty for none.")]
+        [SerializeField] private GameObject walkingLook;
 
         [Header("Effects")]
-        [Tooltip("Particles played when a hazard trips the wizard into a tumble. Empty for none.")]
-        public ParticleSystem impactStars;
+        [Tooltip("Particles played when a hazard trips the wizard into a tumble; empty for none.")]
+        [SerializeField] private ParticleSystem impactStars;
 
-        [Header("Looks")]
-        [Tooltip("Child switched on while Walk is on. Empty for none.")]
-        public GameObject walkingLook;
+        [Header("Walk Cycle")]
+        [Tooltip("Slowest and fastest play speed of the Walk and Run clips, as multipliers.")]
+        [SerializeField] private Vector2 cycleRateRange = new Vector2(0.5f, 1.5f);
+
+        [Tooltip("Speed below which the wizard counts as standing still, in boxes per second.")]
+        [SerializeField, Min(0f)] private float standStillSpeed = 0.1f;
+
+        [Header("Tumble Poses")]
+        [Tooltip("How many tumble poses to cycle; each needs a Ragdoll state in Player.controller.")]
+        [SerializeField, Min(1)] private int ragdollVariants = 3;
 
         PlayerCharacter character;
         Animator animator;
@@ -56,14 +56,6 @@ namespace FallingWizard.Player
         void Awake()
         {
             character = GetComponent<PlayerCharacter>();
-
-            if (character == null)
-            {
-                Debug.LogError($"'{name}' needs a PlayerCharacter on the same object.", this);
-                enabled = false;
-                return;
-            }
-
             animator = GetComponentInChildren<Animator>();
         }
 
@@ -149,7 +141,7 @@ namespace FallingWizard.Player
 
         float CalculateCycleRate(PlayerLogic wizard, PlayerLogic.Movement movement, bool isWalking)
         {
-            float topSpeed = (isWalking ? movement.walkSpeed : movement.runSpeed) *
+            float topSpeed = (isWalking ? movement.WalkSpeed : movement.RunSpeed) *
                              wizard.Stats.MoveSpeedMultiplier;
 
             if (topSpeed <= Mathf.Epsilon)
@@ -166,7 +158,7 @@ namespace FallingWizard.Player
             Staff.Pole pole = wizard.Pole;
             float lean = wizard.Steering.Lean;
 
-            if (Mathf.Abs(lean) <= pole.leanThreshold)
+            if (Mathf.Abs(lean) <= pole.LeanThreshold)
                 return 0f;
 
             if ((lean > 0f && pole.IsAtTop) || (lean < 0f && pole.IsAtBottom))

@@ -8,6 +8,8 @@ namespace FallingWizard.UI
 {
     public class FontSwitcher : MonoBehaviour
     {
+        const string ObjectName = "Font Switcher";
+
         static readonly Dictionary<TMP_Text, Authored> AuthoredLooks = new Dictionary<TMP_Text, Authored>();
         static readonly List<TMP_Text> Waiting = new List<TMP_Text>();
         static readonly List<TMP_Text> Gone = new List<TMP_Text>();
@@ -16,7 +18,7 @@ namespace FallingWizard.UI
         static GameFonts fonts;
 
         static TMP_FontAsset Chosen =>
-            fonts == null ? null : GameSettings.UsesPixelFont ? fonts.pixelFont : fonts.plainFont;
+            fonts == null ? null : GameSettings.UsesPixelFont ? fonts.PixelFont : fonts.PlainFont;
 
         void OnEnable()
         {
@@ -58,7 +60,7 @@ namespace FallingWizard.UI
                 Debug.LogWarning($"No '{GameFonts.ResourcePath}' asset in a Resources folder; " +
                                  "the Pixel Font setting does nothing.");
 
-            var holder = new GameObject("Font Switcher", typeof(FontSwitcher));
+            var holder = new GameObject(ObjectName, typeof(FontSwitcher));
             DontDestroyOnLoad(holder);
             instance = holder.GetComponent<FontSwitcher>();
         }

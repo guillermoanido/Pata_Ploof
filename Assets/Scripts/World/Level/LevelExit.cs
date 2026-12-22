@@ -11,15 +11,15 @@ namespace FallingWizard.World
     {
         [Header("Ending")]
         [Tooltip("Tick on the last level's exit to show the ending instead of the Level Select.")]
-        public bool isFinalExit;
+        [SerializeField] bool isFinalExit;
 
-        [Tooltip("Seconds between reaching the exit and the Level Complete screen. Waits for the " +
-                 "last book to pop.")]
-        [Min(0f)] public float endingSeconds = 1f;
+        [Tooltip("Seconds between reaching the exit and the Level Complete screen, at least " +
+                 "until the last book pops.")]
+        [Min(0f)] [SerializeField] float endingSeconds = 1f;
 
-        [Tooltip("A child shown the moment the wizard reaches the exit: fireworks, a flag, your " +
-                 "own art. Leave it empty for none.")]
-        public GameObject endingLook;
+        [Tooltip("Child shown the moment the wizard reaches the exit, like fireworks or a flag; " +
+                 "empty for none.")]
+        [SerializeField] GameObject endingLook;
 
         protected override void OnPlayerEntered(PlayerCharacter wizard)
         {
@@ -31,7 +31,7 @@ namespace FallingWizard.World
             Ui.ClaimScreen();
 
             wizard.Logic.IsInvulnerable = true;
-            ShowLook(endingLook, true);
+            Looks.Show(endingLook, true);
             Invoke(nameof(ShowLevelComplete), Mathf.Max(endingSeconds, DeliverTheBooks(wizard)));
         }
 

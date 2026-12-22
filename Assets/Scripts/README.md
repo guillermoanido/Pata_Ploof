@@ -28,7 +28,7 @@ coming back down it can never hurt you.
 
 | Folder | What lives there |
 | --- | --- |
-| `Core/` | `Game` (pause, scene flow, quit), `GameSettings`, `Controls` (every input lookup, plus which device is in use), `Progress` (the save: Knowledge, spells, loadout, hearts, finished levels, taken pickups), `Checkpoints` (the lanterns and the world starts to come back to), `Keepsakes` (what outlives a death: the potions and their reward), `PotionHunt` (how many there are and what they give), `SaveFile` and `GuardedSaveFile` |
+| `Core/` | `Game` (pause, scene flow, quit), `GameSettings`, `Controls` (every input lookup, plus which device is in use), `Progress` (the save: Knowledge, spells, loadout, hearts, finished levels, taken pickups), `Checkpoints` (the lanterns and the world starts to come back to), `Keepsakes` (what outlives a death: the potions and their reward), `PotionHunt` (how many there are and what they give), `SaveFile` and `GuardedSaveFile`, `MusicPlayer` (the song, from `Resources/Music Player`) and `Cheats` (from `Resources/Cheats`) |
 | `Player/` | `PlayerCharacter` (the Unity side), `PlayerLogic` (everything the wizard does), `Staff`, `StaffFlight` (how it floats), `PlayerAnimator`, `RagdollBumps`, `BookString` (the books trailing the wizard) |
 | `Player/Abilities/` | `Ability` and the spells, `AbilityBook` |
 | `Localization/` | `Loc`, `TextBook`, `GameText` (the words), `LocalizedText` |
@@ -55,6 +55,25 @@ top-level ones and show up as foldouts in the Inspector.
 The file is long (Movement alone is over a thousand lines). Use your editor's outline, or search for
 `public class Movement`, to jump to a part.
 
+### Tuning the wizard in the Inspector
+
+PLAYER ▸ Player Character shows, top to bottom:
+
+- **Feel ▸ Logic**, the foldout with everything about how the wizard moves:
+  - **Walking and Falling ▸ Movement**: Running (run and walk speed, acceleration, ground
+    friction), In the Air (air control, fall gravity, top fall speed), Ground (steepest ramp, step
+    height, how far ahead Walk looks for a drop), Staff (catch ledges in the air), Wind, and last
+    Technical (stick deadzone and the feet probe, which Reset refits to the collider).
+  - **Landing**: safe fall distance, hearts per box, stun seconds. Each level scene overrides
+    Safe Fall Distance to 2.
+  - **Tumbling ▸ Ragdoll**: Trip, Spin, Skid, Getting Up.
+  - **Mage Hand Swing ▸ Vine**: Swinging, Catching, Climbing, Letting Go.
+  - **Hearts ▸ Health**, **Spells ▸ Spellbook**, and **Console** (the hit report).
+- **Hearts**, **Death**, **Looking Down** and **Staves**.
+
+Gravity is the Rigidbody2D's own Gravity Scale (3); the wizard remembers it on waking and gives it
+back after the death hop.
+
 ### Rules that keep it working
 
 - **Never rename `PlayerCharacter.cs`, `Staff.cs` or `FollowCamera.cs`**, or their
@@ -63,7 +82,8 @@ The file is long (Movement alone is over a thousand lines). Use your editor's ou
 - **Never use `[SerializeReference]`.** It writes assembly, namespace and class names into the
   scene; renaming a class silently nulls every reference to it.
 - **`OnValidate` does not reach nested classes.** Each block has a `Validate()` instead, chained
-  from `PlayerCharacter.OnValidate` and `Staff.OnValidate`.
+  from `PlayerCharacter.OnValidate`. `Staff.Pole` needs none: its limits are `[Min]` and `[Range]`
+  on the fields, which the Inspector enforces by itself.
 - **Public runtime state needs `[NonSerialized]`.** Inside a `[Serializable]` class a public field
   serializes by default, so a public timer would be baked into the scene at whatever value it held
   when you last saved.
@@ -77,7 +97,9 @@ Every script follows the same six rules, so any one of them reads like the rest:
 2. **Small, simple methods.** One job each, about 20 lines at most, early `return`s instead of deep
    nesting. Plain loops, not LINQ; `if (x != null)`, not `?.`, on anything Unity owns.
 3. **Objects own their data.** Anything another script does not need is `private`, and shared
-   behaviour lives in a base class: `Item`, `Zone`, `Hazard`, `Ability`, `MenuScreen`.
+   behaviour lives in a base class: `Item`, `Zone`, `Hazard`, `Ability`, `MenuScreen`. Fewer,
+   general scripts: no `partial` files, and small helpers sit beside the class that uses them
+   most (`Looks`, which switches a Look child on or off, is in `Item.cs`).
 4. **The same order in every class:**
    - constants
    - Inspector fields
@@ -107,13 +129,22 @@ Three kinds of field, and which one a thing is decides how it is declared:
 
 | Kind | Declared as | Examples |
 | --- | --- | --- |
-| **Tuning** — has a unit | `public` under a `[Header]`, with `[Tooltip]` and `[Min]`/`[Range]` | `runSpeed`, `stepHeight`, `bounceHeight` |
-| **Wiring** — points at something | `public` under a `[Header]` | `hitbox`, `visual`, `bridgeCollider`, `book`, `ability` |
+| **Tuning** — has a unit | `[SerializeField]` private under a `[Header]`, with one `[Tooltip]` sentence and `[Min]`/`[Range]` | `runSpeed`, `stepHeight`, `bounceHeight` |
+| **Wiring** — points at something | `[SerializeField]` private under a `[Header]`, usually last ("Rig") | `hitbox`, `visual`, `book`, `ability` |
+| **Fixed** — technical, nobody tunes it | a `const` at the top of the class | `GroundCheckWidthFactor`, `LipClearance`, `ScreenMargin` |
 | **Runtime** — has a lifetime, not a value | `{ get; private set; }` or `[NonSerialized]` private | `IsGrounded`, `Facing`, `Current`, `Progress` |
 
-Every tunable is public so it is visible and editable in the inspector. That is a deliberate
-trade: nothing stops another script writing `wizard.Logic.movement.runSpeed = 99`, so **don't**.
-If you find yourself wanting to, you wanted a `Modifiers` multiplier or one of the verbs below.
+**The Inspector shows what is worth tuning, and only that.** Each component lists its settings in
+`[Header]` groups, the ones you feel in play first and the technical ones last, and the Inspector
+itself keeps every number inside its `[Min]`/`[Range]`. A setting another script needs is read
+through a read-only property (`RunSpeed`, `Reach`), so no script can change your tuning behind your
+back; if one seems to need to, it wanted a `Modifiers` multiplier or one of the verbs below.
+Numbers that are purely technical (probe skins, layer masks, margins) are `const`s, kept out of the
+way.
+
+**Never rename a serialized field.** The name is how Unity finds the stored value, so renaming
+one, or moving it into another class, silently drops what you set. Making a field private with
+`[SerializeField]` keeps it.
 
 ## How the world talks to the wizard
 
@@ -127,7 +158,7 @@ wizard.TryFling(velocity);                       // the Fling spell, straight in
 wizard.Push(boxesPerSecond, rampup, groundScale);    // wind, every step you are inside it
 wizard.Shove(velocity, controlLockout);          // one-off knock
 wizard.Hurt(hearts);  wizard.Heal(hearts);
-wizard.RecoverStaff();  wizard.DropFromStaff();
+wizard.DropFromStaff();
 ```
 
 `Movement.Run` writes `linearVelocityX` absolutely every physics step, so an `AddForce` from
@@ -166,6 +197,12 @@ active — otherwise a passive is free and there is no choice in it.
 | `OnEquipped` / `OnUnequipped` | Put into a slot; taken out of one. |
 | `OnRunReset` | The wizard died. Refills `usesPerLevel`. |
 | `CleanUp` | Called by both `OnUnequipped` and `OnRunReset`. Undo anything the spell left in the level or on the wizard here, once, instead of in both hooks. |
+
+**Every spell asset reads the same way in the Inspector**: Spell (name, description, icon),
+Casting (cooldown, lit seconds, charges per level), Button, Save and Slot, Upgrades (the shop),
+then the spell's own section (Glide, Aim, Shove, Dive...) and **Per Rank** (its `Tier` blocks).
+Fields nothing outside the spell reads are `[SerializeField] private`; each `Tier` exposes its
+numbers as read-only properties (`FallSpeed`, `Speed`, `Reach`...).
 
 **Shared pieces live in `Ability`.** `PickTier` and `ValidateTiers` handle the per-rank numbers.
 `WizardEffect` finds an effect object under the wizard by name, once, and switches it on and off
@@ -453,8 +490,9 @@ There is **one `Pickup` script** for every collectable. Its **Gives** setting pi
 | Spell | Unlocks the spell in its **Spell** field and puts it on the first free button. **Amount** is not used. |
 
 **A Spell pickup is the only way to get a spell.** Drag in `Assets/Prefabs/Spell Pickup` and choose
-its **Spell** (from `Assets/Abilities`): its `Art` child takes that spell's icon in the editor the
-moment you choose, and you can put any other sprite there afterwards. A wizard who already has the
+its **Spell** (from `Assets/Abilities`), then drag that spell's icon (a slice of
+`Assets/Art/Sprites/Skills.png`) onto the `Art` child's Sprite Renderer, or any other sprite you
+like. The script never changes the art. A wizard who already has the
 spell gets `knowledgeIfFull` Knowledge instead. It has a `Glow` point light and Star Sparkles as
 children; delete or restyle them freely.
 
@@ -691,6 +729,11 @@ Descend. A dim button still takes the cursor - its navigation is **Explicit**, a
 leaves an Explicit button selected even when it cannot be pressed - so a spell you cannot afford
 yet, or have mastered, can still be moved between buttons.
 
+**Each card and slot draws itself.** `SpellCard.Show` switches the card's Locked and Equipped Looks,
+fills its pips, writes Next Upgrade and the button's words; `SpellSlot.Show` puts the held spell's
+icon and name on a slot. `SkillScreen` only finds them, wires the cursor and decides what each
+press does.
+
 **The screen fills a 1920 x 1080 frame on every monitor.** Its Canvas Scaler is set to **Expand**
 (most other screens use Match 0.5), so the whole 1920 x 1080 layout is always on screen: a wider or
 taller monitor only adds empty space around it. That is what lets the `Panel` be 1880 wide and
@@ -741,7 +784,7 @@ their button pictures.
 
 **The boxes grow too, so the words have room to.** A **Grow With Text** component scales its object,
 frame and all, by part of the Text Size: **Share** 0.5 (the default) makes it 25% bigger at 150%.
-It never grows past what fits on screen (keeping **Screen Margin**, 16, clear of every edge), so
+It never grows past what fits on screen (keeping 16 canvas pixels, `ScreenMargin`, clear of every edge), so
 on a short or narrow screen it grows less or not at all, and it multiplies whatever Scale you gave
 the object. It works it out again whenever its box changes size, so a panel that shows more rows
 for one level than another (the Level Select's findings) stays on screen. It sits on the `Page` of
@@ -1333,8 +1376,8 @@ others is a child called `Stand-in`: put your art beside it and delete it.
 
 The ones on **Ground** are there because the wizard has to be able to stand on them, and the ground
 check only looks at that layer. The ones on **Hazard** are triggers you pass straight through.
-`Hazard.passThrough` sets that on Awake, so ticking the box fixes one already placed, and wind and
-ice are triggers in their prefabs.
+`Hazard.Awake` always makes the collider a trigger, so a hazard placed with Is Trigger off is fixed
+on Play, and wind and ice are triggers in their prefabs.
 
 `Level Exit` marks the level completed (`Progress.CompleteLevel`), plays the level's ending (see
 *Level complete*) and then loads the `Level Select` scene. With **Is Final Exit** ticked it opens
@@ -1403,7 +1446,7 @@ silhouette beside `transition.loading`.
   while testing levels, right-click `Hidden` in the Animator window and choose **Set as Layer
   Default State**.
 - **Keep the tags**: `Covered` on Covered and Loading, `Hidden` on Hidden. `ScreenTransition`
-  watches for them. If the wipe has not got there after **Give Up After Seconds** (4), the game carries on
+  watches for them. If the wipe has not got there after 4 seconds (`GiveUpAfterSeconds`), the game carries on
   without it and says so in the Console, so a broken Animator cannot leave the screen dark.
   Without the prefab, scenes change at once.
 - **A scene change asked for while the screen is still clearing** (a click on the Level Select
@@ -1543,7 +1586,15 @@ about a second.
 
 **Cheats.** Press **M** anywhere to turn cheats on: every level on this screen opens, whatever has
 been completed, and **L** jumps here from any scene. It changes nothing in the save, so turning
-cheats off locks the levels again.
+cheats off locks the levels again. Both keys are **Toggle Key** and **Level Select Key** on
+`Assets/Resources/Cheats.prefab`, and its `On Label` is the yellow "CHEATS ON" text: style it like
+any other text (the game only writes the two keys into it and shows it while cheats are on).
+
+**Music.** One song plays through the levels, carrying on from one level to the next. It is the
+`Audio Source` on `Assets/Resources/Music Player.prefab`: drag another clip into **Audio Resource**,
+set **Volume** (0.3; the Volume setting scales it again), and leave **Loop** on and **Play On Awake**
+off. **Silent Scenes** on its `Music Player` lists the scenes where it stops (Main Menu, Cutscene);
+leaving one starts the song from the top.
 
 `2-1` and `3-1` started as empty levels: the wizard, the camera, the light, the HUD, the menus and
 the tile grid, a strip of floor and one Level Exit. The other new levels are copies of that same
@@ -1668,18 +1719,19 @@ teeth along a ramp's edge, **not** for real steps — anything taller is what th
 ## Ground, friction and getting stuck
 
 **The feet probe stays inside the body.** `SenseGround` never lets the probe be wider than
-`groundCheckWidthFactor` of the wizard's collider, and centres it under the collider, whatever
+90% (`GroundCheckWidthFactor`) of the wizard's collider, and centres it under the collider, whatever
 `groundCheckSize` says. The saved probe had been sized for an older, wider collider, so it stuck
 out past the body; a wizard dropping off the staff slid down the wall touching it, counted as
 standing the whole way, and landed with a fall of nearly zero — no fall damage at all.
 
-**Contact friction is 0** (`Movement.surfaceFriction`), applied as a material in `Attach`.
+**Contact friction is 0**: the **Wizard Contact** physics material (`Assets/Settings`) sits in the
+Material slot of PLAYER's Rigidbody2D.
 Horizontal speed is written outright every physics step, so contact friction never helps the wizard
 move — it only fights them, catching on corners and seams. The only thing that slows them is
 `groundFriction`, which is a number you can see. That makes `Ragdoll.slideFriction` the only thing
 that stops a tumble.
 
-**Everything the wizard stands on must be on a layer in `Movement.groundLayers`** (Ground, layer 6).
+**Everything the wizard stands on must be on the Ground layer** (layer 6, `Layers.GroundMask`).
 Physics does not care about that mask, so a wrong layer still holds the wizard up — but every query
 comes back empty, and then `IsGrounded` is never true, which means permanent air control,
 no ledge detection and no staff. Tilemaps start on Default, which is how you walk into it. The
@@ -1700,6 +1752,10 @@ A child of the wizard with its own hitbox and sprite. **The pole's hitbox height
 it takes you; the Climb Check box is how far up.** Each staff level has its own Climb Check (a
 trigger BoxCollider2D under its Visual), and the climb only ever reads where that box is: the top
 of the box, with the staff raised by `raiseHeight`, is the highest lip that staff can catch.
+
+Two staff numbers are fixed in code because every staff had the same value and nobody tunes them:
+the pole stands 0.15 boxes past the lip (`Pole.LipClearance`) and it only finds footing on the
+Ground layer (`Layers.GroundMask`).
 
 **The wizard never jumps.** The staff is how they get up anything tall. What the staff does not have
 to do is half steps: `Movement.stepHeight` is 0.55 and a painted tile is a whole box, so the
@@ -1862,12 +1918,13 @@ rakes are all `TripHazard`, and broken glass is a plain `Hazard`.
 | `WindZone2D` | A volume that pushes you | One `Vector2` covers left, right, up and down. `groundScale` decides how much you feel with both feet down. |
 | `WindTrap` | A `WindZone2D` on a timer | Shuts, warns, then blows. `Blast` is a one-off `Shove`; the rest is the base class's steady `Push`. No damage: it is a `Zone`, not a `Hazard`. |
 
-**Nothing on the Hazard layer blocks you.** `Hazard.passThrough` is on by default and applied on
-`Awake`, so hazards are things you pass straight through that do something to you on the way, not
+**Nothing on the Hazard layer blocks you.** `Hazard.Awake` always makes the collider a trigger,
+so hazards are things you pass straight through that do something to you on the way, not
 things you bump into. That is also why they belong on layer 8: the ground check ignores that layer,
 so a *solid* hazard there would be something the wizard comes to rest on while the game still
 believes they are falling — no step assist, and no way out of a tumble, since a ragdoll only recovers once
-grounded. Ticking `passThrough` off is supported, but move it off layer 8 if you do.
+grounded. A solid hazard is no longer an option; the Pass Through tick box was removed because
+every hazard had it on.
 
 `Hazard` handles speed gating, re-arming and damage. `Zone` decides whether it can reach a wizard
 who is on their staff or already tumbling. **A new hazard that only hurts needs no script at all:**
@@ -1910,7 +1967,8 @@ hazard a player can only learn by being caught out unless the level shows it: pu
 (an animated sprite, particles) inside the zone. The script draws nothing in the game.
 
 In the editor, `WindZone2D` draws **arrows** as scene-view gizmos *without selecting the zone
-first* (`alwaysShowArrows`). Arrow length reads the strength against the same scale as everything
+first*. To hide them, untick `WindZone2D` (or `WindTrap`, `SlipperyFloor`) in the Scene view's
+Gizmos menu. Arrow length reads the strength against the same scale as everything
 else: a run is 6 boxes a second, so a gale you cannot walk out of draws longer than the wizard is
 tall.
 
@@ -2335,8 +2393,7 @@ A `Grid` is a coordinate system. A collider or a rigidbody on one is always a mi
 
 **Hazards.** A trigger collider plus one of the hazard scripts above, on layer **Hazard**, at the
 scene root — several platforms carry non-uniform scales that would squash a child.
-`Hazard.passThrough` sets the collider to a trigger on Awake, so an existing one is fixed by
-ticking a box.
+`Hazard.Awake` always sets the collider to a trigger, so an existing one is fixed on Play.
 
 **HUD.** A `Canvas` (Screen Space Overlay, order 10) with a `CanvasScaler` at
 `referencePixelsPerUnit` **32** and **no `GraphicRaycaster`**, laid out as the diagram above. The
@@ -2433,9 +2490,8 @@ Physics Shape on, Clamp, Point (no filter), Max Size 2048, Mitchell, Automatic, 
 
 ## Worth knowing
 
-- `groundLayers` must exclude the wizard's own layer or they stand on themselves. It defaults to
-  Ground (layer 6) in code, and `Validate()` warns if you widen it. Layers: 6 Ground, 7 Player,
-  8 Hazard.
+- The wizard's ground, wall and rope checks all use `Layers.GroundMask` (Ground only), so they
+  never stand on themselves. Layers: 6 Ground, 7 Player, 8 Hazard.
 - The project queries triggers by default, so every ground query passes
   `ContactFilter2D { useTriggers = false }`. Without it any trigger on the Ground layer becomes
   walkable floor.

@@ -11,14 +11,20 @@ namespace FallingWizard.Menus
         const string SkipTrigger = "Skip";
 
         [Header("Title Screen")]
-        [Tooltip("Plays the 'Title' state, then the 'Menu' state; any button skips the title. " +
-                 "Empty opens straight on the menu.")]
+        [Tooltip("Plays the Title state, then Menu, and any button skips; empty opens on the menu.")]
         [SerializeField] Animator intro;
 
         [Header("Buttons")]
+        [Tooltip("Starts the game from the first level.")]
         [SerializeField] Button playButton;
+
+        [Tooltip("Opens the tower map.")]
         [SerializeField] Button levelSelectButton;
+
+        [Tooltip("Opens Settings.")]
         [SerializeField] Button settingsButton;
+
+        [Tooltip("Quits the game.")]
         [SerializeField] Button exitButton;
 
         static bool hasShownTheTitle;

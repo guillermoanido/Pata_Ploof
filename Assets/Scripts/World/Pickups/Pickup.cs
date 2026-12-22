@@ -16,40 +16,42 @@ namespace FallingWizard.World
         const string PotionPrefix = "potion";
         const string SpellPrefix = "spell";
 
-        [Header("Identity")]
-        [Tooltip("Save name. Empty uses its position, so moving it makes a new pickup.")]
-        public string id = "";
+        [Header("Gift")]
+        [Tooltip("What the wizard gets; use the Potion prefab for potions and the Spell Pickup " +
+                 "prefab for spells.")]
+        [SerializeField] Gift gives = Gift.Knowledge;
+
+        [Tooltip("Spells only: the spell this teaches; put its icon on the Art child yourself.")]
+        [SerializeField] Ability spell;
+
+        [Tooltip("How much Knowledge, or how many hearts; a Potion is always one.")]
+        [FormerlySerializedAs("hearts")]
+        [Min(1)] [SerializeField] int amount = 1;
+
+        [Tooltip("Knowledge given instead when hearts are full or the spell is already known.")]
+        [FormerlySerializedAs("scrapIfFull")]
+        [Min(0)] [SerializeField] int knowledgeIfFull = 3;
 
         [Header("Look")]
-        [Tooltip("Height of the art's idle bob, in boxes. 0 holds it still.")]
-        [Min(0f)] public float bobHeight = 0.15f;
+        [Tooltip("Height of the art's idle bob, in boxes; 0 holds it still.")]
+        [Min(0f)] [SerializeField] float bobHeight = 0.15f;
 
         [Tooltip("Bobs per second.")]
-        [Min(0f)] public float bobSpeed = 1.5f;
+        [Min(0f)] [SerializeField] float bobSpeed = 1.5f;
 
-        [Tooltip("Optional prefab spawned where it stood.")]
-        public GameObject collectedEffect;
+        [Tooltip("Optional prefab spawned where it stood when taken.")]
+        [SerializeField] GameObject collectedEffect;
 
-        [Header("Gift")]
-        [Tooltip("What the wizard gets. Use the Potion prefab for potions and the Spell Pickup " +
-                 "prefab for spells.")]
-        public Gift gives = Gift.Knowledge;
-
-        [Tooltip("Spells only: the spell this teaches.")]
-        public Ability spell;
-
-        [Tooltip("How much Knowledge, or how many hearts. A Potion is always one.")]
-        [FormerlySerializedAs("hearts")]
-        [Min(1)] public int amount = 1;
-
-        [Tooltip("Knowledge given instead when hearts are full or the spell is known.")]
-        [FormerlySerializedAs("scrapIfFull")]
-        [Min(0)] public int knowledgeIfFull = 3;
+        [Header("Save")]
+        [Tooltip("Save name; empty uses its position, so moving it makes a new pickup.")]
+        [SerializeField] string id = "";
 
         [NonSerialized] string key;
         [NonSerialized] bool isCollected;
         [NonSerialized] Transform visual;
         [NonSerialized] Vector3 restingPoint;
+
+        public Gift Gives => gives;
 
         public string Key
         {
@@ -78,14 +80,6 @@ namespace FallingWizard.World
                         return ScrapPrefix;
                 }
             }
-        }
-
-        void OnValidate()
-        {
-            var art = GetComponentInChildren<SpriteRenderer>(true);
-
-            if (gives == Gift.Spell && spell != null && spell.icon != null && art != null)
-                art.sprite = spell.icon;
         }
 
         void Awake()
@@ -198,7 +192,7 @@ namespace FallingWizard.World
 
             Progress.Grant(spell.Key);
 
-            if (!spell.locked && Progress.FirstEmptySlot() != Progress.NoSlot)
+            if (!spell.IsLocked && Progress.FirstEmptySlot() != Progress.NoSlot)
                 Progress.Equip(Progress.FirstEmptySlot(), spell.Key);
 
             wizard.Logic.spellbook.Reload();

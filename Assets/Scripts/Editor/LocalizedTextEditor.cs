@@ -8,15 +8,18 @@ namespace FallingWizard.EditorTools
     [CustomEditor(typeof(LocalizedText))]
     public class LocalizedTextEditor : Editor
     {
-        const float WordsHeight = 54f;
+        const string KeyField = "key";
+        const string LinesField = "lines";
+        const string EnglishField = "english";
+        const string SpanishField = "spanish";
 
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("key"));
+            SerializedProperty key = serializedObject.FindProperty(KeyField);
+            EditorGUILayout.PropertyField(key);
             serializedObject.ApplyModifiedProperties();
 
-            var label = (LocalizedText)target;
             GameText book = Resources.Load<GameText>(GameText.ResourcePath);
 
             if (book == null)
@@ -25,64 +28,74 @@ namespace FallingWizard.EditorTools
                 return;
             }
 
-            if (string.IsNullOrEmpty(label.key))
+            if (string.IsNullOrEmpty(key.stringValue))
             {
                 EditorGUILayout.HelpBox("No Key, so this label is left alone in every language.", MessageType.Info);
                 return;
             }
 
-            ShowLine(book, label);
+            ShowLine(new SerializedObject(book), key.stringValue);
         }
 
-        static void ShowLine(GameText book, LocalizedText label)
+        void ShowLine(SerializedObject book, string key)
         {
-            GameText.Line line = book.Find(label.key);
+            SerializedProperty line = FindLine(book, key);
 
             if (line == null)
             {
-                OfferNewLine(book, label);
+                OfferNewLine(book, key);
                 return;
             }
 
-            EditorGUI.BeginChangeCheck();
-            string english = Words("English", line.english);
-            string spanish = Words("Spanish", line.spanish);
+            SerializedProperty english = line.FindPropertyRelative(EnglishField);
 
-            if (EditorGUI.EndChangeCheck())
-                Save(book, line, english, spanish, label);
+            EditorGUI.BeginChangeCheck();
+            EditorGUILayout.PropertyField(english);
+            EditorGUILayout.PropertyField(line.FindPropertyRelative(SpanishField));
+
+            if (EditorGUI.EndChangeCheck() && book.ApplyModifiedProperties())
+                ShowInLabel(english.stringValue);
 
             if (GUILayout.Button("Show every line in Game Text"))
-                Selection.activeObject = book;
+                Selection.activeObject = book.targetObject;
         }
 
-        static string Words(string language, string words)
+        static SerializedProperty FindLine(SerializedObject book, string key)
         {
-            EditorGUILayout.LabelField(language);
-            return EditorGUILayout.TextArea(words, GUILayout.MinHeight(WordsHeight));
+            SerializedProperty lines = book.FindProperty(LinesField);
+
+            for (int i = 0; i < lines.arraySize; i++)
+            {
+                SerializedProperty line = lines.GetArrayElementAtIndex(i);
+
+                if (line.FindPropertyRelative(KeyField).stringValue == key)
+                    return line;
+            }
+
+            return null;
         }
 
-        static void OfferNewLine(GameText book, LocalizedText label)
+        void OfferNewLine(SerializedObject book, string key)
         {
-            EditorGUILayout.HelpBox($"Game Text has no line keyed '{label.key}' yet, so the game " +
+            EditorGUILayout.HelpBox($"Game Text has no line keyed '{key}' yet, so the game " +
                                     "would show the key itself.", MessageType.Warning);
 
             if (!GUILayout.Button("Add this line to Game Text"))
                 return;
 
-            var text = label.GetComponent<TMP_Text>();
-            Undo.RecordObject(book, "Add text line");
-            book.lines.Add(new GameText.Line { key = label.key, english = text != null ? text.text : "" });
-            EditorUtility.SetDirty(book);
+            SerializedProperty lines = book.FindProperty(LinesField);
+            lines.arraySize++;
+
+            SerializedProperty line = lines.GetArrayElementAtIndex(lines.arraySize - 1);
+            line.FindPropertyRelative(KeyField).stringValue = key;
+            line.FindPropertyRelative(EnglishField).stringValue = LabelWords();
+            line.FindPropertyRelative(SpanishField).stringValue = string.Empty;
+            book.ApplyModifiedProperties();
         }
 
-        static void Save(GameText book, GameText.Line line, string english, string spanish, LocalizedText label)
+        void ShowInLabel(string english)
         {
-            Undo.RecordObject(book, "Edit text");
-            line.english = english;
-            line.spanish = spanish;
-            EditorUtility.SetDirty(book);
-
-            var text = label.GetComponent<TMP_Text>();
+            TMP_Text text = Label();
 
             if (text == null)
                 return;
@@ -91,5 +104,13 @@ namespace FallingWizard.EditorTools
             text.text = english;
             PrefabUtility.RecordPrefabInstancePropertyModifications(text);
         }
+
+        string LabelWords()
+        {
+            TMP_Text text = Label();
+            return text != null ? text.text : string.Empty;
+        }
+
+        TMP_Text Label() => ((LocalizedText)target).GetComponent<TMP_Text>();
     }
 }

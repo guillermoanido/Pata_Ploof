@@ -6,9 +6,8 @@ namespace FallingWizard.UI
     {
         const float Mirrored = -1f;
 
-        [Tooltip("Hand shown while aiming; keep it under the arrow, behind the wizard, drawn " +
-                 "pointing right. Empty for none.")]
-        public GameObject handLook;
+        [Tooltip("Hand shown while aiming, drawn pointing right under the arrow; empty for none.")]
+        [SerializeField] GameObject handLook;
 
         public void Show(Vector2 from, Vector2 direction)
         {

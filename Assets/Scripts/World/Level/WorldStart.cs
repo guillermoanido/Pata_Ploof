@@ -9,16 +9,16 @@ namespace FallingWizard.World
         const int FirstWorld = 1;
 
         [Header("World")]
-        [Tooltip("The world this level begins. The run is saved on first arrival so a death can " +
-                 "carry on from here. World 1 saves nothing.")]
-        [Min(FirstWorld)] public int world = FirstWorld;
+        [Tooltip("The world this level begins, saved on first arrival so a death can carry on " +
+                 "from here (World 1 saves nothing).")]
+        [Min(FirstWorld)] [SerializeField] int world = FirstWorld;
 
         [Header("Look")]
-        [Tooltip("A child shown until this world's start is saved.")]
-        public GameObject unlitLook;
+        [Tooltip("Child shown until this world's start is saved.")]
+        [SerializeField] GameObject unlitLook;
 
-        [Tooltip("A child shown once this world's start is saved.")]
-        public GameObject litLook;
+        [Tooltip("Child shown once this world's start is saved.")]
+        [SerializeField] GameObject litLook;
 
         bool IsSaving => world > FirstWorld && !Cheats.IsActive;
 
@@ -32,14 +32,8 @@ namespace FallingWizard.World
 
         void ShowTheRightLook(bool isLit)
         {
-            ShowLook(unlitLook, !isLit);
-            ShowLook(litLook, isLit);
-        }
-
-        static void ShowLook(GameObject look, bool isShown)
-        {
-            if (look != null)
-                look.SetActive(isShown);
+            Looks.Show(unlitLook, !isLit);
+            Looks.Show(litLook, isLit);
         }
     }
 }

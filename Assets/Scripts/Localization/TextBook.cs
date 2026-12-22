@@ -24,7 +24,7 @@ namespace FallingWizard.Localization
                 return;
             }
 
-            foreach (GameText.Line line in book.lines)
+            foreach (GameText.Line line in book.Lines)
                 Add(line);
         }
 
@@ -41,19 +41,19 @@ namespace FallingWizard.Localization
             if (!Lines.TryGetValue(key, out GameText.Line line))
                 return false;
 
-            text = language == Language.Spanish ? line.spanish : line.english;
+            text = line.WordsIn(language);
             return !string.IsNullOrEmpty(text);
         }
 
         static void Add(GameText.Line line)
         {
-            if (line == null || string.IsNullOrEmpty(line.key))
+            if (line == null || string.IsNullOrEmpty(line.Key))
                 return;
 
-            if (Lines.ContainsKey(line.key))
-                Debug.LogWarning($"Two lines in {AssetPath} are keyed '{line.key}'; the first is used.");
+            if (Lines.ContainsKey(line.Key))
+                Debug.LogWarning($"Two lines in {AssetPath} are keyed '{line.Key}'; the first is used.");
             else
-                Lines.Add(line.key, line);
+                Lines.Add(line.Key, line);
         }
     }
 }

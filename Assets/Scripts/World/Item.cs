@@ -41,15 +41,6 @@ namespace FallingWizard.World
 
         protected virtual void OnPlayerInside(PlayerCharacter wizard, float fixedDeltaTime) { }
 
-        protected static void ShowLook(GameObject look, bool isShown)
-        {
-            if (look != null)
-                look.SetActive(isShown);
-        }
-
-        protected bool WouldSwitchItselfOff(GameObject look) =>
-            look != null && transform.IsChildOf(look.transform);
-
         void NotifyIfPlayerEntered(Collider2D other)
         {
             PlayerCharacter wizard = FindWizardOncePerStep(other);
@@ -86,5 +77,17 @@ namespace FallingWizard.World
             var wizard = body.GetComponent<PlayerCharacter>();
             return wizard != null && other == wizard.Hurtbox ? wizard : null;
         }
+    }
+
+    public static class Looks
+    {
+        public static void Show(GameObject look, bool isShown)
+        {
+            if (look != null)
+                look.SetActive(isShown);
+        }
+
+        public static bool WouldSwitchOff(Component owner, GameObject look) =>
+            look != null && owner.transform.IsChildOf(look.transform);
     }
 }

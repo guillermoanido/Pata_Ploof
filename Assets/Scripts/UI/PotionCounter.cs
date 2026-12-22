@@ -10,30 +10,29 @@ namespace FallingWizard.UI
     {
         const int NothingShownYet = -1;
 
-        [Header("Rig")]
-        [Tooltip("The potion's picture. Shows the Word instead while it has no sprite.")]
-        public Image icon;
-
-        [Tooltip("Shown while Icon has no sprite. Optional.")]
-        public GameObject word;
-
-        [Tooltip("The digits for how many potions have been found.")]
-        public DigitRow foundDigits = new DigitRow();
-
-        [Tooltip("The digits for how many there are, from Total in Resources/Potion Hunt.")]
-        public DigitRow totalDigits = new DigitRow();
-
-        [Header("Flare")]
-        [Tooltip("Switched on each time a potion is found: a child whose own animation plays once " +
-                 "and fades out.")]
-        public GameObject foundLook;
-
-        [Tooltip("Switched on instead for the last potion: a bigger one.")]
-        public GameObject allFoundLook;
-
         [Header("Reward")]
         [Tooltip("Seconds after the last potion before the reward message shows.")]
-        [Min(0f)] public float secondsBeforeMessage = 1.5f;
+        [Min(0f)] [SerializeField] float secondsBeforeMessage = 1.5f;
+
+        [Header("Flare")]
+        [Tooltip("Child switched on each time a potion is found; its own animation plays once.")]
+        [SerializeField] GameObject foundLook;
+
+        [Tooltip("Child switched on instead for the last potion.")]
+        [SerializeField] GameObject allFoundLook;
+
+        [Header("Rig")]
+        [Tooltip("The potion's picture; the Word shows instead while it has no sprite.")]
+        [SerializeField] Image icon;
+
+        [Tooltip("Shown while Icon has no sprite; optional.")]
+        [SerializeField] GameObject word;
+
+        [Tooltip("The digits for how many potions have been found.")]
+        [SerializeField] DigitRow foundDigits = new DigitRow();
+
+        [Tooltip("The digits for how many potions there are in all.")]
+        [SerializeField] DigitRow totalDigits = new DigitRow();
 
         int shown = NothingShownYet;
         float secondsWaited;

@@ -14,13 +14,10 @@ namespace FallingWizard.UI
 
         const int FramesForAScreenToSettle = 2;
         const float LongestFrame = 0.1f;
+        const float GiveUpAfterSeconds = 4f;
 
-        [Tooltip("Plays the fade. The scene swaps in the state tagged 'Covered' and play resumes " +
-                 "in the one tagged 'Hidden'.")]
-        public Animator fade;
-
-        [Tooltip("Seconds before the game carries on without a stuck fade.")]
-        [Min(1f)] public float giveUpAfterSeconds = 4f;
+        [Tooltip("Plays the fade: the scene swaps in the state tagged Covered, play resumes in Hidden.")]
+        [SerializeField] Animator fade;
 
         static ScreenTransition instance;
 
@@ -45,7 +42,7 @@ namespace FallingWizard.UI
 
             waited += Mathf.Min(Time.unscaledDeltaTime, LongestFrame);
 
-            if (waited > giveUpAfterSeconds)
+            if (waited > GiveUpAfterSeconds)
                 GiveUp();
             else
                 FollowTheFade(fade.GetCurrentAnimatorStateInfo(0));

@@ -9,12 +9,16 @@ namespace FallingWizard.Player
         public const string ResourcePath = "Spellbook";
 
         [Header("Catalogue")]
-        [Tooltip("Every spell in the game, in skill screen order.")]
-        public List<Ability> spells = new List<Ability>();
+        [Tooltip("Every spell in the game, in the order they are found.")]
+        [SerializeField] List<Ability> spells = new List<Ability>();
 
         [Header("Starting Kit")]
-        [Tooltip("Owned from the first frame of a new game, free. The Staff belongs here.")]
-        public List<Ability> known = new List<Ability>();
+        [Tooltip("Spells owned for free from the first frame of a new game, where the Staff belongs.")]
+        [SerializeField] List<Ability> known = new List<Ability>();
+
+        public IReadOnlyList<Ability> Spells => spells;
+
+        public IReadOnlyList<Ability> Known => known;
 
         void OnValidate()
         {
@@ -40,16 +44,16 @@ namespace FallingWizard.Player
             {
                 Ability spell = spells[i];
 
-                if (spell == null || !spell.locked || spell.fixedSlot < 0)
+                if (spell == null || !spell.IsLocked || spell.FixedSlot < 0)
                     continue;
 
                 for (int j = i + 1; j < spells.Count; j++)
                 {
                     Ability other = spells[j];
 
-                    if (other != null && other.locked && other.fixedSlot == spell.fixedSlot)
+                    if (other != null && other.IsLocked && other.FixedSlot == spell.FixedSlot)
                         Debug.LogWarning($"'{spell.name}' and '{other.name}' both claim slot " +
-                                         $"{spell.fixedSlot}, so one will push the other out.", this);
+                                         $"{spell.FixedSlot}, so one will push the other out.", this);
                 }
             }
         }

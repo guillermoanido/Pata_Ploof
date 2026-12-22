@@ -8,10 +8,14 @@ namespace FallingWizard.UI
     {
         public const string ResourcePath = "Game Fonts";
 
-        [Tooltip("The pixel font, used while Pixel Font is ticked in Settings.")]
-        public TMP_FontAsset pixelFont;
+        [Tooltip("The font used while Pixel Font is ticked in Settings.")]
+        [SerializeField] TMP_FontAsset pixelFont;
 
-        [Tooltip("The plain font used while Pixel Font is unticked.")]
-        public TMP_FontAsset plainFont;
+        [Tooltip("The font used while Pixel Font is unticked in Settings.")]
+        [SerializeField] TMP_FontAsset plainFont;
+
+        public TMP_FontAsset PixelFont => pixelFont;
+
+        public TMP_FontAsset PlainFont => plainFont;
     }
 }

@@ -100,7 +100,7 @@ namespace FallingWizard.EditorTools
             if (pickup.GetComponentInParent<TimedReward>(true) != null)
                 return Findable.Timed;
 
-            switch (pickup.gives)
+            switch (pickup.Gives)
             {
                 case Pickup.Gift.Heart:
                     return Findable.Heart;

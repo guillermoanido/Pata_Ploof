@@ -15,13 +15,9 @@ namespace FallingWizard.World
         static readonly Color SkidColour = new Color(0.75f, 0.95f, 1f, 0.9f);
 
         [Header("Slippery")]
-        [Tooltip("How much footing the floor gives back, from 0 to 1. 1 is a normal floor, 0.5 " +
-                 "water, 0.15 ice; below 0.1 feels broken.")]
-        [Range(0f, 1f)] public float grip = 0.15f;
-
-        [Header("Editor")]
-        [Tooltip("Draws the skid marks in the scene view without selecting the patch.")]
-        public bool alwaysShowSkids = true;
+        [Tooltip("How much footing the floor gives back: 1 is a normal floor, 0.5 water, 0.15 " +
+                 "ice, and below 0.1 feels broken.")]
+        [Range(0f, 1f)] [SerializeField] float grip = 0.15f;
 
         protected override void Reset()
         {
@@ -40,11 +36,7 @@ namespace FallingWizard.World
                 wizard.Logic.Slicken(grip);
         }
 
-        void OnDrawGizmos()
-        {
-            if (alwaysShowSkids)
-                DrawSkids(UnselectedGizmo);
-        }
+        void OnDrawGizmos() => DrawSkids(UnselectedGizmo);
 
         void OnDrawGizmosSelected() => DrawSkids(SelectedGizmo);
 

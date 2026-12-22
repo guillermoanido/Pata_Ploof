@@ -7,17 +7,15 @@ namespace FallingWizard.Menus
 {
     public class LevelFindings : MonoBehaviour
     {
-        [Tooltip("The level's name, from 'levels.findings' in Game Text ({0} is the button " +
-                 "number) or the level's Title Key.")]
-        public TMP_Text title;
+        [Tooltip("One row per kind of thing to find; a row hides in a level with none of its kind.")]
+        [SerializeField] Row[] rows = new Row[0];
 
-        [Tooltip("Shown instead of the rows while the level is locked, so it does not give away " +
-                 "what is in there.")]
-        public GameObject lockedNote;
+        [Header("Rig")]
+        [Tooltip("Where the level's name is written.")]
+        [SerializeField] TMP_Text title;
 
-        [Tooltip("One row for each kind of thing to find. A row hides itself in a level that has " +
-                 "none of its kind.")]
-        public Row[] rows = new Row[0];
+        [Tooltip("Shown instead of the rows while the level is locked, to keep its secrets.")]
+        [SerializeField] GameObject lockedNote;
 
         public void Show(string levelName, LevelCatalogue.Level level, bool isOpen)
         {
@@ -30,21 +28,22 @@ namespace FallingWizard.Menus
                 row.Show(isOpen ? level : null);
         }
 
+        public void ShowTitle(bool isShown) => title.gameObject.SetActive(isShown);
+
         [Serializable]
         public class Row
         {
-            [Tooltip("What this row counts. Secrets are Magic Doors opened with Telekinesis; " +
-                     "Timed is pickups inside a Timed Reward.")]
-            public Findable kind;
+            [Tooltip("What this row counts, such as Secrets (Magic Doors) or Timed pickups.")]
+            [SerializeField] Findable kind;
 
             [Tooltip("The row itself, with your icon and name on it.")]
-            public GameObject look;
+            [SerializeField] GameObject look;
 
             [Tooltip("Where found / total is written.")]
-            public TMP_Text count;
+            [SerializeField] TMP_Text count;
 
-            [Tooltip("A child of the row, shown once everything in the row has been found.")]
-            public GameObject finishedLook;
+            [Tooltip("Child of the row shown once everything in the row has been found.")]
+            [SerializeField] GameObject finishedLook;
 
             public void Show(LevelCatalogue.Level level)
             {

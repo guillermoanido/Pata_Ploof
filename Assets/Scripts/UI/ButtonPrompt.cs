@@ -7,18 +7,18 @@ namespace FallingWizard.UI
 {
     public class ButtonPrompt : MonoBehaviour
     {
-        [Tooltip("Input action to show, like Player/Spell1. Empty when a script picks it.")]
-        public string action = "";
+        [Tooltip("Input action to show, like Player/Spell1; empty when a script picks it.")]
+        [SerializeField] string action = "";
 
-        [Tooltip("Whose button to show. Current follows the last device used.")]
-        public Device device = Device.Current;
+        [Tooltip("Whose button to show; Current follows the last device used.")]
+        [SerializeField] Device device = Device.Current;
 
+        [Header("Rig")]
         [Tooltip("Shows the button's picture from Resources/Button Icons.")]
-        public Image icon;
+        [SerializeField] Image icon;
 
-        [Tooltip("Shown instead, as the button's name in words, for a button Button Icons has no " +
-                 "picture for yet. Optional.")]
-        public TextMeshProUGUI fallback;
+        [Tooltip("The button's name in words, shown when Button Icons has no picture for it.")]
+        [SerializeField] TextMeshProUGUI fallback;
 
         InputAction shown;
 

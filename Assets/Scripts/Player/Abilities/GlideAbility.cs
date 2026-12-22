@@ -11,24 +11,22 @@ namespace FallingWizard.Player
 
         const float LeastAirControl = 0.5f;
 
-        [Header("Steering")]
-        [Tooltip("Top sideways speed in the air with the canopy out, as a fraction of a run.")]
-        [Min(1f)] public float airSpeed = 1.9f;
+        [Header("Glide")]
+        [Tooltip("Top sideways speed in the air with the canopy out, as a multiple of a run.")]
+        [Min(1f)] [SerializeField] float airSpeed = 1.9f;
 
-        [Tooltip("How hard the stick bites in the air with the canopy out. The same at every rank.")]
-        [Min(LeastAirControl)] public float airControl = 1.6f;
+        [Tooltip("How hard the stick steers in the air with the canopy out, as a multiple of normal.")]
+        [Min(LeastAirControl)] [SerializeField] float airControl = 1.6f;
 
-        [Tooltip("How fast the wizard slows in the air with no stick held, as a fraction of " +
-                 "normal.")]
-        [Range(0.1f, 1f)] public float drag = 0.45f;
+        [Tooltip("How fast the wizard slows in the air with no stick held, as a fraction of normal.")]
+        [Range(0.1f, 1f)] [SerializeField] float drag = 0.45f;
 
-        [Header("Folding")]
-        [Tooltip("Touching down folds it and starts the cooldown.")]
-        public bool foldsOnLanding = true;
+        [Tooltip("Touching down folds the canopy and starts the cooldown.")]
+        [SerializeField] bool foldsOnLanding = true;
 
-        [Header("Ranks")]
-        [Tooltip("One block per rank; element 0 is what learning it gives.")]
-        public Tier[] tiers = { new Tier() };
+        [Header("Per Rank")]
+        [Tooltip("One block per rank: element 0 is the spell as learned, then one per upgrade.")]
+        [SerializeField] Tier[] tiers = { new Tier() };
 
         public override bool CanCast(PlayerLogic wizard) => wizard.State == PlayerState.Normal;
 
@@ -44,7 +42,7 @@ namespace FallingWizard.Player
 
         public override void ModifyStatsWhileLit(PlayerLogic wizard, PlayerLogic.Modifiers stats)
         {
-            stats.FallSpeedMultiplier *= PickTier(tiers, wizard).fallSpeed;
+            stats.FallSpeedMultiplier *= PickTier(tiers, wizard).FallSpeed;
             stats.AirSpeedMultiplier *= airSpeed;
             stats.AirControlMultiplier *= airControl;
             stats.AirDragMultiplier *= drag;
@@ -71,12 +69,7 @@ namespace FallingWizard.Player
 
         public override void OnEquipped(PlayerLogic wizard) => ShowCanopy(wizard, false);
 
-        protected override void Validate()
-        {
-            airSpeed = Mathf.Max(1f, airSpeed);
-            airControl = Mathf.Max(LeastAirControl, airControl);
-            ValidateTiers(tiers);
-        }
+        protected override void Validate() => ValidateTiers(tiers);
 
         protected override void CleanUp(PlayerLogic wizard) => ShowCanopy(wizard, false);
 
@@ -84,13 +77,12 @@ namespace FallingWizard.Player
             wizard.spellbook.StateOf<Wing>(this).canopy.Show(wizard, this, isShown);
 
         [System.Serializable]
-        public class Tier : ITier
+        public class Tier
         {
-            [Tooltip("Fall speed with the canopy out at this rank, as a fraction of normal. 1 " +
-                     "does not slow it.")]
-            [Range(SlowestFallSpeed, 1f)] public float fallSpeed = 1f;
+            [Tooltip("Fall speed with the canopy out at this rank, as a fraction of normal, where 1 does not slow it.")]
+            [Range(SlowestFallSpeed, 1f)] [SerializeField] float fallSpeed = 1f;
 
-            public void Validate() => fallSpeed = Mathf.Clamp(fallSpeed, SlowestFallSpeed, 1f);
+            public float FallSpeed => fallSpeed;
         }
 
         class Wing

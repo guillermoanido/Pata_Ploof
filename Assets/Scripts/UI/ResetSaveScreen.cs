@@ -10,15 +10,14 @@ namespace FallingWizard.UI
     {
         const string PrefabName = "Reset Save Screen";
 
-        [Tooltip("Says how much Knowledge would be lost, from 'settings.resetSave.status' in " +
-                 "Game Text.")]
-        public TextMeshProUGUI status;
+        [Tooltip("Says how much Knowledge would be lost; optional.")]
+        [SerializeField] TextMeshProUGUI status;
 
         [Tooltip("Wipes every spell, all the Knowledge and every heart, then goes to the main menu.")]
-        public Button confirmButton;
+        [SerializeField] Button confirmButton;
 
         [Tooltip("Goes back to Settings; selected first.")]
-        public Button cancelButton;
+        [SerializeField] Button cancelButton;
 
         static ResetSaveScreen openScreen;
 

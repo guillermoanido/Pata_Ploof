@@ -17,6 +17,7 @@ namespace FallingWizard.World
 
         const float StreaksPerSquareBox = 0.15f;
         const float StreakHeadroom = 2f;
+        const float ShortestStreak = 0.1f;
 
         const float AirCheckStep = 0.5f;
 
@@ -27,35 +28,31 @@ namespace FallingWizard.World
         static readonly List<Collider2D> Overlaps = new List<Collider2D>();
 
         [Header("Wind")]
-        [Tooltip("Speed the wind carries the wizard at, in boxes per second. Turns with the " +
+        [Tooltip("Speed the wind carries the wizard at, in boxes per second, turning with the " +
                  "object.")]
-        public Vector2 push = new Vector2(-4f, 0f);
+        [SerializeField] protected Vector2 push = new Vector2(-4f, 0f);
 
         [Tooltip("How quickly the wind takes hold once you step in, in boxes per second squared.")]
-        [Min(0f)] public float rampup = 20f;
+        [Min(0f)] [SerializeField] protected float rampup = 20f;
 
-        [Tooltip("Fraction of the sideways push felt on the ground. Up and down is always full.")]
-        [Range(0f, 1f)] public float groundScale = 0.35f;
+        [Tooltip("Fraction of the sideways push felt on the ground; up and down is always full.")]
+        [Range(0f, 1f)] [SerializeField] protected float groundScale = 0.35f;
 
         [Header("Shelter")]
-        [Tooltip("Ground with open air behind it shelters the wizard and stops the streaks. Off " +
+        [Tooltip("Ground with open air behind it shelters the wizard and stops the streaks; off " +
                  "blows through walls.")]
-        public bool blockedByWalls = true;
+        [SerializeField] bool blockedByWalls = true;
 
         [Tooltip("Ground this close to the wind's source, in boxes, never shelters.")]
-        [Min(0f)] public float sourceDepth = 1f;
+        [Min(0f)] [SerializeField] float sourceDepth = 1f;
 
         [Header("Streaks")]
-        [Tooltip("Particle system on a child; the zone aims it along Push and fills the trigger " +
-                 "with it. Empty for none.")]
-        public ParticleSystem streaks;
+        [Tooltip("Child particle system the zone aims along Push and spreads over its trigger; " +
+                 "empty for none.")]
+        [SerializeField] protected ParticleSystem streaks;
 
-        [Tooltip("How far each streak flies, in boxes. Keep it short.")]
-        [Min(0.1f)] public float streakTravel = 1.5f;
-
-        [Header("Editor")]
-        [Tooltip("Draws the arrows in the scene view without selecting the zone.")]
-        public bool alwaysShowArrows = true;
+        [Tooltip("How far each streak flies, in boxes; keep it short.")]
+        [Min(ShortestStreak)] [SerializeField] float streakTravel = 1.5f;
 
         protected Vector2 WorldPush => TurnWithThisObject(push);
 
@@ -97,6 +94,14 @@ namespace FallingWizard.World
             Vector2 way = WorldPush;
             float lifetime = streakTravel / way.magnitude;
 
+            PointTheStreaks(way, lifetime);
+            FillTheZone(area, lifetime);
+            StopTheStreaksAtWalls();
+            streaks.Play();
+        }
+
+        void PointTheStreaks(Vector2 way, float lifetime)
+        {
             ParticleSystem.MainModule main = streaks.main;
             main.startLifetime = lifetime;
             main.startRotation = -Mathf.Atan2(way.y, way.x);
@@ -105,10 +110,6 @@ namespace FallingWizard.World
             velocity.x = way.x;
             velocity.y = way.y;
             velocity.z = 0f;
-
-            FillTheZone(area, lifetime);
-            StopTheStreaksAtWalls();
-            streaks.Play();
         }
 
         void FillTheZone(BoxCollider2D area, float lifetime)
@@ -200,11 +201,7 @@ namespace FallingWizard.World
             return (side - point) / direction;
         }
 
-        void OnDrawGizmos()
-        {
-            if (alwaysShowArrows)
-                DrawArrows(UnselectedGizmo);
-        }
+        void OnDrawGizmos() => DrawArrows(UnselectedGizmo);
 
         void OnDrawGizmosSelected() => DrawArrows(SelectedGizmo);
 

@@ -19,31 +19,28 @@ namespace FallingWizard.Player
         static readonly List<Furniture> InTheWay = new List<Furniture>();
 
         [Header("Shove")]
-        [Tooltip("Sideways speed a slap sends the wizard off at, in boxes per second. Falling " +
-                 "speed is unchanged.")]
-        [Min(0f)] public float sidewaysShove = 9f;
+        [Tooltip("Sideways speed a slap sends the wizard off at, in boxes per second, leaving the fall speed alone.")]
+        [Min(0f)] [SerializeField] float sidewaysShove = 9f;
 
         [Tooltip("Downward speed a slap against a ceiling gives, in boxes per second.")]
-        [Min(0f)] public float downwardShove = 6f;
+        [Min(0f)] [SerializeField] float downwardShove = 6f;
 
-        [Tooltip("Seconds the stick cannot steer after a shove, so the slap carries the wizard " +
-                 "instead of being steered straight back out of.")]
-        [Min(0f)] public float steeringLockout = 0.2f;
+        [Tooltip("Seconds the stick cannot steer after a shove, so the slap carries the wizard away.")]
+        [Min(0f)] [SerializeField] float steeringLockout = 0.2f;
 
-        [Header("Furniture")]
         [Tooltip("Speed the hand knocks furniture at, in boxes per second for a Mass of 1.")]
-        [Min(0f)] public float furnitureKnock = 6f;
+        [Min(0f)] [SerializeField] float furnitureKnock = 6f;
 
-        [Header("Hand")]
-        [Tooltip("Hand shown where the slap lands, drawn pointing right. Empty shows nothing.")]
-        public GameObject handPrefab;
+        [Header("Per Rank")]
+        [Tooltip("One block per rank: element 0 is the spell as learned, then one per upgrade.")]
+        [SerializeField] Tier[] tiers = { new Tier() };
+
+        [Header("Hand Look")]
+        [Tooltip("Hand shown where the slap lands, drawn pointing right; empty shows nothing.")]
+        [SerializeField] GameObject handPrefab;
 
         [Tooltip("Seconds the hand stays before it is removed.")]
-        [Min(0f)] public float handSeconds = 0.35f;
-
-        [Header("Ranks")]
-        [Tooltip("One block per rank. Element 0 is what learning it gives you.")]
-        public Tier[] tiers = { new Tier() };
+        [Min(0f)] [SerializeField] float handSeconds = 0.35f;
 
         public override bool CanCast(PlayerLogic wizard) => IsFreeToSlap(wizard);
 
@@ -57,7 +54,7 @@ namespace FallingWizard.Player
 
         public override bool OnCast(PlayerLogic wizard)
         {
-            wizard.SlowTumble(PickTier(tiers, wizard).tumbleSlowdown);
+            wizard.SlowTumble(PickTier(tiers, wizard).TumbleSlowdown);
 
             Swing swing = Aim(wizard);
 
@@ -81,7 +78,7 @@ namespace FallingWizard.Player
         {
             var swing = new Swing { direction = PickDirection(wizard) };
             Bounds body = wizard.movement.HitboxBounds;
-            float reach = PickTier(tiers, wizard).reach;
+            float reach = PickTier(tiers, wizard).Reach;
 
             swing.handPoint = FindFullReach(body, swing.direction, reach);
 
@@ -103,7 +100,7 @@ namespace FallingWizard.Player
         {
             Vector2 stick = wizard.Steering.Move;
 
-            if (stick.magnitude <= wizard.movement.steerDeadzone)
+            if (stick.magnitude <= wizard.movement.SteerDeadzone)
                 return new Vector2(wizard.movement.Facing, 0f);
 
             float degrees = Mathf.Round(Mathf.Atan2(stick.y, stick.x) * Mathf.Rad2Deg / AimStep) * AimStep;
@@ -163,21 +160,25 @@ namespace FallingWizard.Player
 
             foreach (RaycastHit2D hit in Hits)
             {
-                Furniture piece = hit.rigidbody != null ? hit.rigidbody.GetComponent<Furniture>() : null;
-
-                if (piece == null || InTheWay.Contains(piece))
+                if (!TryAddFurniture(hit) || hit.distance >= nearest)
                     continue;
 
-                InTheWay.Add(piece);
-
-                if (hit.distance < nearest)
-                {
-                    nearest = hit.distance;
-                    nearestPoint = hit.point;
-                }
+                nearest = hit.distance;
+                nearestPoint = hit.point;
             }
 
             return InTheWay.Count > 0;
+        }
+
+        static bool TryAddFurniture(RaycastHit2D hit)
+        {
+            Furniture piece = hit.rigidbody != null ? hit.rigidbody.GetComponent<Furniture>() : null;
+
+            if (piece == null || InTheWay.Contains(piece))
+                return false;
+
+            InTheWay.Add(piece);
+            return true;
         }
 
         void ShowHand(Swing swing)
@@ -205,20 +206,17 @@ namespace FallingWizard.Player
         }
 
         [System.Serializable]
-        public class Tier : ITier
+        public class Tier
         {
             [Tooltip("How far the hand reaches at this rank, in boxes from the wizard's edge.")]
-            [Min(ShortestReach)] public float reach = 2f;
+            [Min(ShortestReach)] [SerializeField] float reach = 2f;
 
-            [Tooltip("Fraction of a tumbling wizard's speed each slap removes at this rank. 0 " +
-                     "removes none.")]
-            [Range(0f, 1f)] public float tumbleSlowdown = 0f;
+            [Tooltip("Fraction of a tumbling wizard's speed each slap removes at this rank; 0 removes none.")]
+            [Range(0f, 1f)] [SerializeField] float tumbleSlowdown = 0f;
 
-            public void Validate()
-            {
-                reach = Mathf.Max(ShortestReach, reach);
-                tumbleSlowdown = Mathf.Clamp01(tumbleSlowdown);
-            }
+            public float Reach => reach;
+
+            public float TumbleSlowdown => tumbleSlowdown;
         }
 
         struct Swing

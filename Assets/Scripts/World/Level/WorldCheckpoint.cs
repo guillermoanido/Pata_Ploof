@@ -8,15 +8,16 @@ namespace FallingWizard.World
     public class WorldCheckpoint : Item
     {
         [Header("Look")]
-        [Tooltip("A child shown until the wizard touches this.")]
-        public GameObject unlitLook;
+        [Tooltip("Child shown until the wizard touches this.")]
+        [SerializeField] GameObject unlitLook;
 
-        [Tooltip("A child shown once the wizard touches this.")]
-        public GameObject litLook;
+        [Tooltip("Child shown once the wizard touches this.")]
+        [SerializeField] GameObject litLook;
 
         [Header("Coming Back")]
-        [Tooltip("Where the wizard stands after picking 'Last lantern'; empty uses this object's position.")]
-        public Transform wizardSpot;
+        [Tooltip("Where the wizard stands after picking 'Last lantern'; empty uses this " +
+                 "object's position.")]
+        [SerializeField] Transform wizardSpot;
 
         Vector2 Spot => wizardSpot != null ? wizardSpot.position : transform.position;
 
@@ -37,8 +38,8 @@ namespace FallingWizard.World
 
         void ShowTheRightLook(bool isLit)
         {
-            ShowLook(unlitLook, !isLit);
-            ShowLook(litLook, isLit);
+            Looks.Show(unlitLook, !isLit);
+            Looks.Show(litLook, isLit);
         }
     }
 }

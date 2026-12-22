@@ -8,18 +8,16 @@ namespace FallingWizard.World
     {
         const float Half = 0.5f;
 
-        [Tooltip("How close the camera starts when the level begins, written like the Reference " +
-                 "Resolution on the Pixel Perfect Camera beside this: the art pixels on screen. " +
-                 "640 x 360 is the usual close-up, the one every other level uses. It then eases " +
-                 "out to the Reference Resolution of that Pixel Perfect Camera, so that is still " +
-                 "where the level ends up.")]
-        public Vector2Int startView = new Vector2Int(640, 360);
+        [Header("Zoom")]
+        [Tooltip("How close the camera starts, in art pixels on screen like the Pixel Perfect " +
+                 "Camera's Reference Resolution it eases out to.")]
+        [SerializeField] Vector2Int startView = new Vector2Int(640, 360);
 
         [Tooltip("Seconds the camera holds the start view before it begins to pull back.")]
-        [Min(0f)] public float holdSeconds = 0.3f;
+        [Min(0f)] [SerializeField] float holdSeconds = 0.3f;
 
-        [Tooltip("Seconds the pull back takes. It eases in and out, so it never jolts.")]
-        [Min(0f)] public float zoomSeconds = 1.5f;
+        [Tooltip("Seconds the pull back takes, easing in and out so it never jolts.")]
+        [Min(0f)] [SerializeField] float zoomSeconds = 1.5f;
 
         Camera view;
         PixelPerfectCamera pixelPerfect;

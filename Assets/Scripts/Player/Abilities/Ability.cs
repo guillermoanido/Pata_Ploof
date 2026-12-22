@@ -14,65 +14,70 @@ namespace FallingWizard.Player
 
         const int LastSlot = Progress.SlotCount - 1;
 
-        [Header("Identity")]
-        [Tooltip("Key this spell is remembered by. Leave empty to use the asset's file name. " +
-                 "Once a save exists, changing it forgets the spell.")]
-        public string id = "";
-
-        [Tooltip("Name shown to the player. The 'ability.<id>.name' line in Game Text overrides " +
-                 "it.")]
-        public string displayName = "Spell";
+        [Header("Spell")]
+        [Tooltip("Name shown to the player, unless the 'ability.<id>.name' line in Game Text sets one.")]
+        [SerializeField] string displayName = "Spell";
 
         [TextArea]
-        [Tooltip("Note on what it does. The skill card shows the 'ability.<id>.desc' line in " +
-                 "Game Text.")]
-        public string description = "";
+        [Tooltip("What the spell does, unless the 'ability.<id>.desc' line in Game Text sets it.")]
+        [SerializeField] string description = "";
 
-        [Tooltip("HUD icon. Same import settings as the rest of the art: 32 pixels per unit, " +
-                 "point filter.")]
-        public Sprite icon;
+        [Tooltip("Icon on the HUD and on Spell Pickups, imported at 32 pixels per unit with point filter.")]
+        [SerializeField] Sprite icon;
 
-        [Header("Slot")]
-        [Tooltip("Cannot be moved out of its slot at the skill screen. Only the Staff wants this.")]
-        public bool locked = false;
+        [Header("Casting")]
+        [Tooltip("Seconds before the spell can be cast again, counted from when it ends.")]
+        [Min(0f)] [SerializeField] float cooldown = 0f;
 
-        [Tooltip("The slot a locked spell always sits in, from 0. -1 lets the player place it.")]
-        [Range(NoFixedSlot, LastSlot)] public int fixedSlot = NoFixedSlot;
+        [Tooltip("Seconds the spell stays lit after casting; 0 acts at once and does not linger.")]
+        [Min(0f)] [SerializeField] float activeDuration = 0f;
 
-        [Header("Input")]
-        [Tooltip("A passive has no button. It still takes up one of the four slots, so bringing " +
-                 "one is a real choice.")]
-        public bool passive = false;
-
-        [Tooltip("A press this many seconds early still counts, so you can hit the button just " +
-                 "before reaching a ledge.")]
-        [Min(0f)] public float pressBuffer = 0.12f;
-
-        [Tooltip("Charges while the button is held and fires on release. Set Press Buffer to 0 " +
-                 "with it.")]
-        public bool chargesOnHold = false;
-
-        [Header("Timing")]
-        [Tooltip("Seconds the spell stays lit after casting. 0 means it acts instantly and does " +
-                 "not linger.")]
-        [Min(0f)] public float activeDuration = 0f;
-
-        [Tooltip("Seconds before it can be cast again, counted from when it ends.")]
-        [Min(0f)] public float cooldown = 0f;
-
-        [Tooltip("Casts allowed per level, refilled on entering the level. 0 is unlimited.")]
+        [Tooltip("Casts allowed per level, refilled on entering a level; 0 is unlimited.")]
         [FormerlySerializedAs("usesPerRun")]
-        [Min(0)] public int usesPerLevel = 0;
+        [Min(0)] [SerializeField] int usesPerLevel = 0;
 
-        [Tooltip("Extra casts per level added by each upgrade. Ignored when Uses Per Level is 0.")]
-        [Min(0)] public int usesAddedPerRank = 0;
+        [Tooltip("Extra casts per level that each upgrade adds; ignored while Uses Per Level is 0.")]
+        [Min(0)] [SerializeField] int usesAddedPerRank = 0;
+
+        [Header("Button")]
+        [Tooltip("A press this many seconds early still counts, so the button can be hit just before reaching a ledge.")]
+        [Min(0f)] [SerializeField] float pressBuffer = 0.12f;
+
+        [Tooltip("Charges while the button is held and fires on release; set Press Buffer to 0 with it.")]
+        [SerializeField] bool chargesOnHold = false;
+
+        [Tooltip("A passive spell has no button but still takes up one of the four slots.")]
+        [SerializeField] bool passive = false;
+
+        [Header("Save and Slot")]
+        [Tooltip("Key the save remembers this spell by, the file name when empty; changing it forgets the spell in saves.")]
+        [SerializeField] string id = "";
+
+        [Tooltip("Keeps the spell in its slot on the skill screen, which only the Staff wants.")]
+        [SerializeField] bool locked = false;
+
+        [Tooltip("The slot a locked spell always sits in, counted from 0; -1 lets the player place it.")]
+        [Range(NoFixedSlot, LastSlot)] [SerializeField] int fixedSlot = NoFixedSlot;
 
         [Header("Upgrades")]
-        [Tooltip("One entry per rank past the first: its cost and shop text. Empty for no " +
-                 "upgrades.")]
-        public Upgrade[] upgrades = new Upgrade[0];
+        [Tooltip("One entry per upgrade after learning the spell: its Knowledge cost and skill card text.")]
+        [SerializeField] Upgrade[] upgrades = new Upgrade[0];
+
+        public Sprite Icon => icon;
+
+        public float Cooldown => cooldown;
+
+        public float ActiveDuration => activeDuration;
+
+        public float PressBuffer => pressBuffer;
+
+        public bool IsChargedOnHold => chargesOnHold;
 
         public bool IsPassive => passive;
+
+        public bool IsLocked => locked;
+
+        public int FixedSlot => fixedSlot;
 
         public int MaxRank => upgrades != null ? upgrades.Length + 1 : 1;
 
@@ -84,14 +89,9 @@ namespace FallingWizard.Player
 
         public string Name => Loc.Text(LocKey + ".name", displayName);
 
-        void OnValidate()
-        {
-            if (upgrades != null)
-                foreach (Upgrade step in upgrades)
-                    step?.Validate();
+        public string Description => Loc.Text(LocKey + ".desc", description);
 
-            Validate();
-        }
+        void OnValidate() => Validate();
 
         public virtual int UsesPerLevelAt(int rank) =>
             usesPerLevel <= 0 ? 0 : usesPerLevel + usesAddedPerRank * Mathf.Max(0, rank - 1);
@@ -105,7 +105,7 @@ namespace FallingWizard.Player
 
             return step == null
                 ? string.Empty
-                : Loc.Text($"{LocKey}.upgrade.{rank - 1}.title", step.title);
+                : Loc.Text($"{LocKey}.upgrade.{rank - 1}.title", step.Title);
         }
 
         public string UpgradeDescription(int rank)
@@ -114,7 +114,7 @@ namespace FallingWizard.Player
 
             return step == null
                 ? string.Empty
-                : Loc.Text($"{LocKey}.upgrade.{rank - 1}.desc", step.description);
+                : Loc.Text($"{LocKey}.upgrade.{rank - 1}.desc", step.Description);
         }
 
         public virtual void OnEquipped(PlayerLogic wizard) { }
@@ -155,13 +155,13 @@ namespace FallingWizard.Player
 
         protected virtual void CleanUp(PlayerLogic wizard) { }
 
-        protected void ValidateTiers(ITier[] tiers)
+        protected void ValidateTiers<T>(T[] tiers)
         {
-            if (tiers != null)
-                foreach (ITier tier in tiers)
-                    tier?.Validate();
+            int count = tiers != null ? tiers.Length : 0;
 
-            WarnIfTooFewTiers(tiers != null ? tiers.Length : 0);
+            if (count > 0 && count < MaxRank)
+                Debug.LogWarning($"'{name}' has {count} rank block(s) for {MaxRank} ranks; " +
+                                 "higher ranks repeat the last one.", this);
         }
 
         protected T PickTier<T>(T[] tiers, PlayerLogic wizard) where T : class, new() =>
@@ -184,34 +184,24 @@ namespace FallingWizard.Player
             return null;
         }
 
-        void WarnIfTooFewTiers(int count)
-        {
-            if (count > 0 && count < MaxRank)
-                Debug.LogWarning($"'{name}' has {count} rank block(s) for {MaxRank} ranks; " +
-                                 "higher ranks repeat the last one.", this);
-        }
-
         [Serializable]
         public class Upgrade
         {
-            [Tooltip("Knowledge to raise the spell to this rank.")]
-            [Min(0)] public int cost = 1;
+            [Tooltip("Knowledge it costs to raise the spell to this rank.")]
+            [Min(0)] [SerializeField] int cost = 1;
 
-            [Tooltip("Short name for the rank on the upgrade button. The Game Text line " +
-                     "overrides it.")]
-            public string title = "";
+            [Tooltip("Short name for the rank on the upgrade button, unless its Game Text line sets one.")]
+            [SerializeField] string title = "";
 
             [TextArea]
-            [Tooltip("One sentence on what the rank buys, shown on the skill card. The Game Text " +
-                     "line overrides it.")]
-            public string description = "";
+            [Tooltip("One sentence on what the rank buys, shown on the skill card unless its Game Text line sets one.")]
+            [SerializeField] string description = "";
 
-            public void Validate() => cost = Mathf.Max(0, cost);
-        }
+            public int Cost => cost;
 
-        protected interface ITier
-        {
-            void Validate();
+            public string Title => title;
+
+            public string Description => description;
         }
 
         protected class WizardEffect

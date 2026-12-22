@@ -3,32 +3,29 @@ using UnityEngine;
 
 public class PixelArtImporter : AssetPostprocessor
 {
-    private const string SpritesFolder = "Assets/Art/Sprites/";
-    private const float PixelsPerUnit = 32f;
-    private const uint ExtrudeEdges = 1;
-    private const int MaxTextureSize = 2048;
+    const string SpritesFolder = "Assets/Art/Sprites/";
+    const float PixelsPerUnit = 32f;
+    const uint ExtrudeEdges = 1;
+    const int MaxTextureSize = 2048;
 
-    private void OnPreprocessTexture()
+    void OnPreprocessTexture()
     {
         if (!assetPath.StartsWith(SpritesFolder))
-        {
             return;
-        }
 
-        TextureImporter importer = (TextureImporter)assetImporter;
+        var importer = (TextureImporter)assetImporter;
         ApplySpriteSettings(importer);
         ApplyCompressionSettings(importer);
     }
 
-    private void ApplySpriteSettings(TextureImporter importer)
+    static void ApplySpriteSettings(TextureImporter importer)
     {
-        TextureImporterSettings settings = new TextureImporterSettings();
+        var settings = new TextureImporterSettings();
         importer.ReadTextureSettings(settings);
         settings.textureType = TextureImporterType.Sprite;
+
         if (importer.importSettingsMissing)
-        {
             settings.spriteMode = (int)SpriteImportMode.Single;
-        }
 
         settings.spritePixelsPerUnit = PixelsPerUnit;
         settings.spriteMeshType = SpriteMeshType.FullRect;
@@ -40,7 +37,7 @@ public class PixelArtImporter : AssetPostprocessor
         importer.SetTextureSettings(settings);
     }
 
-    private void ApplyCompressionSettings(TextureImporter importer)
+    static void ApplyCompressionSettings(TextureImporter importer)
     {
         TextureImporterPlatformSettings platform = importer.GetDefaultPlatformTextureSettings();
         platform.maxTextureSize = MaxTextureSize;
